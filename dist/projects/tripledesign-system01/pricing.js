@@ -116,10 +116,10 @@ async function handleAddToCartClickTest() {
         pdfDataUrl = await generatePdfDataUrl(currentModel, screenshot, title, fsid);
     }
 
-    sendConfigurationToWooCommerce(currentModel, currentTotalPrice, screenshot, configUrl, pdfDataUrl);
+    startOrderCheckout(currentModel, currentTotalPrice, screenshot, configUrl, pdfDataUrl);
 }
 
-function flattenConfigForWooCommerce(model) {
+function flattenConfigForOrder(model) {
     const flatConfig = {};
     const totalH = getSystem01HeightMm(model);
 
@@ -149,48 +149,11 @@ function flattenConfigForWooCommerce(model) {
     return flatConfig;
 }
 
-async function sendConfigurationToWooCommerce(config, price, image, configUrl, pdf) {
-    const endpoint = "https://createcheckoutsession-5x73s65jta-uc.a.run.app";
+// Klaar voor toekomstige Mollie betaalintegratie via Firebase Cloud Functions
+async function startOrderCheckout(config, price, image, configUrl, pdf) {
     const loader = document.getElementById("loader");
-
-    try {
-        const displayConfig = flattenConfigForWooCommerce(config);
-        console.log("Versturen naar WooCommerce (platte data):", { price, config: displayConfig });
-
-        const body = {
-            price: parseFloat(price),
-            config: displayConfig,
-            image: image,
-            configuration_url: configUrl,
-            pdf: pdf
-        };
-
-        const response = await fetch(endpoint, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify(body)
-        });
-
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Server gaf status ${response.status}: ${errorText}`);
-        }
-
-        const data = await response.json();
-
-        if (data.checkout_url) {
-            window.parent.location.href = data.checkout_url;
-            if (loader) loader.style.display = "none";
-        } else {
-            console.error("Fout: checkout_url niet gevonden in response:", data);
-            alert("Er ging iets mis bij het verwerken van je configuratie.");
-            if (loader) loader.style.display = "none";
-        }
-    } catch (err) {
-        console.error("Verbinding mislukt:", err);
-        alert("Er is een netwerkfout opgetreden. Controleer de console voor details.");
-        if (loader) loader.style.display = "none";
-    }
+    const displayConfig = flattenConfigForOrder(config);
+    console.log("System01 besteloverzicht (klaar voor Mollie):", { price, config: displayConfig, configUrl, hasImage: Boolean(image), hasPdf: Boolean(pdf) });
+    if (loader) loader.style.display = "none";
+    alert("Online afrekenen via Mollie wordt binnenkort toegevoegd. Je kunt je ontwerp alvast opslaan als PDF of delen via WhatsApp/QR.");
 }
