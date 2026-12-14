@@ -8,7 +8,7 @@
     },
     "width": 1500,
     "depth": 400,
-    "shelfThickness": 12,
+    "shelfThickness": 18,
     "shelfOverhang": false,
     "dividerShelves": true,
     "plinthHeight": 40,
@@ -24,17 +24,18 @@
       {
         "height": 360,
         "modules": [
-          { "width": 450, "type": "door", "frontColor": { "name": "Beige Luxor", "hex": "CFC5B6", "material": "fenix" } },
-          { "width": 600, "type": "door", "frontColor": { "name": "Beige Luxor", "hex": "CFC5B6", "material": "fenix" } },
-          { "width": 450, "type": "door", "frontColor": { "name": "Beige Luxor", "hex": "CFC5B6", "material": "fenix" } }
+          { "width": 600, "type": "sliding", "rail": 0, "frontColor": { "name": "Beige Luxor", "hex": "CFC5B6", "material": "fenix" } },
+          { "width": 300, "type": "sliding", "rail": 1, "frontColor": { "name": "Kvadrat Steelcut Sand", "hex": "D2C6B2", "material": "special", "finish": "kvadrat" } },
+          { "width": 600, "type": "sliding", "rail": 2, "frontColor": { "name": "Beige Luxor", "hex": "CFC5B6", "material": "fenix" } }
         ]
       },
       {
         "height": 270,
         "modules": [
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Verde Comodoro", "hex": "4E6155", "material": "fenix" } },
-          { "width": 600, "type": "drawer", "drawerLayout": "2-equal", "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Kvadrat Steelcut Sand", "hex": "D2C6B2", "material": "special", "finish": "kvadrat" } }
+          { "width": 300, "type": "sliding", "rail": 0, "frontColor": { "name": "Verde Comodoro", "hex": "4E6155", "material": "fenix" } },
+          { "width": 450, "type": "sliding", "rail": 1, "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
+          { "width": 450, "type": "sliding", "rail": 2, "frontColor": { "name": "Kvadrat Steelcut Sand", "hex": "D2C6B2", "material": "special", "finish": "kvadrat" } },
+          { "width": 300, "type": "sliding", "rail": 0, "frontColor": { "name": "Verde Comodoro", "hex": "4E6155", "material": "fenix" } }
         ]
       }
     ]
@@ -48,7 +49,7 @@
     },
     "width": 1800,
     "depth": 400,
-    "shelfThickness": 12,
+    "shelfThickness": 18,
     "shelfOverhang": false,
     "dividerShelves": true,
     "plinthHeight": 40,
@@ -64,27 +65,26 @@
       {
         "height": 360,
         "modules": [
-          { "width": 600, "type": "door", "frontColor": { "name": "Blu Fes", "hex": "2E4154", "material": "fenix" } },
-          { "width": 600, "type": "door", "frontColor": { "name": "Geribbeld Walnoot", "hex": "6B4D38", "material": "special", "finish": "fluted" } },
-          { "width": 600, "type": "door", "frontColor": { "name": "Blu Fes", "hex": "2E4154", "material": "fenix" } }
+          { "width": 600, "type": "sliding", "rail": 0, "frontColor": { "name": "Blu Fes", "hex": "2E4154", "material": "fenix" } },
+          { "width": 600, "type": "sliding", "rail": 1, "frontColor": { "name": "Geribbeld Walnoot", "hex": "6B4D38", "material": "special", "finish": "fluted" } },
+          { "width": 600, "type": "sliding", "rail": 2, "frontColor": { "name": "Blu Fes", "hex": "2E4154", "material": "fenix" } }
         ]
       },
       {
         "height": 270,
         "modules": [
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Beige Luxor", "hex": "CFC5B6", "material": "fenix" } },
-          { "width": 450, "type": "drawer", "drawerLayout": "2-equal", "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Rosso Jaipur", "hex": "9E4B3E", "material": "fenix" } },
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Beige Luxor", "hex": "CFC5B6", "material": "fenix" } }
+          { "width": 450, "type": "sliding", "rail": 0, "frontColor": { "name": "Beige Luxor", "hex": "CFC5B6", "material": "fenix" } },
+          { "width": 450, "type": "sliding", "rail": 1, "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
+          { "width": 450, "type": "sliding", "rail": 2, "frontColor": { "name": "Rosso Jaipur", "hex": "9E4B3E", "material": "fenix" } },
+          { "width": 450, "type": "sliding", "rail": 0, "frontColor": { "name": "Beige Luxor", "hex": "CFC5B6", "material": "fenix" } }
         ]
       },
       {
         "height": 180,
         "modules": [
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Grigio Bromo", "hex": "454749", "material": "fenix" } },
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Grigio Bromo", "hex": "454749", "material": "fenix" } },
-          { "width": 450, "type": "drawer", "drawerLayout": "1", "frontColor": { "name": "Grigio Bromo", "hex": "454749", "material": "fenix" } },
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Grigio Bromo", "hex": "454749", "material": "fenix" } }
+          { "width": 600, "type": "sliding", "rail": 0, "frontColor": { "name": "Grigio Bromo", "hex": "454749", "material": "fenix" } },
+          { "width": 600, "type": "sliding", "rail": 1, "frontColor": { "name": "Grigio Efeso", "hex": "B8B8B3", "material": "fenix" } },
+          { "width": 600, "type": "sliding", "rail": 2, "frontColor": { "name": "Grigio Bromo", "hex": "454749", "material": "fenix" } }
         ]
       }
     ]
@@ -98,7 +98,7 @@
     },
     "width": 1200,
     "depth": 400,
-    "shelfThickness": 12,
+    "shelfThickness": 18,
     "shelfOverhang": false,
     "dividerShelves": true,
     "plinthHeight": 40,
@@ -114,30 +114,30 @@
       {
         "height": 360,
         "modules": [
-          { "width": 600, "type": "door", "frontColor": { "name": "Conifer", "hex": "36493E", "material": "forbo" } },
-          { "width": 600, "type": "door", "frontColor": { "name": "Conifer", "hex": "36493E", "material": "forbo" } }
+          { "width": 600, "type": "sliding", "rail": 0, "frontColor": { "name": "Conifer", "hex": "36493E", "material": "forbo" } },
+          { "width": 600, "type": "sliding", "rail": 1, "frontColor": { "name": "Conifer", "hex": "36493E", "material": "forbo" } }
         ]
       },
       {
         "height": 270,
         "modules": [
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Olive", "hex": "6E7454", "material": "forbo" } },
-          { "width": 300, "type": "drawer", "drawerLayout": "2-equal", "frontColor": { "name": "Pistachio", "hex": "A5B298", "material": "forbo" } },
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Olive", "hex": "6E7454", "material": "forbo" } }
+          { "width": 450, "type": "sliding", "rail": 0, "frontColor": { "name": "Olive", "hex": "6E7454", "material": "forbo" } },
+          { "width": 300, "type": "sliding", "rail": 1, "frontColor": { "name": "Pistachio", "hex": "A5B298", "material": "forbo" } },
+          { "width": 450, "type": "sliding", "rail": 2, "frontColor": { "name": "Olive", "hex": "6E7454", "material": "forbo" } }
         ]
       },
       {
         "height": 360,
         "modules": [
-          { "width": 600, "type": "door", "frontColor": { "name": "Mushroom", "hex": "C9BFA9", "material": "forbo" } },
-          { "width": 600, "type": "door", "frontColor": { "name": "Mushroom", "hex": "C9BFA9", "material": "forbo" } }
+          { "width": 600, "type": "sliding", "rail": 0, "frontColor": { "name": "Mushroom", "hex": "C9BFA9", "material": "forbo" } },
+          { "width": 600, "type": "sliding", "rail": 1, "frontColor": { "name": "Mushroom", "hex": "C9BFA9", "material": "forbo" } }
         ]
       },
       {
         "height": 270,
         "modules": [
-          { "width": 600, "type": "drawer", "frontColor": { "name": "Powder", "hex": "C9A49B", "material": "forbo" } },
-          { "width": 600, "type": "door", "frontColor": { "name": "Geribbeld Eiken", "hex": "C4A478", "material": "special", "finish": "fluted" } }
+          { "width": 600, "type": "sliding", "rail": 0, "frontColor": { "name": "Powder", "hex": "C9A49B", "material": "forbo" } },
+          { "width": 600, "type": "sliding", "rail": 1, "frontColor": { "name": "Geribbeld Eiken", "hex": "C4A478", "material": "special", "finish": "fluted" } }
         ]
       }
     ]
@@ -151,7 +151,7 @@
     },
     "width": 900,
     "depth": 400,
-    "shelfThickness": 12,
+    "shelfThickness": 18,
     "shelfOverhang": false,
     "dividerShelves": true,
     "plinthHeight": 40,
@@ -167,23 +167,23 @@
       {
         "height": 360,
         "modules": [
-          { "width": 450, "type": "door", "frontColor": { "name": "Castoro Ottawa", "hex": "8F8478", "material": "fenix" } },
-          { "width": 450, "type": "door", "frontColor": { "name": "Castoro Ottawa", "hex": "8F8478", "material": "fenix" } }
+          { "width": 450, "type": "sliding", "rail": 0, "frontColor": { "name": "Castoro Ottawa", "hex": "8F8478", "material": "fenix" } },
+          { "width": 450, "type": "sliding", "rail": 1, "frontColor": { "name": "Castoro Ottawa", "hex": "8F8478", "material": "fenix" } }
         ]
       },
       {
         "height": 270,
         "modules": [
-          { "width": 300, "type": "drawer", "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
-          { "width": 300, "type": "drawer", "drawerLayout": "2-equal", "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
-          { "width": 300, "type": "drawer", "frontColor": { "name": "Kvadrat Divina Terracotta", "hex": "A85B49", "material": "special", "finish": "kvadrat" } }
+          { "width": 300, "type": "sliding", "rail": 0, "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
+          { "width": 300, "type": "sliding", "rail": 1, "frontColor": { "name": "Beige Luxor", "hex": "CFC5B6", "material": "fenix" } },
+          { "width": 300, "type": "sliding", "rail": 2, "frontColor": { "name": "Kvadrat Divina Terracotta", "hex": "A85B49", "material": "special", "finish": "kvadrat" } }
         ]
       },
       {
         "height": 180,
         "modules": [
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Beige Luxor", "hex": "CFC5B6", "material": "fenix" } }
+          { "width": 450, "type": "sliding", "rail": 0, "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
+          { "width": 450, "type": "sliding", "rail": 1, "frontColor": { "name": "Beige Luxor", "hex": "CFC5B6", "material": "fenix" } }
         ]
       }
     ]
@@ -197,9 +197,9 @@
     },
     "width": 2100,
     "depth": 400,
-    "shelfThickness": 12,
+    "shelfThickness": 18,
     "shelfOverhang": false,
-    "dividerShelves": false,
+    "dividerShelves": true,
     "plinthHeight": 40,
     "frontMaterial": "forbo",
     "shelfColor": {
@@ -213,19 +213,19 @@
       {
         "height": 360,
         "modules": [
-          { "width": 600, "type": "door", "frontColor": { "name": "Charcoal", "hex": "343638", "material": "forbo" } },
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Pebble", "hex": "BDB8AE", "material": "forbo" } },
-          { "width": 450, "type": "drawer", "drawerLayout": "2-asym", "frontColor": { "name": "Pebble", "hex": "BDB8AE", "material": "forbo" } },
-          { "width": 600, "type": "door", "frontColor": { "name": "Charcoal", "hex": "343638", "material": "forbo" } }
+          { "width": 600, "type": "sliding", "rail": 0, "frontColor": { "name": "Charcoal", "hex": "343638", "material": "forbo" } },
+          { "width": 450, "type": "sliding", "rail": 1, "frontColor": { "name": "Pebble", "hex": "BDB8AE", "material": "forbo" } },
+          { "width": 450, "type": "sliding", "rail": 2, "frontColor": { "name": "Geborsteld Brons", "hex": "9B7E58", "material": "special", "finish": "brushed" } },
+          { "width": 600, "type": "sliding", "rail": 0, "frontColor": { "name": "Charcoal", "hex": "343638", "material": "forbo" } }
         ]
       },
       {
         "height": 180,
         "modules": [
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Pebble", "hex": "BDB8AE", "material": "forbo" } },
-          { "width": 600, "type": "drawer", "drawerLayout": "1", "frontColor": { "name": "Pebble", "hex": "BDB8AE", "material": "forbo" } },
-          { "width": 600, "type": "drawer", "frontColor": { "name": "Geborsteld Brons", "hex": "9B7E58", "material": "special", "finish": "brushed" } },
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Pebble", "hex": "BDB8AE", "material": "forbo" } }
+          { "width": 450, "type": "sliding", "rail": 0, "frontColor": { "name": "Pebble", "hex": "BDB8AE", "material": "forbo" } },
+          { "width": 600, "type": "sliding", "rail": 1, "frontColor": { "name": "Charcoal", "hex": "343638", "material": "forbo" } },
+          { "width": 600, "type": "sliding", "rail": 2, "frontColor": { "name": "Geborsteld Brons", "hex": "9B7E58", "material": "special", "finish": "brushed" } },
+          { "width": 450, "type": "sliding", "rail": 0, "frontColor": { "name": "Pebble", "hex": "BDB8AE", "material": "forbo" } }
         ]
       }
     ]
@@ -239,7 +239,7 @@
     },
     "width": 2400,
     "depth": 400,
-    "shelfThickness": 12,
+    "shelfThickness": 18,
     "shelfOverhang": false,
     "dividerShelves": true,
     "plinthHeight": 40,
@@ -255,29 +255,29 @@
       {
         "height": 360,
         "modules": [
-          { "width": 600, "type": "door", "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
-          { "width": 600, "type": "door", "frontColor": { "name": "Grigio Efeso", "hex": "B8B8B3", "material": "fenix" } },
-          { "width": 600, "type": "door", "frontColor": { "name": "Geborsteld Aluminium", "hex": "C6C9CC", "material": "special", "finish": "brushed" } },
-          { "width": 600, "type": "door", "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } }
+          { "width": 600, "type": "sliding", "rail": 0, "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
+          { "width": 600, "type": "sliding", "rail": 1, "frontColor": { "name": "Grigio Efeso", "hex": "B8B8B3", "material": "fenix" } },
+          { "width": 600, "type": "sliding", "rail": 2, "frontColor": { "name": "Geborsteld Aluminium", "hex": "C6C9CC", "material": "special", "finish": "brushed" } },
+          { "width": 600, "type": "sliding", "rail": 0, "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } }
         ]
       },
       {
         "height": 270,
         "modules": [
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Grigio Efeso", "hex": "B8B8B3", "material": "fenix" } },
-          { "width": 600, "type": "drawer", "drawerLayout": "2-equal", "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
-          { "width": 300, "type": "drawer", "frontColor": { "name": "Kvadrat Remix Moss", "hex": "697861", "material": "special", "finish": "kvadrat" } },
-          { "width": 600, "type": "drawer", "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
-          { "width": 450, "type": "drawer", "frontColor": { "name": "Grigio Efeso", "hex": "B8B8B3", "material": "fenix" } }
+          { "width": 450, "type": "sliding", "rail": 0, "frontColor": { "name": "Grigio Efeso", "hex": "B8B8B3", "material": "fenix" } },
+          { "width": 600, "type": "sliding", "rail": 1, "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
+          { "width": 300, "type": "sliding", "rail": 2, "frontColor": { "name": "Kvadrat Remix Moss", "hex": "697861", "material": "special", "finish": "kvadrat" } },
+          { "width": 600, "type": "sliding", "rail": 0, "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
+          { "width": 450, "type": "sliding", "rail": 1, "frontColor": { "name": "Grigio Efeso", "hex": "B8B8B3", "material": "fenix" } }
         ]
       },
       {
         "height": 270,
         "modules": [
-          { "width": 600, "type": "door", "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
-          { "width": 600, "type": "door", "frontColor": { "name": "Kvadrat Remix Moss", "hex": "697861", "material": "special", "finish": "kvadrat" } },
-          { "width": 600, "type": "drawer", "drawerLayout": "2-equal", "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
-          { "width": 600, "type": "door", "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } }
+          { "width": 600, "type": "sliding", "rail": 0, "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
+          { "width": 600, "type": "sliding", "rail": 1, "frontColor": { "name": "Kvadrat Remix Moss", "hex": "697861", "material": "special", "finish": "kvadrat" } },
+          { "width": 600, "type": "sliding", "rail": 2, "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
+          { "width": 600, "type": "sliding", "rail": 0, "frontColor": { "name": "Grigio Efeso", "hex": "B8B8B3", "material": "fenix" } }
         ]
       }
     ]

@@ -14,48 +14,10 @@ const MODULE_WIDTHS = [300, 450, 600];
 const MODULE_STEP = 150;
 const MIN_MODULE_WIDTH = 300;
 const MAX_MODULE_WIDTH = 600;
-const MODULE_TYPES = [
-    { id: 'door', label: 'Deurtje' },
-    { id: 'drawer', label: 'Lade' }
-];
-
-function getAllowedDrawerLayouts(layerHeightMm) {
-    const h = Number(layerHeightMm) || 270;
-    if (h >= 360) {
-        return [
-            { id: '1', label: '1 lade (360)' },
-            { id: '2-equal', label: '2 lades (180+180)' },
-            { id: '2-asym', label: '1 laag + 1 hoog (120+240)' },
-            { id: '3-equal', label: '3 lades (3×120)' }
-        ];
-    }
-    if (h >= 270) {
-        return [
-            { id: '1', label: '1 lade (270)' },
-            { id: '2-equal', label: '2 lades (135+135)' }
-        ];
-    }
-    return [{ id: '1', label: '1 lade (180)' }];
-}
-
-function normalizeDrawerLayouts(model) {
-    (model?.layers || []).forEach((layer) => {
-        const allowed = getAllowedDrawerLayouts(layer.height).map((o) => o.id);
-        (layer.modules || []).forEach((mod) => {
-            if (mod.type === 'drawer') {
-                if (!mod.drawerLayout || !allowed.includes(mod.drawerLayout)) {
-                    mod.drawerLayout = allowed.includes('2-equal') && mod.drawerLayout && mod.drawerLayout !== '1'
-                        ? '2-equal'
-                        : '1';
-                }
-            }
-        });
-    });
-}
 
 function getTotalCabinetHeightMm(model) {
     const plinth = Number(model.plinthHeight ?? 40);
-    const shelfT = Number(model.shelfThickness ?? 12);
+    const shelfT = Number(model.shelfThickness ?? 18);
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const layersHeight = layers.reduce((sum, l) => sum + (Number(l.height) || 270), 0);
     const shelfCount = model.dividerShelves === false ? 2 : layers.length + 1;
@@ -141,7 +103,7 @@ function switchCabinetFrontMaterial(model, newMatKey) {
 const WIDTH_PATTERNS = {
     900:  [[450, 450], [300, 300, 300]],
     1200: [[600, 600], [450, 300, 450]],
-    1500: [[600, 300, 600], [450, 600, 450]],
+    1500: [[600, 300, 600], [300, 450, 450, 300]],
     1800: [[600, 600, 600], [450, 450, 450, 450]],
     2100: [[600, 450, 450, 600], [450, 600, 600, 450]],
     2400: [[600, 600, 600, 600], [450, 600, 300, 600, 450]]
@@ -198,46 +160,53 @@ function generateSalesReadyLayerModules(totalWidthMm, layerHeightMm, layerIndex,
     const widths = getSalesReadyWidths(totalWidthMm, layerIndex);
     const count = widths.length;
 
-    const modules = widths.map((w, i) => {
-        let type;
-        let drawerLayout;
-
-        if (layerHeightMm === 360) {
-            type = 'door';
-        } else if (layerHeightMm === 270) {
-            type = 'drawer';
-            drawerLayout = count >= 3 && i === Math.floor(count / 2) ? '2-equal' : '1';
-        } else {
-            type = 'drawer';
-            drawerLayout = '1';
-        }
-
-        // Mirror color palette symmetrically across the row
+    return widths.map((w, i) => {
         const symIdx = Math.min(i, count - 1 - i);
         const color = palette[symIdx % palette.length];
-
-        return drawerLayout
-            ? { width: w, type, drawerLayout, frontColor: { ...color } }
-            : { width: w, type, frontColor: { ...color } };
+        return {
+            width: w,
+            type: 'sliding',
+            rail: i % 3,
+            frontColor: { ...color }
+        };
     });
+}
 
-    return modules;
+function isLayerFullyReachable(layer, totalWidthMm) {
+    const mods = layer?.modules || [];
+    let xStart = 0;
+    for (const mod of mods) {
+        const w = Number(mod.width) || 0;
+        const leftSpace = xStart;
+        const rightSpace = totalWidthMm - (xStart + w);
+        if (Math.max(leftSpace, rightSpace) < w) {
+            return false;
+        }
+        xStart += w;
+    }
+    return true;
+}
+
+function canResizeModuleReachably(layer, targetIndex, newWidth, model) {
+    const cloneLayer = JSON.parse(JSON.stringify(layer));
+    resizeModuleInLayer(cloneLayer, targetIndex, newWidth, model);
+    return isLayerFullyReachable(cloneLayer, Number(model.width) || 1500);
+}
+
+function assignOptimalSlidingRails(layer) {
+    const mods = layer?.modules || [];
+    mods.forEach((mod, i) => {
+        mod.type = 'sliding';
+        delete mod.drawerLayout;
+        mod.rail = i % 3;
+    });
 }
 
 function enforceCabinetRules(model) {
     const layers = model?.layers || [];
-    // Convert any legacy 'open' module to a closed door/drawer
     layers.forEach((layer) => {
-        const closedType = Number(layer.height) === 360 ? 'door' : 'drawer';
-        (layer.modules || []).forEach((mod) => {
-            if (mod.type !== 'door' && mod.type !== 'drawer') {
-                mod.type = closedType;
-            }
-        });
+        assignOptimalSlidingRails(layer);
     });
-
-    // Ensure drawer layouts match their layer height
-    normalizeDrawerLayouts(model);
 }
 
 function autoLayoutCabinetForWidth(model) {
@@ -262,12 +231,10 @@ function getNeighborIndices(length, centerIdx) {
 
 function createAutoModule(width, layer, model) {
     const palette = collectLayerColorPalette(layer, model);
-    const layerH = Number(layer.height) || 270;
-    const type = layerH === 360 ? 'door' : 'drawer';
     return {
         width,
-        type,
-        ...(type === 'drawer' ? { drawerLayout: '1' } : {}),
+        type: 'sliding',
+        rail: 0,
         frontColor: { ...palette[0] }
     };
 }
@@ -600,17 +567,8 @@ window.saveConfiguration = async function (model) {
     }
 };
 
-function getModuleTypeLabel(modOrType) {
-    const type = typeof modOrType === 'string' ? modOrType : modOrType?.type;
-    if (type === 'door') return 'Deur';
-    if (type === 'drawer') {
-        const dl = typeof modOrType === 'object' ? modOrType?.drawerLayout : null;
-        if (dl === '2-equal') return '2 lades';
-        if (dl === '2-asym') return '1+1 lade';
-        if (dl === '3-equal') return '3 lades';
-        return 'Lade';
-    }
-    return 'Open';
+function getModuleTypeLabel() {
+    return 'Schuifpaneel';
 }
 
 function refreshAll(model, expandedLayer) {
@@ -832,27 +790,10 @@ function bindControlEvents(model) {
         const mod = layer?.modules?.[SELECTED_MODULE.moduleIndex];
 
         if (mod) {
-            document.querySelectorAll('.mod-type-btn').forEach((btn) => {
-                btn.addEventListener('click', () => {
-                    mod.type = btn.dataset.type;
-                    if (mod.type === 'drawer' && !mod.drawerLayout) {
-                        mod.drawerLayout = Number(layer.height) >= 360 ? '2-equal' : '1';
-                    }
-                    if (!mod.frontColor) mod.frontColor = getDefaultFrontColor(model);
-                    refreshAll(model, 'romp');
-                });
-            });
-
-            document.querySelectorAll('.mod-drawer-layout-btn').forEach((btn) => {
-                btn.addEventListener('click', () => {
-                    mod.drawerLayout = btn.dataset.drawerLayout;
-                    refreshAll(model, 'romp');
-                });
-            });
-
             document.querySelectorAll('.mod-width-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     const newW = parseInt(btn.dataset.width, 10);
+                    if (!canResizeModuleReachably(layer, SELECTED_MODULE.moduleIndex, newW, model)) return;
                     SELECTED_MODULE.moduleIndex = resizeModuleInLayer(
                         layer,
                         SELECTED_MODULE.moduleIndex,
@@ -1148,33 +1089,11 @@ function initSettings(model) {
         if (mod) {
             const canDeleteMod = canDeleteModuleInLayer(layer, SELECTED_MODULE.moduleIndex);
 
-            const typeBtns = MODULE_TYPES.map((t) => {
-                const active = mod.type === t.id;
-                return `<button type="button" class="btn btn-sm rounded-0 mod-type-btn ${active ? 'btn-dark' : 'btn-outline-dark'}" data-type="${t.id}">${t.label}</button>`;
-            }).join('');
-
-            const drawerLayoutOptions = getAllowedDrawerLayouts(layer.height);
-            const activeDrawerLayout = mod.drawerLayout || '1';
-            const drawerLayoutSection =
-                mod.type === 'drawer' && drawerLayoutOptions.length > 1
-                    ? /*html*/ `
-                        <div class="mt-3">
-                            <div class="text-muted mb-1" style="font-size: 12px;">Indeling lades (${layer.height} mm hoog):</div>
-                            <div class="d-flex flex-wrap gap-1">
-                                ${drawerLayoutOptions
-                                    .map((opt) => {
-                                        const active = activeDrawerLayout === opt.id;
-                                        return `<button type="button" class="btn btn-sm rounded-0 mod-drawer-layout-btn ${active ? 'btn-dark' : 'btn-outline-dark'}" data-drawer-layout="${opt.id}" style="font-size: 12px;">${opt.label}</button>`;
-                                    })
-                                    .join('')}
-                            </div>
-                        </div>
-                    `
-                    : '';
-
             const widthBtns = MODULE_WIDTHS.map((w) => {
                 const active = Number(mod.width) === w;
-                return `<button type="button" class="btn btn-sm rounded-0 mod-width-btn ${active ? 'btn-dark' : 'btn-outline-dark'}" data-width="${w}">${w} mm</button>`;
+                const reachable = active || canResizeModuleReachably(layer, SELECTED_MODULE.moduleIndex, w, model);
+                const titleAttr = reachable ? '' : ' title="Dit paneel kan op deze plek niet volledig openschuiven"';
+                return `<button type="button" class="btn btn-sm rounded-0 mod-width-btn ${active ? 'btn-dark' : 'btn-outline-dark'}" data-width="${w}" ${reachable ? '' : 'disabled'}${titleAttr}>${w} mm</button>`;
             }).join('');
 
             const activeMat = getActiveFrontMaterial(model);
@@ -1263,15 +1182,8 @@ function initSettings(model) {
                         </div>
                     </div>
 
-                    <div class="mb-2">
-                        <div class="text-muted mb-1" style="font-size: 12px;">Type romp (romp is standaard wit):</div>
-                        <div class="d-flex gap-2">${typeBtns}</div>
-                    </div>
-
-                    ${drawerLayoutSection}
-
-                    <div class="mt-3">
-                        <div class="text-muted mb-1" style="font-size: 12px;">Breedte romp:</div>
+                    <div class="mt-2">
+                        <div class="text-muted mb-1" style="font-size: 12px;">Breedte schuifpaneel &amp; romp (3-rails systeem):</div>
                         <div class="d-flex gap-2">${widthBtns}</div>
                     </div>
 

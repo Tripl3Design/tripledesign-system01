@@ -4,7 +4,7 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
     const price = document.querySelector('.productInfoPrice')?.textContent || '';
 
     const plinth = Number(model.plinthHeight ?? 40);
-    const shelfT = Number(model.shelfThickness ?? 12);
+    const shelfT = Number(model.shelfThickness ?? 18);
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const shelfCount = model.dividerShelves === false ? 2 : layers.length + 1;
     const totalH = plinth + shelfCount * shelfT + layers.reduce((s, l) => s + (Number(l.height) || 240), 0);
@@ -12,13 +12,8 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
     const layerRows = layers.map((layer, idx) => {
         const modsDesc = (layer.modules || [])
             .map((m) => {
-                const drawerLabel =
-                    m.drawerLayout === '3-equal' ? '3 lades' :
-                    m.drawerLayout === '2-asym' ? '1 laag + 1 hoog lade' :
-                    m.drawerLayout === '2-equal' ? '2 lades' : 'Lade';
-                const typeNl = m.type === 'door' ? 'Deur' : m.type === 'drawer' ? drawerLabel : 'Open';
-                const colorNl = m.type !== 'open' && m.frontColor?.name ? ` (${m.frontColor.name})` : '';
-                return `${typeNl} ${m.width} mm${colorNl}`;
+                const colorNl = m.frontColor?.name ? ` (${m.frontColor.name})` : '';
+                return `Schuifpaneel ${m.width} mm${colorNl}`;
             })
             .join('  |  ');
         return [

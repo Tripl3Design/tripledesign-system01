@@ -544,18 +544,21 @@ function addRoundedBoxMesh(parent, w, h, d, x, y, z, material, radius = 0.0016, 
     return mesh;
 }
 
-function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex, moduleIndex, carcassMat, hasShelfBelow = true, hasShelfAbove = true, includeOverlays = true, leftNeighborColor = null, rightNeighborColor = null) {
+function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex, moduleIndex, carcassMat, hasShelfBelow = true, hasShelfAbove = true, includeOverlays = true, leftNeighborColor = null, rightNeighborColor = null, cabinetWidthM = 1.5) {
     const gap = 0.0015; // 1.5mm crisp seam between adjacent modules
     const w = mod.width / 1000 - gap * 2;
     const h = layerHeightMm / 1000;
     const d = depthMm / 1000;
     const panelT = 0.018; // 18mm carcass wall thickness
     const backT = 0.008;  // 8mm back panel
-    const frontT = 0.018; // 18mm front door/drawer panel
-    const hasFront = mod.type === 'door' || mod.type === 'drawer';
+    const frontT = 0.018; // 18mm hinged door / drawer front thickness
+    const railZoneD = 0.030; // 30mm front zone for 3 parallel sliding rails
+    const isSliding = mod.type === 'sliding';
+    const hasFront = mod.type === 'door' || mod.type === 'drawer' || isSliding;
 
-    const carcassD = hasFront ? d - frontT : d;
-    const carcassZ = hasFront ? -frontT / 2 : 0;
+    // Sliding modules sit 30mm recessed behind the 3-rail zone; doors/drawers sit 18mm behind their front
+    const carcassD = isSliding ? d - railZoneD : (hasFront ? d - frontT : d);
+    const carcassZ = isSliding ? -railZoneD / 2 : (hasFront ? -frontT / 2 : 0);
 
     const moduleGroup = new THREE.Group();
     const xCenter = xStartM + (mod.width / 1000) / 2;
@@ -723,6 +726,55 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
             autoCloseTimer: null
         };
         animations.push(moduleAnimState);
+    } else if (isSliding) {
+        // Slim 6mm sliding panel sitting in one of the 3 front rails (rail 0 = back, 1 = mid, 2 = front)
+        const railIdx = mod.rail !== undefined ? (Number(mod.rail) % 3) : (moduleIndex % 3);
+        const slidingT = 0.006; // 6mm licht schuifpaneel (HPL / alu / stof / ribbel)
+        const railZs = [
+            d / 2 - 0.025, // Spoor 1 (achterste rail)
+            d / 2 - 0.015, // Spoor 2 (middelste rail)
+            d / 2 - 0.005  // Spoor 3 (voorste rail)
+        ];
+        const panelZ = railZs[railIdx] ?? railZs[1];
+        // Slight overlap (4mm) with neighboring panels so no gap shows between rails
+        const panelW = mod.width / 1000 + 0.004;
+        const panelH = h + 0.006; // Steekt 3mm in boven- en ondergroef
+
+        // Subtle white interior shelf on tall 360mm sliding carcasses for extra realism when opened
+        if (layerHeightMm >= 360) {
+            addBoxMesh(moduleGroup, innerW, 0.014, carcassD - 0.02, 0, 0, carcassZ - 0.005, carcassMat);
+        }
+
+        const slideGroup = new THREE.Group();
+        const slideMesh = addRoundedBoxMesh(slideGroup, panelW, panelH, slidingT, 0, 0, panelZ, frontMat, 0.001, 2);
+        moduleGroup.add(slideGroup);
+
+        // Slide horizontally to the right if room allows inside cabinet, otherwise to the left
+        const maxRightSlide = (cabinetWidthM / 2) - (xStartM + mod.width / 1000);
+        const maxLeftSlide = xStartM - (-cabinetWidthM / 2);
+        let slideDeltaX = 0;
+        if (maxRightSlide >= mod.width / 1000 - 0.005) {
+            slideDeltaX = mod.width / 1000;
+        } else if (maxLeftSlide >= mod.width / 1000 - 0.005) {
+            slideDeltaX = -(mod.width / 1000);
+        } else if (maxRightSlide >= maxLeftSlide) {
+            slideDeltaX = Math.max(0.15, maxRightSlide);
+        } else {
+            slideDeltaX = -Math.max(0.15, maxLeftSlide);
+        }
+
+        moduleAnimState = {
+            kind: 'sliding',
+            group: slideGroup,
+            slideDeltaX,
+            isOpen: false,
+            progress: 0,
+            autoCloseTimer: null
+        };
+        animations.push(moduleAnimState);
+
+        slideMesh.userData = { layerIndex, moduleIndex, action: 'select' };
+        interactables.push(slideMesh);
     }
 
     // 3D UI overlays: radio button (top-right of every module) & play button (center of openable modules)
@@ -732,6 +784,12 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
             selectedModuleRef &&
             selectedModuleRef.layerIndex === layerIndex &&
             selectedModuleRef.moduleIndex === moduleIndex;
+
+        // Place overlays flush against the actual front surface (accounting for rail depth on sliding panels)
+        const slidingRailIdx = isSliding ? (mod.rail !== undefined ? (Number(mod.rail) % 3) : (moduleIndex % 3)) : 2;
+        const overlayBaseZ = isSliding
+            ? [d / 2 - 0.025 + 0.003, d / 2 - 0.015 + 0.003, d / 2 - 0.005 + 0.003][slidingRailIdx]
+            : d / 2;
 
         // Radio button in top-right corner
         const radioSize = Math.min(0.056, h * 0.44, w * 0.28);
@@ -743,14 +801,14 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
             toneMapped: false
         });
         const radioMesh = new THREE.Mesh(new THREE.PlaneGeometry(radioSize, radioSize), radioMat);
-        radioMesh.position.set(w / 2 - radioMargin, h / 2 - radioMargin, d / 2 + 0.0012);
+        radioMesh.position.set(w / 2 - radioMargin, h / 2 - radioMargin, overlayBaseZ + 0.0012);
         radioMesh.userData = { layerIndex, moduleIndex, action: 'select', isOverlayButton: true };
         moduleGroup.add(radioMesh);
         radioButtonsMap.set(key, radioMesh);
         overlayMeshes.push(radioMesh);
         interactables.unshift(radioMesh); // Prioritize over module body in raycast
 
-        // Play button in center of openable modules (door / drawer)
+        // Play button in center of openable modules (door / drawer / sliding)
         if (moduleAnimState) {
             const playSize = Math.min(0.088, h * 0.62, w * 0.42);
             const playMat = new THREE.MeshBasicMaterial({
@@ -761,7 +819,7 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
                 toneMapped: false
             });
             const playMesh = new THREE.Mesh(new THREE.PlaneGeometry(playSize, playSize), playMat);
-            playMesh.position.set(0, 0, d / 2 + 0.0015);
+            playMesh.position.set(0, 0, overlayBaseZ + 0.0015);
             playMesh.visible = false; // Only visible on hover & when closed/not animating
             playMesh.userData = {
                 layerIndex,
@@ -802,11 +860,23 @@ function buildCabinet(model, includeHighlight = true) {
 
     const widthMm = Number(model.width) || 1500;
     const depthMm = Number(model.depth) || 400;
-    const shelfTmm = Number(model.shelfThickness) || 12;
+    const shelfTmm = Number(model.shelfThickness) || 18;
     const overhangMm = model.shelfOverhang ? 20 : 0;
     const hasVerticalShelves = !!model.verticalShelves;
     const plinthHmm = Number(model.plinthHeight) ?? 40;
     const layers = Array.isArray(model.layers) ? model.layers : [];
+    const hasAnySliding = layers.some((l) => (l.modules || []).some((m) => m.type === 'sliding'));
+    const railGrooveMat = new THREE.MeshStandardMaterial({ color: 0x1d1e20, roughness: 0.9, metalness: 0.1 });
+
+    const addShelfRails = (ySurface, isTopFace) => {
+        const railZs = [depthM / 2 - 0.025, depthM / 2 - 0.015, depthM / 2 - 0.005];
+        const yPos = isTopFace ? ySurface + 0.0004 : ySurface - 0.0004;
+        for (const rz of railZs) {
+            const groove = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0012, 0.0032), railGrooveMat);
+            groove.position.set(0, yPos, rz);
+            group.add(groove);
+        }
+    };
 
     const widthM = widthMm / 1000;
     const depthM = depthMm / 1000;
@@ -836,10 +906,13 @@ function buildCabinet(model, includeHighlight = true) {
         addBoxMesh(group, plinthW, plinthHM, plinthD, 0, plinthHM / 2, plinthZ, shelfMat);
     }
 
-    // 2. Bottom horizontal shelf (12mm, flush or with 2cm overhang on front/left/right)
+    // 2. Bottom horizontal shelf (18mm, flush or with 2cm overhang on front/left/right)
     let currentY = plinthHM;
     addRoundedBoxMesh(group, shelfWidthM, shelfTM, shelfDepthM, 0, currentY + shelfTM / 2, shelfZ, shelfMat, 0.0014, 2);
     currentY += shelfTM;
+    if (hasAnySliding && (layers[0]?.modules || []).some((m) => m.type === 'sliding')) {
+        addShelfRails(currentY, true);
+    }
 
     // 3. Stack each layer + horizontal shelf above it
     const savedHighlight = selectedModuleRef;
@@ -893,7 +966,8 @@ function buildCabinet(model, includeHighlight = true) {
                     hasShelfAbove,
                     includeHighlight,
                     leftNeighborColor,
-                    rightNeighborColor
+                    rightNeighborColor,
+                    widthM
                 );
                 group.add(modGroup);
                 renderedMods.push(mod);
@@ -915,10 +989,18 @@ function buildCabinet(model, includeHighlight = true) {
 
         currentY += layerHM;
 
-        // Horizontal 12mm shelf above this layer (always on top; between layers only when dividerShelves is enabled)
+        // Horizontal shelf above this layer (always on top; between layers only when dividerShelves is enabled)
         if (hasShelfAbove) {
+            const layerHasSliding = (layer.modules || []).some((m) => m.type === 'sliding');
+            const nextLayerHasSliding = (layers[layerIndex + 1]?.modules || []).some((m) => m.type === 'sliding');
+            if (layerHasSliding) {
+                addShelfRails(currentY, false);
+            }
             addRoundedBoxMesh(group, shelfWidthM, shelfTM, shelfDepthM, 0, currentY + shelfTM / 2, shelfZ, shelfMat, 0.0014, 2);
             currentY += shelfTM;
+            if (nextLayerHasSliding) {
+                addShelfRails(currentY, true);
+            }
         }
     });
 
@@ -1124,6 +1206,8 @@ function render() {
                 for (const item of anim.items) {
                     item.group.position.z = eased * item.maxPull;
                 }
+            } else if (anim.kind === 'sliding') {
+                anim.group.position.x = eased * anim.slideDeltaX;
             }
         }
     }
