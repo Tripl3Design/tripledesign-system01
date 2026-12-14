@@ -60,7 +60,13 @@ function isFrontColorInRemnantStock(frontColor) {
     const hex = frontColor.hex.toUpperCase();
     const mat = frontColor.material || 'fenix';
     const fin = frontColor.finish || '';
-    const pools = [...(ALLCOLORS.fenix || []), ...(ALLCOLORS.forbo || []), ...(ALLCOLORS.specials || [])];
+    const pools = [
+        ...(ALLCOLORS.fenix || []),
+        ...(ALLCOLORS.forbo || []),
+        ...(ALLCOLORS.arpa || []),
+        ...(ALLCOLORS.pfleiderer || []),
+        ...(ALLCOLORS.specials || [])
+    ];
     return pools.some(
         (c) =>
             c.remnant === true &&
@@ -123,12 +129,22 @@ function updateSustainabilityBadge(model) {
     badge.style.display = 'flex';
 }
 
+const FRONT_MATERIAL_META = {
+    fenix: { label: 'FENIX NTM', desc: 'ultra-mat, fluweelzacht' },
+    forbo: { label: 'Forbo Linoleum', desc: 'natuurlijk mat met fijne structuur' },
+    arpa: { label: 'Arpa HPL', desc: 'zijdemat HPL, sterk & goed verkrijgbaar' },
+    pfleiderer: { label: 'Pfleiderer', desc: 'XTreme Matt / Duropal, anti-fingerprint' }
+};
+
 function getActiveFrontMaterial(model) {
-    return model?.frontMaterial === 'forbo' ? 'forbo' : 'fenix';
+    const key = model?.frontMaterial;
+    return FRONT_MATERIAL_META[key] ? key : 'fenix';
 }
 
 function getBasePaletteList(materialKey) {
     if (materialKey === 'forbo') return ALLCOLORS?.forbo || [];
+    if (materialKey === 'arpa') return ALLCOLORS?.arpa || [];
+    if (materialKey === 'pfleiderer') return ALLCOLORS?.pfleiderer || [];
     return ALLCOLORS?.fenix || [];
 }
 
@@ -1554,17 +1570,19 @@ function initSettings(model) {
             const colorSection = /*html*/ `
                         <div class="mt-3 pt-3 border-top">
                             <div class="mb-2">
-                                <div class="text-muted mb-1" style="font-size: 12px;">Basismateriaal frontjes (hele kast — FENIX en Forbo worden niet gemixt):</div>
-                                <div class="btn-group btn-group-sm" role="group">
-                                    <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'fenix' ? 'btn-dark' : 'btn-outline-dark'}" data-material="fenix">FENIX NTM</button>
-                                    <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'forbo' ? 'btn-dark' : 'btn-outline-dark'}" data-material="forbo">Forbo Linoleum</button>
+                                <div class="text-muted mb-1" style="font-size: 12px;">Basismateriaal frontjes (hele kast — basismaterialen worden niet gemixt):</div>
+                                <div class="d-flex flex-wrap gap-1" role="group">
+                                    <button type="button" class="btn btn-sm rounded-0 front-material-btn ${activeMat === 'fenix' ? 'btn-dark' : 'btn-outline-dark'}" data-material="fenix">FENIX NTM</button>
+                                    <button type="button" class="btn btn-sm rounded-0 front-material-btn ${activeMat === 'forbo' ? 'btn-dark' : 'btn-outline-dark'}" data-material="forbo">Forbo Linoleum</button>
+                                    <button type="button" class="btn btn-sm rounded-0 front-material-btn ${activeMat === 'arpa' ? 'btn-dark' : 'btn-outline-dark'}" data-material="arpa">Arpa HPL</button>
+                                    <button type="button" class="btn btn-sm rounded-0 front-material-btn ${activeMat === 'pfleiderer' ? 'btn-dark' : 'btn-outline-dark'}" data-material="pfleiderer">Pfleiderer</button>
                                 </div>
                             </div>
 
                             <div class="mt-3">
                                 <div class="fw-medium mb-2" style="font-size: 13px;">
-                                    ${activeMat === 'fenix' ? 'FENIX NTM' : 'Forbo Linoleum'}
-                                    <span class="fw-normal text-muted" style="font-size: 11px;">(${activeMat === 'fenix' ? 'ultra-mat, glad' : 'natuurlijk mat met fijne structuur'})</span>
+                                    ${FRONT_MATERIAL_META[activeMat]?.label || 'FENIX NTM'}
+                                    <span class="fw-normal text-muted" style="font-size: 11px;">(${FRONT_MATERIAL_META[activeMat]?.desc || ''})</span>
                                 </div>
                                 <div class="d-flex flex-wrap gap-2 mb-3">
                                     ${baseSwatches}

@@ -31,6 +31,34 @@
         { "colorCode": "Forbo 4185", "colorName": "Powder", "colorNameNL": "Powder", "colorHex": "C9A49B", "material": "forbo" },
         { "colorCode": "Forbo 4164", "colorName": "Salsa", "colorNameNL": "Salsa", "colorHex": "7A3434", "material": "forbo" }
     ],
+    "arpa": [
+        { "colorCode": "Arpa 0001", "colorName": "Bianco", "colorNameNL": "Bianco", "colorHex": "F4F4F0", "material": "arpa", "remnant": false },
+        { "colorCode": "Arpa 0654", "colorName": "Crema", "colorNameNL": "Crema", "colorHex": "E5DCCB", "material": "arpa", "remnant": false },
+        { "colorCode": "Arpa 0648", "colorName": "Sabbia", "colorNameNL": "Sabbia (Zand)", "colorHex": "CBBBA4", "material": "arpa", "remnant": false },
+        { "colorCode": "Arpa 0686", "colorName": "Tortora", "colorNameNL": "Tortora (Taupe)", "colorHex": "9A8F82", "material": "arpa", "remnant": false },
+        { "colorCode": "Arpa 0672", "colorName": "Grigio Chiaro", "colorNameNL": "Grigio Chiaro", "colorHex": "C2C3BE", "material": "arpa", "remnant": false },
+        { "colorCode": "Arpa 0595", "colorName": "Grigio Scuro", "colorNameNL": "Grigio Scuro", "colorHex": "525558", "material": "arpa", "remnant": false },
+        { "colorCode": "Arpa 0509", "colorName": "Nero", "colorNameNL": "Nero", "colorHex": "242628", "material": "arpa", "remnant": false },
+        { "colorCode": "Arpa 0745", "colorName": "Salvia", "colorNameNL": "Salvia (Saliegroen)", "colorHex": "8A9A87", "material": "arpa", "remnant": false },
+        { "colorCode": "Arpa 0635", "colorName": "Terracotta", "colorNameNL": "Terracotta", "colorHex": "B4654A", "material": "arpa", "remnant": false },
+        { "colorCode": "Arpa 0623", "colorName": "Blu Petrolio", "colorNameNL": "Blu Petrolio", "colorHex": "335260", "material": "arpa", "remnant": false },
+        { "colorCode": "Arpa 0615", "colorName": "Ocra", "colorNameNL": "Ocra (Okergeel)", "colorHex": "C4984B", "material": "arpa", "remnant": false },
+        { "colorCode": "Arpa 0692", "colorName": "Bordeaux", "colorNameNL": "Bordeaux", "colorHex": "693136", "material": "arpa", "remnant": false }
+    ],
+    "pfleiderer": [
+        { "colorCode": "Pfleiderer U11026", "colorName": "Kristallweiss", "colorNameNL": "Kristallweiß", "colorHex": "F3F3EF", "material": "pfleiderer", "remnant": false },
+        { "colorCode": "Pfleiderer U11509", "colorName": "Kaschmir", "colorNameNL": "Kaschmir", "colorHex": "D5CBBF", "material": "pfleiderer", "remnant": false },
+        { "colorCode": "Pfleiderer U12044", "colorName": "Sandgrau", "colorNameNL": "Sandgrau", "colorHex": "BEB5A7", "material": "pfleiderer", "remnant": false },
+        { "colorCode": "Pfleiderer U12255", "colorName": "Kieselgrau", "colorNameNL": "Kieselgrau", "colorHex": "A8A6A0", "material": "pfleiderer", "remnant": false },
+        { "colorCode": "Pfleiderer U12233", "colorName": "Steingrau", "colorNameNL": "Steingrau", "colorHex": "7A7C79", "material": "pfleiderer", "remnant": false },
+        { "colorCode": "Pfleiderer U12007", "colorName": "Graphitgrau", "colorNameNL": "Graphitgrau", "colorHex": "444649", "material": "pfleiderer", "remnant": false },
+        { "colorCode": "Pfleiderer U12000", "colorName": "Vulkanschwarz", "colorNameNL": "Vulkanschwarz", "colorHex": "222325", "material": "pfleiderer", "remnant": false },
+        { "colorCode": "Pfleiderer U19008", "colorName": "Eukalyptus", "colorNameNL": "Eukalyptus", "colorHex": "7C9182", "material": "pfleiderer", "remnant": false },
+        { "colorCode": "Pfleiderer U19015", "colorName": "Tannengruen", "colorNameNL": "Tannengrün", "colorHex": "384E42", "material": "pfleiderer", "remnant": false },
+        { "colorCode": "Pfleiderer U17025", "colorName": "Rostrot", "colorNameNL": "Rostrot (Terracotta)", "colorHex": "9D4D3B", "material": "pfleiderer", "remnant": false },
+        { "colorCode": "Pfleiderer U18001", "colorName": "Nachtblau", "colorNameNL": "Nachtblau", "colorHex": "293B52", "material": "pfleiderer", "remnant": false },
+        { "colorCode": "Pfleiderer U15035", "colorName": "Curcuma", "colorNameNL": "Curcuma (Warm Oker)", "colorHex": "C89B49", "material": "pfleiderer", "remnant": false }
+    ],
     "specials": [
         { "colorCode": "Kvadrat", "colorName": "Steelcut Sand", "colorNameNL": "Kvadrat Steelcut Sand", "colorHex": "D2C6B2", "material": "special", "finish": "kvadrat", "remnant": false },
         { "colorCode": "Kvadrat", "colorName": "Hallingdal Charcoal", "colorNameNL": "Kvadrat Hallingdal Charcoal", "colorHex": "46484A", "material": "special", "finish": "kvadrat" },

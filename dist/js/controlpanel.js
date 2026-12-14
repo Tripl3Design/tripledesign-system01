@@ -207,6 +207,26 @@ function controlPanel(settings, allModels, containerElem, expandedLayer) {
         .accordion-text span:not(:empty) ~ span:not(:empty)::before {
             content: "| ";
         }
+        #featuredModels .carousel-control-prev,
+        #featuredModels .carousel-control-next {
+            position: static !important;
+            width: 28px !important;
+            flex: 0 0 28px;
+            align-self: stretch;
+            display: flex !important;
+            align-items: center;
+            justify-content: center;
+            opacity: 0.7;
+        }
+        #featuredModels .carousel-control-prev:hover,
+        #featuredModels .carousel-control-next:hover {
+            opacity: 1;
+        }
+        #featuredModels .carousel-control-prev-icon,
+        #featuredModels .carousel-control-next-icon {
+            width: 1.25rem;
+            height: 1.25rem;
+        }
     </style>
     `);
     if (uap.getDevice().type != 'mobile' || uap.getDevice().type != 'tablet' || uap.getDevice().withFeatureCheck().type != 'tablet') {
@@ -222,8 +242,8 @@ function controlPanel(settings, allModels, containerElem, expandedLayer) {
     }
     if (allModels.length > 4) {
         html.push( /*html*/ `
-        <div class="d-flex justify-content-center">
-                <button class="carousel-control-prev text-start d-block" type="button" data-bs-target="#featuredModels" data-bs-slide="prev">
+        <div class="d-flex align-items-center justify-content-between gap-1 px-1">
+                <button class="carousel-control-prev" type="button" data-bs-target="#featuredModels" data-bs-slide="prev">
                     <span class="carousel-control-prev-icon" aria-hidden="true"></span>
                     <span class="visually-hidden">Previous</span>
                 </button>
@@ -239,7 +259,7 @@ function controlPanel(settings, allModels, containerElem, expandedLayer) {
     }
     html.push( /*html*/ `
                 <!-- images -->
-                <div class="col-10">
+                <div class="flex-grow-1 overflow-hidden">
                     <div class="carousel-inner">
                         <div id="slide-1" class="carousel-item active">
                             <div class="container p-0 m-0 text-center">
@@ -276,7 +296,7 @@ function controlPanel(settings, allModels, containerElem, expandedLayer) {
                 `);
     if (allModels.length > 4) {
         html.push( /*html*/ `
-                <button class="carousel-control-next text-end d-block" type="button" data-bs-target="#featuredModels" data-bs-slide="next">
+                <button class="carousel-control-next" type="button" data-bs-target="#featuredModels" data-bs-slide="next">
                     <span class="carousel-control-next-icon" aria-hidden="true"></span>
                     <span class="visually-hidden">Next</span>
                 </button>

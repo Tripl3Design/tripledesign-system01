@@ -129,7 +129,8 @@ function flattenConfigForOrder(model) {
     const shelfCount = (model.layers?.length || 0) + 1;
     flatConfig['Schijven (18 mm)'] = `${shelfCount} stuks (${model.shelfOverhang ? '2 cm uitstekend' : 'gelijk met de kast'}${model.verticalShelves ? ', incl. verticale zijschijven' : ''}) · ${model.shelfColor?.name || 'Bianco Kos'}`;
     flatConfig['Onderstel'] = model.floating ? 'Zwevend (wandmontage)' : 'Terugliggende plint (40 mm)';
-    flatConfig['Basismateriaal frontjes'] = model.frontMaterial === 'forbo' ? 'Forbo Linoleum' : 'FENIX NTM';
+    const matLabels = { fenix: 'FENIX NTM', forbo: 'Forbo Linoleum', arpa: 'Arpa HPL', pfleiderer: 'Pfleiderer XTreme Matt' };
+    flatConfig['Basismateriaal frontjes'] = matLabels[model.frontMaterial] || 'FENIX NTM';
     const rStats = typeof window.getCabinetRemnantStats === 'function' ? window.getCabinetRemnantStats(model) : null;
     if (rStats && rStats.remnantPanels > 0) {
         flatConfig['Circulair (restpartij)'] = `${rStats.remnantPanels}/${rStats.totalPanels} frontjes uit restpartij (-€ ${rStats.discount},-)`;

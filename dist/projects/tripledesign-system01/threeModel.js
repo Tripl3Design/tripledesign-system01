@@ -441,6 +441,25 @@ function createFrontMaterial(frontColor) {
         });
     }
 
+    if (finish === 'arpa') {
+        // Arpa HPL: strak zijdemat HPL met subtiele satijnglans
+        return new THREE.MeshStandardMaterial({
+            color: new THREE.Color('#' + hex),
+            roughness: 0.62,
+            metalness: 0.02,
+            envMapIntensity: 0.45
+        });
+    }
+    if (finish === 'pfleiderer') {
+        // Pfleiderer XTreme Matt / Duropal: vol anti-fingerprint mat
+        return new THREE.MeshStandardMaterial({
+            color: new THREE.Color('#' + hex),
+            roughness: 0.76,
+            metalness: 0.01,
+            envMapIntensity: 0.36
+        });
+    }
+
     // FENIX NTM: diep, verzadigd ultra-mat zonder melkachtige waas
     return new THREE.MeshStandardMaterial({
         color: new THREE.Color('#' + hex),
