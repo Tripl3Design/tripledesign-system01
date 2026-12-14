@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <!-- Meta & SEO -->
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="img/ico/favicon.ico" type="image/x-icon">
+
+  <!-- Fonts & Stylesheets -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500&display=swap">
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@48,400,0,0">
+  <link rel="stylesheet" href="css/styles.min.css">
+
+  <!-- Extern Sources -->
+  <script src="https://cdn.jsdelivr.net/npm/ua-parser-js@2.0.0/dist/ua-parser.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- Three.js importmap  -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.184.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.184.0/examples/jsm/",
+        "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.9/build/index.module.min.js",
+        "three-bvh-csg": "https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.18/build/index.module.min.js"
+      }
+    }
+    </script>
+
+  <script>
+    console.log('%cThis configurator is made by TripleDesign. Visit tripledesign.nl for more info!', 'background:red;color:#fff;font-weight: bold;');
+    const brand = 'tripledesign';
+    const product = 'system01';
+    const title = 'Stel je system01 samen';
+
+    const capitalizeFirstLetter = (str) => str.charAt(0).toUpperCase() + str.slice(1);
+    document.title = `${capitalizeFirstLetter(title)} | ${capitalizeFirstLetter(brand)}`;
+  </script>
+  <script>
+    const windowHeight = window.innerHeight;
+    const windowWidth = window.innerWidth;
+
+    window.uap = new UAParser();
+
+    function bodyOnload() {
+      handleModelSelection();
+    }
+  </script>
+</head>
+
+<body onload="bodyOnload();">
+  <div class="container-fluid m-0 p-0">
+    <div class="row m-0 p-0 overflow-hidden">
+      <script>
+        document.write( /*html*/ `
+
+          <style>
+    #loader {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        /*background: rgba(255, 255, 255, 0.8);*/
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999; /* Zorg dat het boven andere elementen staat */
+    }
+
+    .spinner {
+        border: 6px solid #fff; /* Lichte rand */
+        border-top: 6px solid #000; /* Blauwe rand */
+        border-radius: 50%;
+        width: 50px;
+        height: 50px;
+        animation: spin 1s linear infinite; /* Rotatie animatie */
+    }
+
+    @keyframes spin {
+        0% {
+            transform: rotate(0deg);
+        }
+        100% {
+            transform: rotate(360deg);
+        }
+    }
+</style>
+<div id="loader" style="display: none;">
+  <div class="spinner"></div>
+</div>
+
+
+`);
+        // mobile version
+        if (windowHeight > windowWidth) {
+          const showArButton = window.uap.getOS().name !== 'iOS';
+          document.write( /*html*/ `
+            <div style="height: 100%; background: #d4d4d4;" class="col-12 vh-100 m-0 p-0" id="modelviewerCol">
+                            <div class="position-absolute w-100">
+                              <div style="letter-spacing: 1.5px;" class="h2 text-center m-0 p-0 mt-4" id="producttitleMobile">
+                                ${title}<br>
+                                 <button id="add-to-cart-button" type="button" style="width: 250px; color: white;" class="btn btn-dark rounded-pill p-1 m-1">
+                                  <span class="productInfoPrice">#</span>
+                                </button>
+                              </div>
+                                <!-- you can add controls in the canvas here -->
+                             </div>
+
+                             <div style="position: fixed; bottom: 100px;" class="col-12 w-100 text-center">
+                              <div class="btn-group btn-group-lg m-0 p-0" role="group" aria-label="buttongroup" style="gap: 10px;">
+                                
+                                <button type="button" class="d-flex btn rounded-pill btn-sm btn-dark m-0" onclick="shareWithWhatsApp()">
+                                  <span class="material-symbols-outlined m-0 p-1">share</span>
+                                </button>
+
+                                ${showArButton ? `
+                                <button id="arButton" type="button" class="d-flex btn rounded-pill btn-sm btn-dark m-0 ">
+                                    <span class="material-symbols-outlined m-0 p-1">view_in_ar</span>
+                                    <span style="font-size: .75rem; margin-top: 6px;">&nbsp;&nbsp;bekijk in de ruimte&nbsp;&nbsp;</span>
+                                </button>
+                                ` : ''}
+
+                                <button type="button" class="d-flex btn rounded-pill btn-sm btn-dark m-0 " onclick="downloadPdf()">
+                                    <span class="material-symbols-outlined m-0 p-1">picture_as_pdf</span><span style="font-size: .75rem; margin-top: 6px;">&nbsp;&nbsp;offerte&nbsp;&nbsp;</span>
+                                </button>
+                              </div>
+                            </div>
+                            `);
+        } else {
+
+
+          // Begin met de HTML-opbouw
+          let htmlContent = `
+  <div style="height: 100%; background: #d4d4d4;" class="col-md-6 col-12 vh-100 m-0 p-0" id="modelviewerCol">
+    <div class="brandlogo position-absolute top-0 start-0 pt-5 ps-5">
+      <img src="img/logo_${brand}.svg">
+    </div>
+
+    <div class="row m-0 p-0">
+      <div class="col-md-6 col-12 position-absolute bottom-0 m-0 p-0">
+        <div class="col-12 position-absolute bottom-0 m-0 p-3 z-0 d-flex justify-content-between">
+          <div class="text-start">
+          </div>
+
+          <div class="text-end">
+`;
+
+          // **Controleer het apparaattype en voeg de juiste AR-knop toe**
+          //if (result.device.type === 'mobile' || result.device.type === 'tablet' || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
+
+          const isMobileOrTablet = window.uap.getDevice().type === 'mobile' || window.uap.getDevice().type === 'tablet' || window.uap.getDevice().withFeatureCheck().type === 'tablet';
+          const isIOS = window.uap.getOS().name === 'iOS';
+
+          if (isMobileOrTablet && !isIOS) {
+            htmlContent += `
+              <button id="arButton" type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1"">
+                <span class="material-symbols-outlined m-0 p-1">view_in_ar</span>AR
+              </button>
+            `;
+          } else if (!isMobileOrTablet) {
+            htmlContent += `
+              <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" onclick="shareTroughQr()">
+                <span class="material-symbols-outlined m-0 p-1">view_in_ar</span>
+              </button>
+            `;
+          }
+
+          // **Voeg de overige knoppen toe**
+          htmlContent += `
+            <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" onclick="shareWithWhatsApp()">
+              <span class="material-symbols-outlined m-0 p-1">share</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" onclick="downloadPdf()">
+              <span class="material-symbols-outlined m-0 p-1">picture_as_pdf</span>
+            </button>
+            <button id="downloadModel" type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1">
+              <span class="material-symbols-outlined m-0 p-1">download</span>
+            </button>
+            <button id="fullscreen" type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1">
+              <span class="material-symbols-outlined m-0 p-1">open_in_full</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+          // **Schrijf de HTML naar de pagina**
+          document.write(htmlContent);
+
+        }
+        // mobile version
+        if (windowHeight > windowWidth) {
+          const halfHeight = window.innerHeight / 2;
+          const fullHeight = window.innerHeight - 86;
+          const minHeight = 80;
+          document.write( /*html*/ `
+            <div style="height: ${fullHeight + 'px'};" class="overflow-hidden" id="modelviewer"></div>
+          `);
+        } else {
+          document.write( /*html*/ `
+            <div class="overflow-hidden" id="modelviewer"></div>
+          `);
+        }
+      </script>
+    </div>
+
+    <script>
+      // mobile version
+      if (windowHeight > windowWidth) {
+        document.write( /*html*/`
+          <div id="mobileOffcanvas" style="height: 80px;" class="offcanvas show offcanvas-bottom shadow-l rounded-top-5 rounded-bottom-0 m-0 p-0" data-bs-backdrop="false" tabindex="-1" aria-labelledby="mobileOffcanvasLabel">
+              <div id="collapseOffcanvas" style="color: #000; height: 80px; width: 100%; position: relative; z-index: 10;" class="bg-white rounded-top-5 rounded-bottom-0 border-0 text-center border-bottom border-1 border-dark m-0 p-0">
+                <svg width="200" height="8" viewBox="0 0 202 10" xmlns="http://www.w3.org/2000/svg" style="cursor: pointer; margin-top: 15px;">
+                    <line x1="2" y1="5" x2="200" y2="5" stroke="black" stroke-width="8" stroke-linecap="round"/>
+                </svg>
+                <style>
+                  #swipeMessage {
+                    opacity: 1;
+                    transition: opacity 0.3s ease;
+                  }
+
+                  #swipeMessage.hidden {
+                    opacity: 0;
+                    pointer-events: none;
+                  }
+                </style>
+                <div id="swipeMessage" class="position-absolute w-100 m-0 p-0 text-center">
+                    veeg omhoog om te configureren
+                </div>
+              </div>
+          
+              <div id="offcanvasContent" style="height: calc(100% - 80px); width: 100%; overflow: auto;" class="overflow-x-hidden">
+          `);
+        const modelviewer = document.getElementById('modelviewer');
+        const mobileOffcanvas = document.getElementById('mobileOffcanvas');
+        const collapseOffcanvas = document.getElementById('collapseOffcanvas');
+
+        const minHeight = 80;
+        const halfHeight = window.visualViewport.height / 2;
+        const fullHeight = window.visualViewport.height - 86;
+
+        let isFirstSwipe = true;
+
+        // Stel de offcanvas standaard in op halfHeight
+        //mobileOffcanvas.style.height = halfHeight + 'px';
+        //modelviewer.style.height = halfHeight + 'px';
+
+        // Swipe start (touchstart)
+        collapseOffcanvas.addEventListener('touchstart', function (e) {
+          if (isFirstSwipe) {
+            const swipeMessage = document.getElementById('swipeMessage');
+            swipeMessage.classList.add('hidden');
+            isFirstSwipe = false;
+          }
+          mobileOffcanvas.style.transition = 'none';
+          modelviewer.style.transition = 'none';
+
+          startY = e.touches[0].clientY;
+          currentHeight = mobileOffcanvas.offsetHeight;
+        });
+
+        // Swipe bewegen (touchmove)
+        collapseOffcanvas.addEventListener('touchmove', function (e) {
+          const moveY = e.touches[0].clientY;
+          const deltaY = startY - moveY;
+          let newHeight = currentHeight + deltaY;
+
+          // Pas de hoogte aan binnen de grenzen
+          if (newHeight >= minHeight && newHeight <= fullHeight) {
+            mobileOffcanvas.style.height = newHeight + 'px';
+          }
+        });
+
+        // Swipe eindigen (touchend)
+        collapseOffcanvas.addEventListener('touchend', function () {
+          mobileOffcanvas.style.transition = 'height 0.3s ease';
+          modelviewer.style.transition = 'height 0.3s ease';
+
+          const offcanvasHeight = mobileOffcanvas.offsetHeight;
+
+          // Snap naar de dichtstbijzijnde hoogte
+          if (offcanvasHeight < halfHeight / 2) {
+            mobileOffcanvas.style.height = minHeight + 'px';
+            modelviewer.style.height = fullHeight + 'px';
+          } else if (offcanvasHeight >= halfHeight / 2 && offcanvasHeight < (halfHeight + fullHeight) / 2) {
+            mobileOffcanvas.style.height = halfHeight + 'px';
+            modelviewer.style.height = halfHeight + 'px';
+          } else {
+            mobileOffcanvas.style.height = fullHeight + 'px';
+            modelviewer.style.height = halfHeight + 'px';
+          }
+        });
+
+        // Swipe omhoog (swiped-up)
+        collapseOffcanvas.addEventListener('swiped-up', function () {
+          // Voeg transitie toe voor swipe-up actie
+          mobileOffcanvas.style.transition = 'height 0.3s ease';
+          modelviewer.style.transition = 'height 0.3s ease';
+
+          if (mobileOffcanvas.style.height === minHeight + 'px') {
+            mobileOffcanvas.style.height = halfHeight + 'px';
+            modelviewer.style.height = halfHeight + 'px';
+          } else if (mobileOffcanvas.style.height === halfHeight + 'px') {
+            mobileOffcanvas.style.height = fullHeight + 'px';
+            modelviewer.style.height = halfHeight + 'px';
+          }
+        });
+
+        // Swipe omlaag (swiped-down)
+        collapseOffcanvas.addEventListener('swiped-down', function () {
+          // Voeg transitie toe voor swipe-down actie
+          mobileOffcanvas.style.transition = 'height 0.3s ease';
+          modelviewer.style.transition = 'height 0.3s ease';
+
+          if (mobileOffcanvas.style.height === fullHeight + 'px') {
+            mobileOffcanvas.style.height = halfHeight + 'px';
+            modelviewer.style.height = halfHeight + 'px';
+          } else if (mobileOffcanvas.style.height === halfHeight + 'px') {
+            mobileOffcanvas.style.height = minHeight + 'px';
+            modelviewer.style.height = fullHeight + 'px';
+          }
+        });
+        document.write( /*html*/ `
+                          <div class="offcanvas-body small">
+                          <div class="p-1 m-0">
+                          `);
+      } else {
+        document.write( /*html*/ `
+                          <div class="col-6 vh-100 m-0 p-0" id="controlpanelCol">
+                            <div class="m-0 p-0" id="controlpanel">
+                              <div class="px-xxl-5 px-xl-4 px-lg-3 px-md-3 px-sm-3    pt-xxl-5 pt-xl-4 pt-lg-3 pt-md-3 pt-sm-3    pb-0    m-0">
+                          `);
+      }
+      // desktop versie
+      if (windowHeight < windowWidth) {
+        document.write( /*html*/ `
+                          <div class="row m-0 p-0">
+                            <div class="col-12 m-0 p-0    pb-xxl-4 pb-xl-3 pb-lg-2 pb-md-2 pb-sm-2">
+                                <h3 class="productname text-start m-0 p-0" id="producttitle">
+                                  ${title}
+                                </h3>
+                            </div>
+                          </div>
+                          `);
+      }
+    </script>
+
+    <div id="controlpanelContainer"></div>
+  </div>
+
+  <script>
+    // desktop versie
+    if (windowHeight < windowWidth) {
+      document.write( /*html*/ `
+        <div class="row sticky-bottom bg-white m-0 p-0">
+          <div class="row py-0    px-xxl-5 px-xl-4 px-3    m-0">
+            <div class="border-top border-2 border-dark"></div>
+              <div class="productInfoPrice col-8    m-0 p-0 pt-xxl-4 pt-xl-4 pt-3"></div>
+
+              <div class="col-4 p-0 m-0 pt-3">
+
+                <button id="add-to-cart-button" type="button" style="color: white; letter-spacing: 1.5px;" class="btn btn-dark float-end d-flex rounded-0 btn btn-success px-4 download-button">
+                  <span class="material-symbols-outlined mt-1">shopping_cart</span>&nbsp;&nbsp;<span class="mt-1 h6">bestellen</span>
+                </button>
+                </div> 
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>     
+    `);
+    }
+  </script>
+  </div>
+
+  <!-- Bootstrap Modal zonder afgeronde randen -->
+  <div class="modal fade" id="qrModal" tabindex="-1" aria-labelledby="qrModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content rounded-0">
+        <div class="modal-header">
+          <h5 class="modal-title" id="qrModalLabel">Scan de QR-code</h5>
+          <button type="button" class="btn-close rounded-0" data-bs-dismiss="modal" aria-label="Sluiten"></button>
+        </div>
+        <div class="modal-body d-flex">
+          <!-- QR-code container -->
+          <div id="qrCanvas" class="me-3"></div>
+
+          <!-- Uitleg en knop onder elkaar -->
+          <div>
+            <p class="mb-2">Scan de QR-code met je tablet of telefoon en klik op:</p>
+
+            <!-- Bekijk in de ruimte knop -->
+            <div class="rounded-pill btn-sm btn-dark d-flex align-items-center justify-content-center"
+              style="width: 180px; height: 40px;">
+              <span class="material-symbols-outlined">view_in_ar</span>
+              <span class="ms-2" style="font-size: 0.85rem;">Bekijk in de ruimte</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Externe scripts met `defer` -->
+  <script src="projects/tripledesign-system01/pdf.js" defer></script>
+  <script src="projects/tripledesign-system01/pricing.js" defer></script>
+  <script src="js/controlpanel.js" defer></script>
+  <script src="js/colorChanger.js" defer></script>
+
+  <script src="projects/tripledesign-system01/settings.js" defer></script>
+
+  <!-- PDFMake -->
+  <script src="https://cdn.jsdelivr.net/npm/pdfmake@0.2.18/build/pdfmake.min.js"></script>
+  <!--
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.12/vfs_fonts.js"></script>
+-->
+  <!-- Firebase, maar met `defer` -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import { getStorage, ref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBjFUERj9I2P5-FVXMsyTuIXH_fsVhDqlY",
+      authDomain: "tripledesign-system01.firebaseapp.com",
+      projectId: "tripledesign-system01",
+      storageBucket: "tripledesign-system01.firebasestorage.app",
+      messagingSenderId: "91868218497",
+      appId: "1:91868218497:web:e033fe24ce9ce7a18b3980"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const storage = getStorage(app);
+    const auth = getAuth(app);
+
+    // Export necessary functions to the window object for easy access
+    window.db = db;
+    window.collection = collection;
+    window.addDoc = addDoc;
+    window.getDoc = getDoc;
+    window.doc = doc;
+    window.serverTimestamp = serverTimestamp;
+    window.storage = storage;
+    window.ref = ref;
+    window.uploadBytes = uploadBytes;
+    window.getDownloadURL = getDownloadURL;
+  </script>
+
+  <!-- Voorkomen dat herladen problemen geeft -->
+  <script>
+    window.addEventListener("orientationchange", function () {
+      setTimeout(() => {
+        if (document.readyState === "complete") window.location.reload();
+      }, 500);
+    });
+  </script>
+
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+    crossorigin="anonymous"></script>
+
+</body>
+
+</html>

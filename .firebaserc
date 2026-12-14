@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "tripledesign-system01"
+  },
+  "targets": {
+    "tripledesign-system01": {
+      "hosting": {
+        "tripledesign-system01": [
+          "tripledesign-system01"
+        ]
+      }
+    }
+  }
+}

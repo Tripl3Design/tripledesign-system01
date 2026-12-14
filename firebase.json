@@ -1,0 +1,40 @@
+{
+  "functions": {
+    "source": "functions"
+  },
+  "hosting": {
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "frame-ancestors https://www.tripledesign.nl https://tripledesign.nl https://www.system01.nl https://system01.nl http://127.0.0.1:5000 https://iom-develop.nl"
+          },
+          {
+            "key": "Permissions-Policy",
+            "value": "xr-spatial-tracking=(self)"
+          },
+          {
+            "key": "Cross-Origin-Embedder-Policy",
+            "value": "require-corp"
+          },
+          {
+            "key": "Cross-Origin-Opener-Policy",
+            "value": "same-origin"
+          }
+        ]
+      }
+    ],
+    "target": "tripledesign-system01",
+    "public": "dist",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "package-lock.json",
+      "package.json",
+      "**/TemplateData/**",
+      "**/projects/system01/"
+    ]
+  }
+}
