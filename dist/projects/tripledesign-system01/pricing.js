@@ -3,11 +3,11 @@ let currentModel = {};
 let currentTotalPrice = "0";
 
 function getSystem01HeightMm(model) {
-    const plinth = Number(model.plinthHeight ?? 40);
+    const plinth = model.floating ? 0 : Number(model.plinthHeight ?? 40);
     const shelfT = Number(model.shelfThickness ?? 18);
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const layersH = layers.reduce((sum, l) => sum + (Number(l.height) || 270), 0);
-    const shelfCount = model.dividerShelves === false ? 2 : layers.length + 1;
+    const shelfCount = layers.length + 1;
     return plinth + shelfCount * shelfT + layersH;
 }
 
@@ -21,7 +21,7 @@ function pricing(model) {
     totalPrice += 60;
 
     // Horizontale 12mm schijven (met of zonder tussenschijven): €45 per strekkende meter
-    const shelfCount = model.dividerShelves === false ? 2 : layers.length + 1;
+    const shelfCount = layers.length + 1;
     totalPrice += shelfCount * (widthMm / 1000) * 45 + (model.shelfOverhang ? shelfCount * 10 : 0);
 
     // Rompen per laag (180 / 270 / 360 mm hoog × 300 / 450 / 600 mm breed)
@@ -42,6 +42,12 @@ function pricing(model) {
             totalPrice += Math.round(wBase * hFactor + tExtra + extraDrawers * 55 + specialExtra);
         }
     }
+
+    // Circulaire restpartij-korting (€15 korting per schuifpaneel uit beschikbare reststukken)
+    const remnantStats = typeof window.getCabinetRemnantStats === 'function'
+        ? window.getCabinetRemnantStats(model)
+        : { remnantPanels: 0, totalPanels: 0, discount: 0 };
+    totalPrice = Math.max(0, totalPrice - remnantStats.discount);
 
     if (isNaN(totalPrice)) {
         console.error("Fout: Prijsberekening resulteerde in NaN.", model);
@@ -67,9 +73,13 @@ function pricing(model) {
                 </div>
             `;
         } else {
+            const discountNote = remnantStats.discount > 0
+                ? `<div style="font-size: 11px; color: #2e6b47; font-weight: 500;">Incl. € ${remnantStats.discount},- restpartij-korting (${remnantStats.remnantPanels} panelen)</div>`
+                : '';
             priceHTML = `
-                <div class="h5 fw-bold">
+                <div class="h5 fw-bold m-0">
                     <span class="original-price" style="color: black;">€ ${totalPrice.toFixed(0)},-</span>
+                    ${discountNote}
                 </div>
             `;
         }
@@ -116,9 +126,14 @@ function flattenConfigForWooCommerce(model) {
     flatConfig['Breedte'] = `${model.width} mm`;
     flatConfig['Hoogte'] = `${totalH} mm`;
     flatConfig['Diepte'] = `${model.depth} mm`;
-    const shelfCount = model.dividerShelves === false ? 2 : (model.layers?.length || 0) + 1;
-    flatConfig['Schijven (18 mm)'] = `${shelfCount} stuks (${model.dividerShelves === false ? 'zonder tussenschijven' : 'met tussenschijven'}${model.shelfOverhang ? ', 2 cm uitstekend' : ''}${model.verticalShelves ? ', incl. verticale zijschijven' : ''}) · ${model.shelfColor?.name || 'Bianco Kos'}`;
+    const shelfCount = (model.layers?.length || 0) + 1;
+    flatConfig['Schijven (18 mm)'] = `${shelfCount} stuks (${model.shelfOverhang ? '2 cm uitstekend' : 'gelijk met de kast'}${model.verticalShelves ? ', incl. verticale zijschijven' : ''}) · ${model.shelfColor?.name || 'Bianco Kos'}`;
+    flatConfig['Onderstel'] = model.floating ? 'Zwevend (wandmontage)' : 'Terugliggende plint (40 mm)';
     flatConfig['Basismateriaal frontjes'] = model.frontMaterial === 'forbo' ? 'Forbo Linoleum' : 'FENIX NTM';
+    const rStats = typeof window.getCabinetRemnantStats === 'function' ? window.getCabinetRemnantStats(model) : null;
+    if (rStats && rStats.remnantPanels > 0) {
+        flatConfig['Circulair (restpartij)'] = `${rStats.remnantPanels}/${rStats.totalPanels} frontjes uit restpartij (-€ ${rStats.discount},-)`;
+    }
     flatConfig['Aantal lagen'] = `${model.layers?.length || 0}`;
 
     (model.layers || []).forEach((layer, idx) => {

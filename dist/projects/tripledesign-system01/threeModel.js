@@ -14,8 +14,10 @@ let animations = [];
 let moduleGroupsMap = new Map();
 let radioButtonsMap = new Map();
 let playButtonsMap = new Map();
+let ecoBadges = [];
 let overlayMeshes = [];
 let hoveredModuleKey = null;
+let showRadioButtons = false;
 let selectedModuleRef = null; // { layerIndex, moduleIndex }
 let pointerDownPos = { x: 0, y: 0 };
 let lastFrameTime = performance.now();
@@ -31,6 +33,7 @@ const woodTextureCache = new Map();
 let radioOpenTextureCache = null;
 let radioClosedTextureCache = null;
 let playButtonTextureCache = null;
+let ecoBadgeTextureCache = null;
 let studioBgTextureCache = null;
 let contactShadowTextureCache = null;
 let loadedHdriTexture = null;
@@ -523,6 +526,40 @@ function getPlayTexture() {
     return texture;
 }
 
+function getEcoBadgeTexture() {
+    if (ecoBadgeTextureCache) return ecoBadgeTextureCache;
+
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+
+    // Exact Material Symbols Outlined "eco" leaf path (viewBox 0 -960 960 960)
+    const ecoPath = new Path2D(
+        'M216-176q-45-45-70.5-104T120-402q0-63 24-124.5T222-642q35-35 86.5-60t122-39.5Q501-756 591.5-759t202.5 7q8 106 5 195t-16.5 160.5q-13.5 71.5-38 125T684-182q-53 53-112.5 77.5T450-80q-65 0-127-25.5T216-176Zm112-16q29 17 59.5 24.5T450-160q46 0 91-18.5t86-59.5q18-18 36.5-50.5t32-85Q709-426 716-500.5t2-177.5q-49-2-110.5-1.5T485-670q-61 9-116 29t-90 55q-45 45-62 89t-17 85q0 59 22.5 103.5T262-246q42-80 111-153.5T534-520q-72 63-125.5 142.5T328-192Z'
+    );
+
+    ctx.save();
+    // Subtle soft shadow so the green outline stays crisp on both light & dark fronts
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+    ctx.shadowBlur = 4;
+
+    const scale = (size * 0.86) / 960;
+    const pad = size * 0.07;
+    ctx.translate(pad, pad + 960 * scale);
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = '#38965d';
+    ctx.fill(ecoPath);
+    ctx.restore();
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    ecoBadgeTextureCache = texture;
+    return texture;
+}
+
 function addBoxMesh(parent, w, h, d, x, y, z, material) {
     const geo = new THREE.BoxGeometry(w, h, d);
     const mesh = new THREE.Mesh(geo, material);
@@ -531,6 +568,52 @@ function addBoxMesh(parent, w, h, d, x, y, z, material) {
     mesh.receiveShadow = true;
     parent.add(mesh);
     return mesh;
+}
+
+function createSlidingPanelWithHoleGeometry(w, h, depth, holeX, holeRadius) {
+    const hw = w / 2;
+    const hh = h / 2;
+    const r = 0.0015; // Subtle outer corner radius
+
+    const shape = new THREE.Shape();
+    shape.moveTo(-hw + r, -hh);
+    shape.lineTo(hw - r, -hh);
+    shape.quadraticCurveTo(hw, -hh, hw, -hh + r);
+    shape.lineTo(hw, hh - r);
+    shape.quadraticCurveTo(hw, hh, hw - r, hh);
+    shape.lineTo(-hw + r, hh);
+    shape.quadraticCurveTo(-hw, hh, -hw, hh - r);
+    shape.lineTo(-hw, -hh + r);
+    shape.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+
+    // Real see-through circular finger hole (Ø 26mm)
+    const holePath = new THREE.Path();
+    holePath.absarc(holeX, 0, holeRadius, 0, Math.PI * 2, true);
+    shape.holes.push(holePath);
+
+    const bevel = 0.0012;
+    const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: Math.max(0.002, depth - bevel * 2),
+        bevelEnabled: true,
+        bevelThickness: bevel,
+        bevelSize: bevel,
+        bevelSegments: 3,
+        curveSegments: 28
+    });
+
+    // Center along Z so front/back faces match BoxGeometry positioning
+    geo.translate(0, 0, -(depth - bevel * 2) / 2);
+
+    // Normalize planar UVs to [0..1] across panelW x panelH so textures (Kvadrat, Fluted, Brushed, Forbo) scale cleanly
+    const pos = geo.attributes.position;
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+        const u = (pos.getX(i) + hw) / w;
+        const v = (pos.getY(i) + hh) / h;
+        uv.setXY(i, u, v);
+    }
+    uv.needsUpdate = true;
+    return geo;
 }
 
 function addRoundedBoxMesh(parent, w, h, d, x, y, z, material, radius = 0.0016, segments = 2) {
@@ -746,21 +829,57 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
         }
 
         const slideGroup = new THREE.Group();
-        const slideMesh = addRoundedBoxMesh(slideGroup, panelW, panelH, slidingT, 0, 0, panelZ, frontMat, 0.001, 2);
+
+        // Real CNC-drilled through-hole (Ø 26mm) right through the 6mm sliding panel
+        const holeRadius = 0.013; // 26mm diameter
+        const gripMarginX = Math.min(0.038, panelW * 0.15);
+        // Place finger hole on the trailing edge (stays visible when slid open)
+        const gripSide = (xStartM + mod.width / 1000) < (cabinetWidthM / 2 - 0.005) ? -1 : 1;
+        const gripX = gripSide * (panelW / 2 - gripMarginX);
+
+        const slideGeo = createSlidingPanelWithHoleGeometry(panelW, panelH, slidingT, gripX, holeRadius);
+        const slideMesh = new THREE.Mesh(slideGeo, frontMat);
+        slideMesh.position.set(0, 0, panelZ);
+        slideMesh.castShadow = true;
+        slideMesh.receiveShadow = true;
+        slideGroup.add(slideMesh);
+
+        // 3D sustainability eco-leaf outline directly in top-left corner of remnant sliding panels
+        if (includeOverlays && typeof window.isFrontColorInRemnantStock === 'function' && window.isFrontColorInRemnantStock(mod.frontColor)) {
+            const ecoSize = Math.min(0.048, h * 0.34, w * 0.22);
+            const ecoMargin = Math.max(0.030, ecoSize * 0.72);
+            const ecoMat = new THREE.MeshBasicMaterial({
+                map: getEcoBadgeTexture(),
+                transparent: true,
+                depthWrite: false,
+                toneMapped: false
+            });
+            const ecoMesh = new THREE.Mesh(new THREE.PlaneGeometry(ecoSize, ecoSize), ecoMat);
+            // Top-left corner of the sliding panel (moves smoothly with the panel!)
+            ecoMesh.position.set(-panelW / 2 + ecoMargin, panelH / 2 - ecoMargin, panelZ + slidingT / 2 + 0.0012);
+            ecoMesh.visible = showRadioButtons;
+            slideGroup.add(ecoMesh);
+            ecoBadges.push(ecoMesh);
+            overlayMeshes.push(ecoMesh);
+        }
+
         moduleGroup.add(slideGroup);
 
-        // Slide horizontally to the right if room allows inside cabinet, otherwise to the left
+        // Slide horizontally to the right if room allows inside cabinet, otherwise to the left.
+        // Stop 68mm short so the trailing finger pull always remains visible & grabbable (never hides behind a front rail).
+        const gripKeepVisible = 0.068;
+        const targetTravel = Math.max(0.14, mod.width / 1000 - gripKeepVisible);
         const maxRightSlide = (cabinetWidthM / 2) - (xStartM + mod.width / 1000);
         const maxLeftSlide = xStartM - (-cabinetWidthM / 2);
         let slideDeltaX = 0;
-        if (maxRightSlide >= mod.width / 1000 - 0.005) {
-            slideDeltaX = mod.width / 1000;
-        } else if (maxLeftSlide >= mod.width / 1000 - 0.005) {
-            slideDeltaX = -(mod.width / 1000);
+        if (maxRightSlide >= targetTravel) {
+            slideDeltaX = targetTravel;
+        } else if (maxLeftSlide >= targetTravel) {
+            slideDeltaX = -targetTravel;
         } else if (maxRightSlide >= maxLeftSlide) {
-            slideDeltaX = Math.max(0.15, maxRightSlide);
+            slideDeltaX = Math.max(0.12, maxRightSlide);
         } else {
-            slideDeltaX = -Math.max(0.15, maxLeftSlide);
+            slideDeltaX = -Math.max(0.12, maxLeftSlide);
         }
 
         moduleAnimState = {
@@ -802,6 +921,7 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
         });
         const radioMesh = new THREE.Mesh(new THREE.PlaneGeometry(radioSize, radioSize), radioMat);
         radioMesh.position.set(w / 2 - radioMargin, h / 2 - radioMargin, overlayBaseZ + 0.0012);
+        radioMesh.visible = showRadioButtons;
         radioMesh.userData = { layerIndex, moduleIndex, action: 'select', isOverlayButton: true };
         moduleGroup.add(radioMesh);
         radioButtonsMap.set(key, radioMesh);
@@ -855,15 +975,340 @@ function updateSelectionHighlight() {
     });
 }
 
+function createHardcoverBookGroup(w, h, d, coverHex) {
+    const book = new THREE.Group();
+    const coverT = Math.min(0.0024, h * 0.14);
+    const overhang = 0.0035;
+
+    const coverMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(coverHex),
+        roughness: 0.86,
+        metalness: 0.0
+    });
+    const pageMat = new THREE.MeshStandardMaterial({
+        color: 0xf4f0e6,
+        roughness: 0.94,
+        metalness: 0.0
+    });
+
+    // Paper page block (recessed slightly from cover edges on 3 sides)
+    const pageGeo = new THREE.BoxGeometry(w - overhang, Math.max(0.004, h - coverT * 2), d - overhang * 2);
+    const pageMesh = new THREE.Mesh(pageGeo, pageMat);
+    pageMesh.position.set(overhang * 0.5, 0, 0);
+    pageMesh.castShadow = true;
+    pageMesh.receiveShadow = true;
+    book.add(pageMesh);
+
+    // Top cover
+    const boardGeo = new RoundedBoxGeometry(w, coverT, d, 2, 0.0008);
+    const topCover = new THREE.Mesh(boardGeo, coverMat);
+    topCover.position.set(0, h / 2 - coverT / 2, 0);
+    topCover.castShadow = true;
+    topCover.receiveShadow = true;
+    book.add(topCover);
+
+    // Bottom cover
+    const botCover = new THREE.Mesh(boardGeo, coverMat);
+    botCover.position.set(0, -h / 2 + coverT / 2, 0);
+    botCover.castShadow = true;
+    botCover.receiveShadow = true;
+    book.add(botCover);
+
+    // Spine along -X edge
+    const spineGeo = new RoundedBoxGeometry(coverT * 1.4, h, d, 2, 0.0008);
+    const spine = new THREE.Mesh(spineGeo, coverMat);
+    spine.position.set(-w / 2 + coverT * 0.7, 0, 0);
+    spine.castShadow = true;
+    spine.receiveShadow = true;
+    book.add(spine);
+
+    return book;
+}
+
+function createCeramicVaseMesh(profilePoints, colorHex, roughness = 0.86) {
+    const pts = profilePoints.map(([r, y]) => new THREE.Vector2(r, y));
+    const geo = new THREE.LatheGeometry(pts, 36);
+    const mat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(colorHex),
+        roughness,
+        metalness: 0.02,
+        side: THREE.DoubleSide
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+}
+
+function createOrganicBranchGroup() {
+    const branchGroup = new THREE.Group();
+    const woodMat = new THREE.MeshStandardMaterial({
+        color: 0x4b3e32,
+        roughness: 0.92,
+        metalness: 0.0
+    });
+    const leafMatA = new THREE.MeshStandardMaterial({
+        color: 0x67755b,
+        roughness: 0.78,
+        metalness: 0.0,
+        side: THREE.DoubleSide
+    });
+    const leafMatB = new THREE.MeshStandardMaterial({
+        color: 0x7a886d,
+        roughness: 0.76,
+        metalness: 0.0,
+        side: THREE.DoubleSide
+    });
+
+    // Elongated olive / eucalyptus leaf shape
+    const leafShape = new THREE.Shape();
+    leafShape.moveTo(0, 0);
+    leafShape.quadraticCurveTo(0.009, 0.015, 0, 0.042);
+    leafShape.quadraticCurveTo(-0.009, 0.015, 0, 0);
+    const leafGeo = new THREE.ShapeGeometry(leafShape, 8);
+
+    const addTwigWithLeaves = (points, radius, leafSpecs) => {
+        const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+        const tubeGeo = new THREE.TubeGeometry(curve, 22, radius, 8, false);
+        const tube = new THREE.Mesh(tubeGeo, woodMat);
+        tube.castShadow = true;
+        branchGroup.add(tube);
+
+        leafSpecs.forEach((spec, idx) => {
+            const pt = curve.getPoint(spec.t);
+            const leaf = new THREE.Mesh(leafGeo, idx % 2 === 0 ? leafMatA : leafMatB);
+            leaf.position.copy(pt);
+            leaf.rotation.set(spec.rx, spec.ry, spec.rz);
+            const s = spec.scale || 1;
+            leaf.scale.set(s, s, s);
+            leaf.castShadow = true;
+            branchGroup.add(leaf);
+        });
+    };
+
+    // Main curved branch rising from inside the vase neck
+    addTwigWithLeaves(
+        [
+            [0.0, 0.12, 0.0],
+            [0.006, 0.21, 0.004],
+            [-0.014, 0.30, 0.012],
+            [-0.048, 0.39, 0.005],
+            [-0.085, 0.46, -0.010]
+        ],
+        0.0026,
+        [
+            { t: 0.56, rx: 0.45, ry: 0.6, rz: 0.55, scale: 0.95 },
+            { t: 0.68, rx: -0.35, ry: 2.1, rz: -0.45, scale: 1.05 },
+            { t: 0.78, rx: 0.55, ry: 0.3, rz: 0.75, scale: 0.9 },
+            { t: 0.88, rx: -0.25, ry: 1.5, rz: 0.50, scale: 0.85 },
+            { t: 0.96, rx: 0.35, ry: -0.4, rz: 0.90, scale: 0.75 }
+        ]
+    );
+
+    // Secondary right-leaning twig
+    addTwigWithLeaves(
+        [
+            [-0.006, 0.27, 0.009],
+            [0.028, 0.33, 0.018],
+            [0.068, 0.38, 0.012],
+            [0.102, 0.41, -0.004]
+        ],
+        0.0019,
+        [
+            { t: 0.40, rx: 0.4, ry: -0.8, rz: -0.55, scale: 0.9 },
+            { t: 0.62, rx: -0.45, ry: 0.9, rz: -0.75, scale: 1.0 },
+            { t: 0.80, rx: 0.35, ry: -0.5, rz: -0.95, scale: 0.85 },
+            { t: 0.96, rx: 0.2, ry: 0.2, rz: -1.1, scale: 0.75 }
+        ]
+    );
+
+    // Delicate forward-left twig
+    addTwigWithLeaves(
+        [
+            [-0.028, 0.34, 0.009],
+            [-0.012, 0.39, 0.042],
+            [0.010, 0.43, 0.062]
+        ],
+        0.0016,
+        [
+            { t: 0.48, rx: 0.75, ry: 0.4, rz: 0.35, scale: 0.85 },
+            { t: 0.78, rx: 0.65, ry: -0.9, rz: -0.35, scale: 0.85 },
+            { t: 0.96, rx: 0.85, ry: 0.1, rz: 0.15, scale: 0.72 }
+        ]
+    );
+
+    return branchGroup;
+}
+
+function addCabinetStylingProps(group, widthM, depthM, topY, interiorSlots) {
+    const propsGroup = new THREE.Group();
+    propsGroup.name = 'stylingProps';
+
+    // 1. TOP STYLING: Left stack of 3 hardcover architecture books + small stoneware bowl
+    const leftX = Math.max(-widthM / 2 + 0.17, -widthM * 0.24);
+    const stackZ = 0.015;
+    const topBooks = [
+        { w: 0.235, h: 0.025, d: 0.178, hex: '#e9e4da', rotY: 0.04 },
+        { w: 0.212, h: 0.022, d: 0.162, hex: '#b6ab9d', rotY: -0.07 },
+        { w: 0.192, h: 0.018, d: 0.146, hex: '#373a3d', rotY: 0.05 }
+    ];
+    let stackY = topY;
+    for (const b of topBooks) {
+        const bookMesh = createHardcoverBookGroup(b.w, b.h, b.d, b.hex);
+        bookMesh.position.set(leftX, stackY + b.h / 2, stackZ);
+        bookMesh.rotation.y = b.rotY;
+        propsGroup.add(bookMesh);
+        stackY += b.h;
+    }
+
+    // Small low terracotta-sand stoneware bowl resting on top of the book stack
+    const bowlMesh = createCeramicVaseMesh(
+        [
+            [0.0, 0.0],
+            [0.036, 0.0],
+            [0.052, 0.018],
+            [0.056, 0.044],
+            [0.050, 0.052],
+            [0.044, 0.046],
+            [0.034, 0.014],
+            [0.0, 0.010]
+        ],
+        '#c7a58c',
+        0.88
+    );
+    bowlMesh.position.set(leftX + 0.01, stackY, stackZ - 0.005);
+    propsGroup.add(bowlMesh);
+
+    // 2. TOP STYLING: Right sculptural matte ceramic vase with organic olive/eucalyptus branch + companion mini vase
+    const rightX = Math.min(widthM / 2 - 0.15, widthM * 0.26);
+    const vaseZ = -0.015;
+    const tallVase = createCeramicVaseMesh(
+        [
+            [0.0, 0.0],
+            [0.040, 0.0],
+            [0.062, 0.045],
+            [0.064, 0.105],
+            [0.044, 0.165],
+            [0.020, 0.205],
+            [0.022, 0.228],
+            [0.016, 0.228],
+            [0.015, 0.195]
+        ],
+        '#e8e2d8',
+        0.88
+    );
+    tallVase.position.set(rightX, topY, vaseZ);
+    propsGroup.add(tallVase);
+
+    const branch = createOrganicBranchGroup();
+    branch.position.set(rightX, topY, vaseZ);
+    branch.rotation.y = -0.25;
+    propsGroup.add(branch);
+
+    // Companion small matte sand vase beside the tall vase
+    if (widthM >= 1.15) {
+        const smallVase = createCeramicVaseMesh(
+            [
+                [0.0, 0.0],
+                [0.028, 0.0],
+                [0.038, 0.032],
+                [0.036, 0.078],
+                [0.024, 0.104],
+                [0.019, 0.104],
+                [0.018, 0.086]
+            ],
+            '#cfc5b8',
+            0.86
+        );
+        smallVase.position.set(rightX - 0.105, topY, vaseZ + 0.042);
+        propsGroup.add(smallVase);
+    }
+
+    // 3. INTERIOR STYLING: Neat books & small ceramics inside the white carcasses (visible when sliding doors open)
+    const spinePalette = ['#e6e1d7', '#3a3d40', '#b7a897', '#6c7968', '#8d5b4c', '#d4cbc0'];
+    const interiorZ = -0.035; // Safely behind the 30mm front 3-rail sliding zone
+
+    interiorSlots.forEach((slot, idx) => {
+        const usableW = slot.w - 0.048;
+        const usableH = slot.usableH !== undefined ? slot.usableH : (slot.h - 0.042);
+        if (usableW < 0.18 || usableH < 0.105) return;
+
+        const floorY = slot.yFloor;
+        const variant = idx % 3;
+
+        if (variant === 0) {
+            // Row of standing hardcover books against the left interior wall, last one gently leaning
+            let curX = slot.xCenter - usableW / 2 + 0.015;
+            const bookCount = usableW > 0.34 ? 5 : 4;
+            const maxBookH = Math.max(0.085, usableH - 0.018);
+            for (let i = 0; i < bookCount; i++) {
+                const bThick = 0.017 + ((i * 7 + idx) % 4) * 0.0025;
+                const bHeight = Math.min(maxBookH, Math.max(0.085, usableH * (0.62 + ((i * 11 + idx) % 5) * 0.045)));
+                const bDepth = Math.min(depthM * 0.36, 0.145 + (i % 2) * 0.012);
+                const hex = spinePalette[(idx + i) % spinePalette.length];
+
+                // Create upright book by rotating horizontal book 90° around Z
+                const bGroup = createHardcoverBookGroup(bHeight, bThick, bDepth, hex);
+                const isLast = i === bookCount - 1;
+                if (isLast) {
+                    const tilt = -0.20;
+                    bGroup.rotation.z = Math.PI / 2 + tilt;
+                    bGroup.position.set(curX + bThick / 2 + 0.016, floorY + (bHeight * Math.cos(tilt)) / 2, interiorZ);
+                } else {
+                    bGroup.rotation.z = Math.PI / 2;
+                    bGroup.position.set(curX + bThick / 2, floorY + bHeight / 2, interiorZ + ((i % 2) * 0.006 - 0.003));
+                }
+                propsGroup.add(bGroup);
+                curX += bThick + 0.002;
+            }
+        } else if (variant === 1) {
+            // Neat horizontal stack of 2 books + small ceramic vessel
+            const b1 = createHardcoverBookGroup(Math.min(0.19, usableW * 0.52), 0.022, 0.145, '#e8e3d9');
+            b1.position.set(slot.xCenter - usableW * 0.14, floorY + 0.011, interiorZ);
+            b1.rotation.y = 0.03;
+            propsGroup.add(b1);
+
+            const b2 = createHardcoverBookGroup(Math.min(0.17, usableW * 0.46), 0.018, 0.132, '#5a645a');
+            b2.position.set(slot.xCenter - usableW * 0.14, floorY + 0.022 + 0.009, interiorZ + 0.004);
+            b2.rotation.y = -0.06;
+            propsGroup.add(b2);
+
+            if (usableW >= 0.28) {
+                const vesselH = Math.min(0.080, usableH * 0.56);
+                const miniVessel = createCeramicVaseMesh(
+                    [
+                        [0.0, 0.0],
+                        [0.024, 0.0],
+                        [0.032, vesselH * 0.38],
+                        [0.028, vesselH],
+                        [0.022, vesselH],
+                        [0.020, vesselH * 0.74]
+                    ],
+                    '#d6ccc0',
+                    0.88
+                );
+                miniVessel.position.set(slot.xCenter + usableW * 0.24, floorY, interiorZ + 0.01);
+                propsGroup.add(miniVessel);
+            }
+        }
+        // variant === 2 intentionally left clean & minimal
+    });
+
+    group.add(propsGroup);
+}
+
 function buildCabinet(model, includeHighlight = true) {
     const group = new THREE.Group();
+    const interiorSlots = [];
 
     const widthMm = Number(model.width) || 1500;
     const depthMm = Number(model.depth) || 400;
     const shelfTmm = Number(model.shelfThickness) || 18;
     const overhangMm = model.shelfOverhang ? 20 : 0;
     const hasVerticalShelves = !!model.verticalShelves;
-    const plinthHmm = Number(model.plinthHeight) ?? 40;
+    const isFloating = !!model.floating;
+    const plinthHmm = isFloating ? 0 : (Number(model.plinthHeight) ?? 40);
+    const floatOffsetM = isFloating ? 0.26 : 0; // 26cm boven de vloer bij zwevende wandmontage
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const hasAnySliding = layers.some((l) => (l.modules || []).some((m) => m.type === 'sliding'));
     const railGrooveMat = new THREE.MeshStandardMaterial({ color: 0x1d1e20, roughness: 0.9, metalness: 0.1 });
@@ -894,8 +1339,8 @@ function buildCabinet(model, includeHighlight = true) {
     const carcassMat = createCarcassMaterial(model.carcassColor);
     const footMat = createFootMaterial();
 
-    // 1. Terugliggende plint (recessed plinth)
-    if (plinthHM > 0) {
+    // 1. Terugliggende plint (recessed plinth) — weggelaten bij zwevende wandmontage
+    if (!isFloating && plinthHM > 0) {
         const insetSide = 0.04;  // 40mm terugliggend aan linker- en rechterzijde
         const insetFront = 0.04; // 40mm terugliggend aan de voorzijde
         const insetBack = 0.01;  // 10mm terugliggend aan de achterzijde
@@ -907,7 +1352,7 @@ function buildCabinet(model, includeHighlight = true) {
     }
 
     // 2. Bottom horizontal shelf (18mm, flush or with 2cm overhang on front/left/right)
-    let currentY = plinthHM;
+    let currentY = isFloating ? floatOffsetM : plinthHM;
     addRoundedBoxMesh(group, shelfWidthM, shelfTM, shelfDepthM, 0, currentY + shelfTM / 2, shelfZ, shelfMat, 0.0014, 2);
     currentY += shelfTM;
     if (hasAnySliding && (layers[0]?.modules || []).some((m) => m.type === 'sliding')) {
@@ -931,7 +1376,7 @@ function buildCabinet(model, includeHighlight = true) {
         return ordered[0].frontColor || { hex: model.carcassColor || 'F7F7F5', material: 'fenix' };
     };
 
-    const hasDividers = model.dividerShelves !== false;
+    const hasDividers = true;
 
     layers.forEach((layer, layerIndex) => {
         const layerH = Number(layer.height) || 270;
@@ -971,6 +1416,30 @@ function buildCabinet(model, includeHighlight = true) {
                 );
                 group.add(modGroup);
                 renderedMods.push(mod);
+                const xCenterM = cursorX + (modW / 1000) / 2;
+                if (mod.type === 'sliding' && layerH >= 360) {
+                    // Tall 360mm sliding carcasses have a 14mm interior shelf centered at layerHM / 2
+                    const halfUsableH = (layerHM / 2) - 0.007 - 0.018;
+                    interiorSlots.push({
+                        xCenter: xCenterM,
+                        yFloor: currentY + 0.018,
+                        w: modW / 1000,
+                        usableH: halfUsableH
+                    });
+                    interiorSlots.push({
+                        xCenter: xCenterM,
+                        yFloor: currentY + layerHM / 2 + 0.007,
+                        w: modW / 1000,
+                        usableH: halfUsableH
+                    });
+                } else {
+                    interiorSlots.push({
+                        xCenter: xCenterM,
+                        yFloor: currentY + 0.018,
+                        w: modW / 1000,
+                        usableH: layerHM - 0.036
+                    });
+                }
                 cursorX += modW / 1000;
             }
         });
@@ -989,7 +1458,7 @@ function buildCabinet(model, includeHighlight = true) {
 
         currentY += layerHM;
 
-        // Horizontal shelf above this layer (always on top; between layers only when dividerShelves is enabled)
+        // Horizontal shelf above this layer
         if (hasShelfAbove) {
             const layerHasSliding = (layer.modules || []).some((m) => m.type === 'sliding');
             const nextLayerHasSliding = (layers[layerIndex + 1]?.modules || []).some((m) => m.type === 'sliding');
@@ -1004,20 +1473,28 @@ function buildCabinet(model, includeHighlight = true) {
         }
     });
 
-    // Continuous full-height vertical 12mm side shelves when verticalShelves is enabled
+    // Continuous full-height vertical side shelves when verticalShelves is enabled
     if (hasVerticalShelves) {
-        const verticalH = currentY - plinthHM;
-        const verticalY = plinthHM + verticalH / 2;
+        const bottomBaseY = isFloating ? floatOffsetM : plinthHM;
+        const verticalH = currentY - bottomBaseY;
+        const verticalY = bottomBaseY + verticalH / 2;
         addRoundedBoxMesh(group, sidePanelT, verticalH, shelfDepthM, -widthM / 2 - sidePanelT / 2, verticalY, shelfZ, shelfMat, 0.0014, 2);
         addRoundedBoxMesh(group, sidePanelT, verticalH, shelfDepthM, widthM / 2 + sidePanelT / 2, verticalY, shelfZ, shelfMat, 0.0014, 2);
     }
 
-    // Soft ambient occlusion contact shadow under the plinth (viewport only, excluded from AR export)
+    // Minimalist 3D editorial styling (books, stoneware vases & organic branch on top + books inside carcasses)
+    if (model.showStyling !== false) {
+        addCabinetStylingProps(group, widthM, depthM, currentY, interiorSlots);
+    }
+
+    // Soft ambient occlusion contact shadow on the floor (softer & wider when floating)
     if (includeHighlight) {
-        const contactGeo = new THREE.PlaneGeometry(outerWidthM + 0.36, depthM + 0.36);
+        const shadowSpread = isFloating ? 0.58 : 0.36;
+        const contactGeo = new THREE.PlaneGeometry(outerWidthM + shadowSpread, depthM + shadowSpread);
         const contactMat = new THREE.MeshBasicMaterial({
             map: getContactShadowTexture(),
             transparent: true,
+            opacity: isFloating ? 0.55 : 1.0,
             depthWrite: false
         });
         const contactMesh = new THREE.Mesh(contactGeo, contactMat);
@@ -1057,8 +1534,19 @@ function clearCabinet() {
     moduleGroupsMap.clear();
     radioButtonsMap.clear();
     playButtonsMap.clear();
+    ecoBadges = [];
     overlayMeshes = [];
     hoveredModuleKey = null;
+}
+
+export function setRadioButtonsVisible(visible) {
+    showRadioButtons = !!visible;
+    radioButtonsMap.forEach((mesh) => {
+        mesh.visible = showRadioButtons;
+    });
+    ecoBadges.forEach((mesh) => {
+        mesh.visible = showRadioButtons;
+    });
 }
 
 export function setSelectedModule(layerIndex, moduleIndex, rebuild = true) {
@@ -1297,7 +1785,8 @@ export function captureScreenshot() {
     const offsetY = (originalHeight - size) / 2;
     context.drawImage(originalCanvas, offsetX, offsetY, size, size, 0, 0, size, size);
 
-    overlayMeshes.forEach((m) => { m.visible = true; });
+    radioButtonsMap.forEach((mesh) => { mesh.visible = showRadioButtons; });
+    ecoBadges.forEach((mesh) => { mesh.visible = showRadioButtons; });
     updatePlayButtonsVisibility();
 
     const dataURL = squareCanvas.toDataURL('image/png');
@@ -1409,6 +1898,9 @@ export function stopPhotorealisticRender() {
     if (s.pathTracer && typeof s.pathTracer.dispose === 'function') {
         s.pathTracer.dispose();
     }
+    if (s.denoisedCanvas?.parentNode) {
+        s.denoisedCanvas.parentNode.removeChild(s.denoisedCanvas);
+    }
     if (s.ptRenderer) {
         s.ptRenderer.dispose();
         if (s.ptRenderer.domElement?.parentNode) {
@@ -1418,14 +1910,155 @@ export function stopPhotorealisticRender() {
 }
 
 export function downloadPhotorealisticRender() {
-    if (!activePathTracerSession?.ptRenderer) return;
-    const dataURL = activePathTracerSession.ptRenderer.domElement.toDataURL('image/png');
+    const canvas = activePathTracerSession?.denoisedCanvas || activePathTracerSession?.ptRenderer?.domElement;
+    if (!canvas) return;
+    const dataURL = canvas.toDataURL('image/png');
     const a = document.createElement('a');
     a.href = dataURL;
     a.download = `System01_Render_${Date.now()}.png`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
+}
+
+// Returns a clean full-frame PNG of the cabinet (prefers active path-traced render if available)
+export function getCleanCabinetRenderDataUrl(preferPathTracer = true) {
+    if (preferPathTracer && activePathTracerSession) {
+        const ptCanvas = activePathTracerSession.denoisedCanvas ||
+            ((activePathTracerSession.pathTracer?.samples || 0) >= 8 ? activePathTracerSession.ptRenderer?.domElement : null);
+        if (ptCanvas) {
+            return { dataUrl: ptCanvas.toDataURL('image/png'), source: 'pathtracer' };
+        }
+    }
+
+    // Fallback: crisp full-frame Three.js render with all 3D UI overlays hidden
+    overlayMeshes.forEach((m) => { m.visible = false; });
+    renderer.render(scene, camera);
+
+    const srcCanvas = renderer.domElement;
+    const maxDim = 1024;
+    const scale = Math.min(1, maxDim / Math.max(srcCanvas.width, srcCanvas.height));
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = Math.max(1, Math.round(srcCanvas.width * scale));
+    outCanvas.height = Math.max(1, Math.round(srcCanvas.height * scale));
+    const ctx = outCanvas.getContext('2d');
+    ctx.drawImage(srcCanvas, 0, 0, outCanvas.width, outCanvas.height);
+
+    radioButtonsMap.forEach((mesh) => { mesh.visible = showRadioButtons; });
+    ecoBadges.forEach((mesh) => { mesh.visible = showRadioButtons; });
+    updatePlayButtonsVisibility();
+    renderer.render(scene, camera);
+
+    return { dataUrl: outCanvas.toDataURL('image/png'), source: 'threejs' };
+}
+
+// Fast edge-preserving À-Trous Wavelet Bilateral Denoiser for Monte Carlo path tracing
+function denoiseRenderCanvas(sourceCanvas) {
+    const w = sourceCanvas.width;
+    const h = sourceCanvas.height;
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = w;
+    outCanvas.height = h;
+    outCanvas.style.maxWidth = '100%';
+    outCanvas.style.height = 'auto';
+    outCanvas.style.display = 'block';
+
+    const ctx = outCanvas.getContext('2d');
+    ctx.drawImage(sourceCanvas, 0, 0);
+    const imgData = ctx.getImageData(0, 0, w, h);
+    let src = new Uint8ClampedArray(imgData.data);
+    let dst = new Uint8ClampedArray(src.length);
+
+    // 1. Firefly suppression (removes isolated hot Monte Carlo speckles)
+    dst.set(src);
+    for (let y = 1; y < h - 1; y++) {
+        for (let x = 1; x < w - 1; x++) {
+            const idx = (y * w + x) * 4;
+            const lC = src[idx] * 0.299 + src[idx + 1] * 0.587 + src[idx + 2] * 0.114;
+            const iL = idx - 4;
+            const iR = idx + 4;
+            const iU = idx - w * 4;
+            const iD = idx + w * 4;
+            const avgR = (src[iL] + src[iR] + src[iU] + src[iD]) * 0.25;
+            const avgG = (src[iL + 1] + src[iR + 1] + src[iU + 1] + src[iD + 1]) * 0.25;
+            const avgB = (src[iL + 2] + src[iR + 2] + src[iU + 2] + src[iD + 2]) * 0.25;
+            const lAvg = avgR * 0.299 + avgG * 0.587 + avgB * 0.114;
+            if (lC - lAvg > 42) {
+                dst[idx] = avgR;
+                dst[idx + 1] = avgG;
+                dst[idx + 2] = avgB;
+            }
+        }
+    }
+    let tmp = src; src = dst; dst = tmp;
+
+    // 2. Two-pass edge-preserving À-Trous bilateral filter (preserves crisp seams & finger holes)
+    const kernel1D = [0.0625, 0.25, 0.375, 0.25, 0.0625];
+    const passes = [
+        { step: 1, sigmaC: 24 },
+        { step: 2, sigmaC: 16 }
+    ];
+
+    for (const pass of passes) {
+        const step = pass.step;
+        const invTwoSigma2 = 1 / (2 * pass.sigmaC * pass.sigmaC * 3);
+        const lut = new Float32Array(2048);
+        for (let i = 0; i < 2048; i++) {
+            lut[i] = Math.exp(-(i * 32) * invTwoSigma2);
+        }
+
+        for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+                const cIdx = (y * w + x) * 4;
+                const cR = src[cIdx];
+                const cG = src[cIdx + 1];
+                const cB = src[cIdx + 2];
+
+                let sumR = 0, sumG = 0, sumB = 0, sumW = 0;
+
+                for (let ky = -2; ky <= 2; ky++) {
+                    const ny = y + ky * step;
+                    if (ny < 0 || ny >= h) continue;
+                    const wy = kernel1D[ky + 2];
+                    const rowOff = ny * w;
+
+                    for (let kx = -2; kx <= 2; kx++) {
+                        const nx = x + kx * step;
+                        if (nx < 0 || nx >= w) continue;
+
+                        const nIdx = (rowOff + nx) * 4;
+                        const nR = src[nIdx];
+                        const nG = src[nIdx + 1];
+                        const nB = src[nIdx + 2];
+
+                        const dr = nR - cR;
+                        const dg = nG - cG;
+                        const db = nB - cB;
+                        const dist2 = dr * dr + dg * dg + db * db;
+                        const lutIdx = dist2 >> 5;
+                        const wc = lutIdx < 2048 ? lut[lutIdx] : 0;
+
+                        const weight = wy * kernel1D[kx + 2] * wc;
+                        sumR += nR * weight;
+                        sumG += nG * weight;
+                        sumB += nB * weight;
+                        sumW += weight;
+                    }
+                }
+
+                const invW = sumW > 0 ? 1 / sumW : 1;
+                dst[cIdx] = sumR * invW;
+                dst[cIdx + 1] = sumG * invW;
+                dst[cIdx + 2] = sumB * invW;
+                dst[cIdx + 3] = 255;
+            }
+        }
+        tmp = src; src = dst; dst = tmp;
+    }
+
+    imgData.data.set(src);
+    ctx.putImageData(imgData, 0, 0);
+    return outCanvas;
 }
 
 function createStudioPlasterTexture(baseHex, variation = 0.03) {
@@ -1471,7 +2104,7 @@ export async function startPhotorealisticRender(containerElem, onProgress, onErr
             /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
         const width = isMobile ? 640 : 1024;
         const height = isMobile ? 540 : 720;
-        const targetSamples = isMobile ? 64 : 128;
+        const targetSamples = isMobile ? 96 : 200;
 
         onProgress?.(0, targetSamples, 'Studio path tracer laden...');
         const ptModule = await import('three-gpu-pathtracer');
@@ -1494,7 +2127,7 @@ export async function startPhotorealisticRender(containerElem, onProgress, onErr
         ptScene.background = new THREE.Color(0xe2dfd8);
         if (loadedHdriTexture) {
             ptScene.environment = loadedHdriTexture;
-            ptScene.environmentIntensity = 0.28; // Keep low so studio softboxes drive rich directional light
+            ptScene.environmentIntensity = 0.42; // Balanced HDRI fill helps matte walls & shadows converge smoothly
         }
 
         const depthM = (Number(model.depth) || 400) / 1000;
@@ -1540,19 +2173,19 @@ export async function startPhotorealisticRender(containerElem, onProgress, onErr
         // 3. Large studio softbox area lights for buttery-soft shadows & rich depth
         if (ShapedAreaLight) {
             // Key softbox (front-right-top, warm natural daylight)
-            const keySoftbox = new ShapedAreaLight(0xfff5e6, 5.2, 2.6, 1.8);
+            const keySoftbox = new ShapedAreaLight(0xfff5e6, 4.6, 2.8, 1.9);
             keySoftbox.position.set(2.4, 2.7, 2.6);
             keySoftbox.lookAt(0, 0.55, 0);
             ptScene.add(keySoftbox);
 
             // Cool subtle fill softbox (front-left)
-            const fillSoftbox = new ShapedAreaLight(0xeef4ff, 1.4, 2.4, 1.8);
+            const fillSoftbox = new ShapedAreaLight(0xeef4ff, 1.3, 2.6, 1.9);
             fillSoftbox.position.set(-2.9, 1.9, 2.1);
             fillSoftbox.lookAt(0, 0.55, 0);
             ptScene.add(fillSoftbox);
 
             // Overhead strip softbox (highlights top 12mm shelf & rounded bevels)
-            const topStrip = new ShapedAreaLight(0xffffff, 2.2, 3.2, 0.55);
+            const topStrip = new ShapedAreaLight(0xffffff, 1.9, 3.2, 0.65);
             topStrip.position.set(0, 3.0, 0.2);
             topStrip.lookAt(0, 0.5, 0);
             ptScene.add(topStrip);
@@ -1564,6 +2197,16 @@ export async function startPhotorealisticRender(containerElem, onProgress, onErr
         }
 
         const { group } = buildCabinet(model, false);
+        // Prevent tiny 26mm finger holes from rendering pitch-black in path tracing by giving interior white carcasses subtle indirect bounce
+        const carcassHex = (model.carcassColor || 'F7F7F5').replace('#', '').toLowerCase();
+        group.traverse((obj) => {
+            if (obj.isMesh && obj.material && !Array.isArray(obj.material) && obj.material.color) {
+                if (obj.material.color.getHexString().toLowerCase() === carcassHex && !obj.material.map) {
+                    obj.material.emissive = new THREE.Color(0xd8d6d0);
+                    obj.material.emissiveIntensity = 0.22;
+                }
+            }
+        });
         ptScene.add(group);
         ptScene.updateMatrixWorld(true);
 
@@ -1579,8 +2222,8 @@ export async function startPhotorealisticRender(containerElem, onProgress, onErr
 
         onProgress?.(0, targetSamples, 'Studio-geometrie opbouwen...');
         const pathTracer = new WebGLPathTracer(ptRenderer);
-        pathTracer.bounces = isMobile ? 4 : 5;
-        pathTracer.filterGlossyFactor = 0.5;
+        pathTracer.bounces = isMobile ? 3 : 4;
+        pathTracer.filterGlossyFactor = 0.85;
         pathTracer.renderScale = 1;
         pathTracer.tiles.set(isMobile ? 3 : 2, isMobile ? 3 : 2);
         pathTracer.setScene(ptScene, ptCamera);
@@ -1589,6 +2232,7 @@ export async function startPhotorealisticRender(containerElem, onProgress, onErr
             ptRenderer,
             ptScene,
             pathTracer,
+            denoisedCanvas: null,
             rafId: null
         };
         activePathTracerSession = session;
@@ -1599,14 +2243,24 @@ export async function startPhotorealisticRender(containerElem, onProgress, onErr
             pathTracer.renderSample();
             const samples = Math.floor(pathTracer.samples || 0);
             const done = samples >= targetSamples;
-            onProgress?.(
-                Math.min(samples, targetSamples),
-                targetSamples,
-                done ? 'Studio render gereed!' : `Studio renderen... (${samples} / ${targetSamples} samples)`
-            );
 
             if (!done) {
+                onProgress?.(
+                    Math.min(samples, targetSamples),
+                    targetSamples,
+                    `Studio renderen... (${samples} / ${targetSamples} samples)`
+                );
                 session.rafId = requestAnimationFrame(step);
+            } else {
+                onProgress?.(targetSamples - 1, targetSamples, 'Ruis wegwerken (denoising)...');
+                session.rafId = requestAnimationFrame(() => {
+                    if (activePathTracerSession !== session) return;
+                    const denoised = denoiseRenderCanvas(ptRenderer.domElement);
+                    session.denoisedCanvas = denoised;
+                    containerElem.innerHTML = '';
+                    containerElem.appendChild(denoised);
+                    onProgress?.(targetSamples, targetSamples, 'Studio render gereed!');
+                });
             }
         };
 

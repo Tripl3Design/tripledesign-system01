@@ -16,11 +16,11 @@ const MIN_MODULE_WIDTH = 300;
 const MAX_MODULE_WIDTH = 600;
 
 function getTotalCabinetHeightMm(model) {
-    const plinth = Number(model.plinthHeight ?? 40);
+    const plinth = model.floating ? 0 : Number(model.plinthHeight ?? 40);
     const shelfT = Number(model.shelfThickness ?? 18);
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const layersHeight = layers.reduce((sum, l) => sum + (Number(l.height) || 270), 0);
-    const shelfCount = model.dividerShelves === false ? 2 : layers.length + 1;
+    const shelfCount = layers.length + 1;
     return plinth + shelfCount * shelfT + layersHeight;
 }
 
@@ -51,6 +51,76 @@ function ensureValidSelection(model) {
     } else if (SELECTED_MODULE.moduleIndex >= layer.modules.length) {
         SELECTED_MODULE.moduleIndex = layer.modules.length - 1;
     }
+}
+
+const REMNANT_DISCOUNT_PER_PANEL = 15;
+
+function isFrontColorInRemnantStock(frontColor) {
+    if (!frontColor?.hex || !ALLCOLORS) return false;
+    const hex = frontColor.hex.toUpperCase();
+    const mat = frontColor.material || 'fenix';
+    const fin = frontColor.finish || '';
+    const pools = [...(ALLCOLORS.fenix || []), ...(ALLCOLORS.forbo || []), ...(ALLCOLORS.specials || [])];
+    return pools.some(
+        (c) =>
+            c.remnant === true &&
+            c.colorHex.toUpperCase() === hex &&
+            c.material === mat &&
+            (c.finish || '') === fin
+    );
+}
+window.isFrontColorInRemnantStock = isFrontColorInRemnantStock;
+
+window.getCabinetRemnantStats = function (model) {
+    let totalPanels = 0;
+    let remnantPanels = 0;
+    (model?.layers || []).forEach((layer) => {
+        (layer.modules || []).forEach((mod) => {
+            totalPanels++;
+            if (isFrontColorInRemnantStock(mod.frontColor)) {
+                remnantPanels++;
+            }
+        });
+    });
+    return {
+        totalPanels,
+        remnantPanels,
+        isFullCircular: totalPanels > 0 && remnantPanels === totalPanels,
+        discount: remnantPanels * REMNANT_DISCOUNT_PER_PANEL
+    };
+};
+
+function updateSustainabilityBadge(model) {
+    let badge = document.getElementById('sustainabilityBadge');
+    const viewerCol = document.getElementById('modelviewerCol');
+    if (!viewerCol) return;
+
+    if (!badge) {
+        badge = document.createElement('div');
+        badge.id = 'sustainabilityBadge';
+        badge.style.cssText =
+            'position: absolute; top: 20px; right: 20px; z-index: 15; display: none; align-items: center; gap: 8px; padding: 8px 14px; background: rgba(255, 255, 255, 0.94); border: 1px solid #2e6b47; color: #1d4a30; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.08); backdrop-filter: blur(6px);';
+        viewerCol.appendChild(badge);
+    }
+
+    const stats = window.getCabinetRemnantStats(model);
+    if (stats.remnantPanels === 0) {
+        badge.style.display = 'none';
+        return;
+    }
+
+    const headline = stats.isFullCircular
+        ? '100% Circulair · Geen nieuwe plaat'
+        : `${stats.remnantPanels}/${stats.totalPanels} restpartij-frontjes`;
+
+    badge.innerHTML = /*html*/ `
+        <span class="material-symbols-outlined" style="font-size: 20px; color: #2e6b47;">eco</span>
+        <div style="line-height: 1.2;">
+            <div style="font-weight: 600;">${headline}</div>
+            <div style="font-size: 11px; color: #2e6b47;">Duurzaamheidskorting: <strong>-€ ${stats.discount},-</strong></div>
+        </div>
+    `;
+    badge.style.display = 'flex';
 }
 
 function getActiveFrontMaterial(model) {
@@ -405,6 +475,90 @@ window.onModuleSelectedFrom3D = function (layerIndex, moduleIndex) {
     updateControlPanel(FEATUREDMODEL, undefined, 'romp');
 };
 
+let activeRenderTab = 'studio';
+let lastAiRenderDataUrl = null;
+let lastStudioHasFrame = false;
+
+function buildAiInteriorPrompt(model, styleKey, hasCustomRoom) {
+    const widthMm = Number(model?.width) || 1800;
+    const depthMm = Number(model?.depth) || 400;
+    const totalHMm = getTotalCabinetHeightMm(model);
+    const widthCm = Math.round(widthMm / 10);
+    const heightCm = Math.round(totalHMm / 10);
+    const depthCm = Math.round(depthMm / 10);
+    const widthM = (widthMm / 1000).toFixed(2);
+    const isFloating = Boolean(model?.floating);
+    const topHeightFromFloorCm = isFloating ? heightCm + 26 : heightCm;
+
+    // Human-scale & architectural height reference so Gemini nails the exact physical scale
+    let heightScaleCue = '';
+    if (topHeightFromFloorCm <= 65) {
+        heightScaleCue = `It is a LOW lowboard reaching only ${topHeightFromFloorCm} cm above the floor (knee-to-mid-thigh height, clearly lower than a 75 cm table) — leave a large expanse of open wall (~${Math.max(150, 265 - topHeightFromFloorCm)} cm) above it up to a standard 265 cm ceiling.`;
+    } else if (topHeightFromFloorCm <= 100) {
+        heightScaleCue = `It is a waist-high sideboard/credenza reaching ${topHeightFromFloorCm} cm above the floor (roughly standard table/hip height, about one-third of a standard 265 cm ceiling height) — leave generous open wall space (~${Math.max(130, 265 - topHeightFromFloorCm)} cm) above it.`;
+    } else if (topHeightFromFloorCm <= 145) {
+        heightScaleCue = `It is a chest-height cabinet reaching ${topHeightFromFloorCm} cm above the floor (roughly half the height of a standard 265 cm ceiling).`;
+    } else {
+        const pct = Math.min(92, Math.round((topHeightFromFloorCm / 265) * 100));
+        heightScaleCue = `It is a tall architectural cabinet reaching ${topHeightFromFloorCm} cm above the floor (roughly ${pct}% of a standard 265 cm ceiling height).`;
+    }
+
+    let widthScaleCue = '';
+    if (widthCm <= 120) {
+        widthScaleCue = `Compact width of ${widthCm} cm (${widthM} m) — leave plenty of empty wall on both the left and right sides so it does not look oversized.`;
+    } else if (widthCm <= 180) {
+        widthScaleCue = `Medium width of ${widthCm} cm (${widthM} m, comparable to a 2.5-seater sofa) — leave comfortable breathing room on the wall to the left and right.`;
+    } else {
+        widthScaleCue = `Generous statement width of ${widthCm} cm (${widthM} m, comparable to a 3-seater sofa) — scale surrounding decor, floor planks, and wall proportions accordingly.`;
+    }
+
+    const mountDesc = isFloating
+        ? `wall-mounted floating 26 cm above the floor (cabinet body is ${heightCm} cm tall; top edge sits at ${topHeightFromFloorCm} cm from the floor) with a realistic soft shadow on the wall and floor beneath it`
+        : `standing on the floor on its recessed 4 cm plinth (total height ${heightCm} cm from the floor)`;
+
+    const stylingCue = [
+        'Editorial Dutch interior styling on & inside the cabinet (all strictly to real-world scale):',
+        'On top of the cabinet, arrange tasteful minimalist styling — a neat small stack of 2–3 hardcover architecture/art books, a matte sculptural ceramic vase (approx. 24–28 cm tall) holding a single delicate organic branch (such as olive, magnolia, or eucalyptus), and plenty of calm empty top surface so the cabinet design remains the hero.',
+        'If any sliding panel is partially slid open in the reference image revealing the white interior compartment, subtly place a few neatly arranged books or small ceramic pieces inside that visible open compartment — do NOT remove or slide open panels that are closed in the reference image.'
+    ].join(' ');
+
+    const cabinetGuard = [
+        `EXACT REAL-WORLD DIMENSIONS: ${widthCm} cm wide (${widthM} m) × ${heightCm} cm tall × ${depthCm} cm deep, ${mountDesc}.`,
+        heightScaleCue,
+        widthScaleCue,
+        'Scale reference details: each horizontal shelf is slim (1.8 cm thick), each circular finger hole is small and fingertip-sized (2.6 cm diameter), and any nearby vase, book, plant, or wall baseboard (7–8 cm high) must match this exact real-world centimeter scale.',
+        stylingCue,
+        'CRITICAL: Preserve the exact cabinet from the first reference image — keep its exact silhouette, proportions, layer heights, horizontal shelves, sliding front panels, circular finger holes, and exact colors/materials completely faithful and unchanged.',
+        'Shoot with a professional 35mm architectural interior lens, crisp focus, natural shadows, realistic material reflections, zero grain.'
+    ].join(' ');
+
+    if (hasCustomRoom) {
+        return `Place the exact modular cabinet from the first image naturally into the room shown in the second photo. Match the room's exact perspective, real-world physical scale (${widthCm} cm wide × ${heightCm} cm tall × ${depthCm} cm deep relative to ceiling, doors, baseboards, and floor planks), natural light direction, and cast realistic soft contact shadows on the floor and wall. ${cabinetGuard}`;
+    }
+
+    const styles = {
+        gallery: 'Place this exact cabinet in a serene, minimalist Dutch architectural gallery living room (265 cm ceiling height): warm off-white lime plaster wall, seamless pale warm-grey microcement cast floor, soft diffused natural daylight coming from a tall window on the left, subtle scale-accurate ceramic object (approx. 22 cm tall) nearby, calm high-end European interior magazine photography.',
+        japandi: 'Place this exact cabinet in a warm, refined Japandi Dutch living room (265 cm ceiling height): light natural oak herringbone parquet floor (standard ~12 cm wide planks), soft warm sand-beige matte plastered wall, gentle morning daylight casting soft organic shadows, a scale-accurate stoneware vase (~24 cm tall) and subtle indoor greenery in the distance, editorial architectural photography.',
+        loft: 'Place this exact cabinet in a contemporary European architectural loft (285 cm ceiling height): smooth satin-matte poured concrete floor, warm textured architectural wall with a partial view of tall slim black steel-framed windows, soft natural afternoon sidelight, restrained minimalist styling, Architectural Digest quality.'
+    };
+
+    return `${styles[styleKey] || styles.gallery} ${cabinetGuard}`;
+}
+
+function readFileAsBase64(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+            const result = String(reader.result || '');
+            const match = result.match(/^data:([^;]+);base64,(.+)$/);
+            if (!match) return reject(new Error('Ongeldig afbeeldingsbestand'));
+            resolve({ mimeType: match[1], base64: match[2] });
+        };
+        reader.onerror = () => reject(new Error('Kon bestand niet lezen'));
+        reader.readAsDataURL(file);
+    });
+}
+
 window.openPhotorealisticRender = function () {
     const modalEl = document.getElementById('photoRenderModal');
     const canvasWrap = document.getElementById('photoRenderCanvasWrap');
@@ -413,15 +567,212 @@ window.openPhotorealisticRender = function () {
     const progressBar = document.getElementById('photoRenderProgressBar');
     const downloadBtn = document.getElementById('downloadPhotoRenderBtn');
 
+    const tabStudioBtn = document.getElementById('renderTabStudioBtn');
+    const tabAiBtn = document.getElementById('renderTabAiBtn');
+    const studioPane = document.getElementById('photoRenderStudioPane');
+    const aiPane = document.getElementById('photoRenderAiPane');
+
+    const styleSelect = document.getElementById('aiRoomStyleSelect');
+    const customRoomWrap = document.getElementById('aiCustomRoomUploadWrap');
+    const customRoomInput = document.getElementById('aiCustomRoomInput');
+    const apiKeyWrap = document.getElementById('aiApiKeyWrap');
+    const apiKeyInput = document.getElementById('aiGeminiApiKeyInput');
+    const generateAiBtn = document.getElementById('generateAiRoomBtn');
+    const aiPreviewWrap = document.getElementById('aiRenderPreviewWrap');
+    const aiStatusEl = document.getElementById('aiRenderStatus');
+    const aiSourceInfoEl = document.getElementById('aiRenderSourceInfo');
+
     if (!modalEl || !canvasWrap || !mainModule?.startPhotorealisticRender) return;
 
+    const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    if (apiKeyWrap) {
+        apiKeyWrap.classList.toggle('d-none', !isLocalHost);
+    }
+    if (apiKeyInput && isLocalHost) {
+        apiKeyInput.value = localStorage.getItem('system01_gemini_api_key') || '';
+    }
+
+    activeRenderTab = 'studio';
+    lastAiRenderDataUrl = null;
+    lastStudioHasFrame = false;
+
+    const syncDownloadState = () => {
+        if (!downloadBtn) return;
+        if (activeRenderTab === 'ai') {
+            downloadBtn.disabled = !lastAiRenderDataUrl;
+        } else {
+            downloadBtn.disabled = !lastStudioHasFrame;
+        }
+    };
+
+    const setRenderTab = (tab) => {
+        activeRenderTab = tab;
+        const isAi = tab === 'ai';
+        studioPane?.classList.toggle('d-none', isAi);
+        aiPane?.classList.toggle('d-none', !isAi);
+        if (tabStudioBtn) {
+            tabStudioBtn.classList.toggle('btn-dark', !isAi);
+            tabStudioBtn.classList.toggle('btn-outline-dark', isAi);
+        }
+        if (tabAiBtn) {
+            tabAiBtn.classList.toggle('btn-dark', isAi);
+            tabAiBtn.classList.toggle('btn-outline-dark', !isAi);
+        }
+        syncDownloadState();
+    };
+
+    if (tabStudioBtn) tabStudioBtn.onclick = () => setRenderTab('studio');
+    if (tabAiBtn) tabAiBtn.onclick = () => setRenderTab('ai');
+
+    if (styleSelect) {
+        styleSelect.onchange = () => {
+            customRoomWrap?.classList.toggle('d-none', styleSelect.value !== 'custom_room');
+        };
+        customRoomWrap?.classList.toggle('d-none', styleSelect.value !== 'custom_room');
+    }
+
+    if (aiPreviewWrap) {
+        aiPreviewWrap.innerHTML = '<span class="text-muted small text-center px-3">Kies een interieurstijl en klik op <strong>Genereer AI Interieur</strong>.<br>De configurator stuurt jouw exacte 3D-kast (of de path-traced studio render) als maatvast referentiebeeld naar Gemini.</span>';
+    }
+    if (aiStatusEl) aiStatusEl.textContent = 'Klaar om te genereren';
+    if (aiSourceInfoEl) aiSourceInfoEl.textContent = '';
+
+    if (generateAiBtn) {
+        generateAiBtn.disabled = false;
+        generateAiBtn.onclick = async () => {
+            const styleKey = styleSelect?.value || 'gallery';
+            const useCustomRoom = styleKey === 'custom_room';
+            const roomFile = customRoomInput?.files?.[0];
+            if (useCustomRoom && !roomFile) {
+                if (aiStatusEl) aiStatusEl.textContent = 'Upload eerst een foto van jouw kamer.';
+                return;
+            }
+
+            const localApiKey = (apiKeyInput?.value || '').trim();
+            if (isLocalHost && localApiKey) {
+                localStorage.setItem('system01_gemini_api_key', localApiKey);
+            }
+
+            generateAiBtn.disabled = true;
+            if (aiStatusEl) aiStatusEl.textContent = '3D-referentiebeeld vastleggen...';
+            if (aiPreviewWrap) {
+                aiPreviewWrap.innerHTML = '<div class="d-flex flex-column align-items-center gap-2 py-5"><div class="spinner-border spinner-border-sm text-dark" role="status"></div><span class="text-muted small">Gemini genereert jouw fotorealistische interieur (ca. 5–12 sec)...</span></div>';
+            }
+
+            try {
+                const snap = mainModule.getCleanCabinetRenderDataUrl?.(true);
+                if (!snap?.dataUrl) throw new Error('Kon geen 3D-referentiebeeld maken.');
+                const cabinetBase64 = snap.dataUrl.split(',')[1];
+                if (aiSourceInfoEl) {
+                    aiSourceInfoEl.textContent = snap.source === 'pathtracer'
+                        ? 'Bron: GPU Path Tracer render'
+                        : 'Bron: Three.js 3D-model';
+                }
+
+                let roomData = null;
+                if (useCustomRoom && roomFile) {
+                    roomData = await readFileAsBase64(roomFile);
+                }
+
+                const prompt = buildAiInteriorPrompt(FEATUREDMODEL, styleKey, Boolean(roomData));
+                if (aiStatusEl) aiStatusEl.textContent = 'Gemini AI interieur renderen...';
+
+                let resultMime = 'image/png';
+                let resultBase64 = null;
+
+                if (localApiKey) {
+                    const parts = [
+                        { inlineData: { mimeType: 'image/png', data: cabinetBase64 } }
+                    ];
+                    if (roomData) {
+                        parts.push({ inlineData: { mimeType: roomData.mimeType, data: roomData.base64 } });
+                    }
+                    parts.push({ text: prompt });
+
+                    const resp = await fetch(
+                        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent',
+                        {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'x-goog-api-key': localApiKey
+                            },
+                            body: JSON.stringify({
+                                contents: [{ role: 'user', parts }],
+                                generationConfig: {
+                                    responseModalities: ['TEXT', 'IMAGE'],
+                                    imageConfig: { aspectRatio: '4:3' }
+                                }
+                            })
+                        }
+                    );
+                    const json = await resp.json().catch(() => ({}));
+                    if (!resp.ok) {
+                        throw new Error(json?.error?.message || `Gemini API fout (${resp.status})`);
+                    }
+                    const respParts = json?.candidates?.[0]?.content?.parts || [];
+                    const imgPart = respParts.find((p) => p.inlineData?.data);
+                    if (!imgPart) throw new Error('Gemini gaf geen afbeelding terug.');
+                    resultMime = imgPart.inlineData.mimeType || 'image/png';
+                    resultBase64 = imgPart.inlineData.data;
+                } else {
+                    const fnUrl = 'https://us-central1-tripledesign-system01.cloudfunctions.net/generateAiRoomRender';
+                    const resp = await fetch(fnUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            cabinetImageBase64: cabinetBase64,
+                            cabinetMimeType: 'image/png',
+                            roomImageBase64: roomData?.base64 || undefined,
+                            roomMimeType: roomData?.mimeType || undefined,
+                            prompt
+                        })
+                    });
+                    const json = await resp.json().catch(() => ({}));
+                    if (!resp.ok) {
+                        throw new Error(json?.error || (isLocalHost ? 'Vul eerst een Gemini API-key in om lokaal te testen.' : `Render server fout (${resp.status})`));
+                    }
+                    resultMime = json.mimeType || 'image/png';
+                    resultBase64 = json.imageBase64;
+                }
+
+                lastAiRenderDataUrl = `data:${resultMime};base64,${resultBase64}`;
+                if (aiPreviewWrap) {
+                    aiPreviewWrap.innerHTML = `<img src="${lastAiRenderDataUrl}" alt="AI Interieur Render" style="max-width:100%; max-height:540px; height:auto; display:block;">`;
+                }
+                if (aiStatusEl) aiStatusEl.textContent = 'AI Interieur render gereed!';
+                syncDownloadState();
+            } catch (err) {
+                console.error('AI room render error:', err);
+                if (aiStatusEl) aiStatusEl.textContent = `Mislukt: ${err?.message || err}`;
+                if (aiPreviewWrap) {
+                    aiPreviewWrap.innerHTML = `<div class="p-4 text-danger small text-center">${err?.message || err}</div>`;
+                }
+            } finally {
+                generateAiBtn.disabled = false;
+            }
+        };
+    }
+
+    setRenderTab('studio');
     canvasWrap.innerHTML = '<span class="text-muted small">Path tracer wordt gestart...</span>';
     if (statusEl) statusEl.textContent = 'Initialiseren...';
     if (percentEl) percentEl.textContent = '0%';
     if (progressBar) progressBar.style.width = '0%';
     if (downloadBtn) {
         downloadBtn.disabled = true;
-        downloadBtn.onclick = () => mainModule.downloadPhotorealisticRender?.();
+        downloadBtn.onclick = () => {
+            if (activeRenderTab === 'ai' && lastAiRenderDataUrl) {
+                const a = document.createElement('a');
+                a.href = lastAiRenderDataUrl;
+                a.download = `System01_AI_Interieur_${Date.now()}.png`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            } else {
+                mainModule.downloadPhotorealisticRender?.();
+            }
+        };
     }
 
     const bsModal = bootstrap.Modal.getOrCreateInstance(modalEl);
@@ -440,7 +791,10 @@ window.openPhotorealisticRender = function () {
             if (statusEl) statusEl.textContent = statusText;
             if (percentEl) percentEl.textContent = `${pct}%`;
             if (progressBar) progressBar.style.width = `${pct}%`;
-            if (downloadBtn && samples >= 1) downloadBtn.disabled = false;
+            if (samples >= 1) {
+                lastStudioHasFrame = true;
+                syncDownloadState();
+            }
         },
         (err) => {
             if (statusEl) statusEl.textContent = `Render mislukt: ${err?.message || err}`;
@@ -524,6 +878,13 @@ async function shareTroughQr() {
     }
 }
 
+function syncRadioButtonsVisibility() {
+    if (!mainModule || typeof mainModule.setRadioButtonsVisible !== 'function') return;
+    const rompCollapse = document.getElementById('body-romp');
+    const isOpen = rompCollapse ? rompCollapse.classList.contains('show') : false;
+    mainModule.setRadioButtonsVisible(isOpen);
+}
+
 function updateFeaturedModel(model) {
     import('/projects/tripledesign-system01/threeModel.js')
         .then((main) => {
@@ -542,6 +903,7 @@ function updateFeaturedModel(model) {
                         mainModule.setSelectedModule(null, null, false);
                     }
                 }
+                syncRadioButtonsVisibility();
             }
             if (viewer) viewer.focus();
         })
@@ -631,6 +993,8 @@ function updateControlPanel(model, selectedLayer, expandedLayer) {
     }
 
     bindControlEvents(model);
+    syncRadioButtonsVisibility();
+    updateSustainabilityBadge(model);
     pricing(model);
 
     FEATUREDMODEL = model;
@@ -638,6 +1002,17 @@ function updateControlPanel(model, selectedLayer, expandedLayer) {
 }
 
 function bindControlEvents(model) {
+    // 0. Sync 3D radio buttons visibility with the 'geselecteerde romp' accordion state
+    const rompCollapse = document.getElementById('body-romp');
+    if (rompCollapse) {
+        rompCollapse.addEventListener('show.bs.collapse', () => {
+            mainModule?.setRadioButtonsVisible?.(true);
+        });
+        rompCollapse.addEventListener('hide.bs.collapse', () => {
+            mainModule?.setRadioButtonsVisible?.(false);
+        });
+    }
+
     // 1. Cabinet width slider
     const widthSlider = document.getElementById('cabinetWidth');
     const widthValueLabel = document.getElementById('cabinetWidthValue');
@@ -664,14 +1039,6 @@ function bindControlEvents(model) {
         });
     });
 
-    const dividerShelvesToggle = document.getElementById('dividerShelvesToggle');
-    if (dividerShelvesToggle) {
-        dividerShelvesToggle.addEventListener('change', (e) => {
-            model.dividerShelves = e.target.checked;
-            refreshAll(model, 'kast');
-        });
-    }
-
     const shelfOverhangToggle = document.getElementById('shelfOverhangToggle');
     if (shelfOverhangToggle) {
         shelfOverhangToggle.addEventListener('change', (e) => {
@@ -684,6 +1051,22 @@ function bindControlEvents(model) {
     if (verticalShelvesToggle) {
         verticalShelvesToggle.addEventListener('change', (e) => {
             model.verticalShelves = e.target.checked;
+            refreshAll(model, 'kast');
+        });
+    }
+
+    const floatingToggle = document.getElementById('floatingToggle');
+    if (floatingToggle) {
+        floatingToggle.addEventListener('change', (e) => {
+            model.floating = e.target.checked;
+            refreshAll(model, 'kast');
+        });
+    }
+
+    const stylingToggle = document.getElementById('stylingToggle');
+    if (stylingToggle) {
+        stylingToggle.addEventListener('change', (e) => {
+            model.showStyling = e.target.checked;
             refreshAll(model, 'kast');
         });
     }
@@ -875,6 +1258,29 @@ function bindControlEvents(model) {
                     refreshAll(model, 'romp');
                 });
             }
+
+            const fillRemnantBtn = document.getElementById('fillRemnantMixBtn');
+            if (fillRemnantBtn) {
+                fillRemnantBtn.addEventListener('click', () => {
+                    const activeMat = getActiveFrontMaterial(model);
+                    const baseRemnants = getBasePaletteList(activeMat).filter((c) => c.remnant);
+                    const specialRemnants = (ALLCOLORS?.specials || []).filter((c) => c.remnant);
+                    const pool = [...baseRemnants, ...specialRemnants];
+                    if (!pool.length) return;
+
+                    let idx = 0;
+                    model.layers.forEach((l) => {
+                        (l.modules || []).forEach((m) => {
+                            const c = pool[idx % pool.length];
+                            idx++;
+                            m.frontColor = c.finish
+                                ? { name: c.colorNameNL || c.colorName, hex: c.colorHex, material: c.material, finish: c.finish }
+                                : { name: c.colorNameNL || c.colorName, hex: c.colorHex, material: c.material };
+                        });
+                    });
+                    refreshAll(model, 'romp');
+                });
+            }
         }
     }
 }
@@ -971,24 +1377,31 @@ function initSettings(model) {
 
                 <div class="mt-3 pt-3 border-top">
                     <div class="form-check form-switch mb-2">
-                        <input class="form-check-input" type="checkbox" role="switch" id="dividerShelvesToggle" ${model.dividerShelves !== false ? 'checked' : ''}>
-                        <label class="form-check-label fw-medium" for="dividerShelvesToggle">
-                            Tussenschijven tussen lagen <span class="text-muted fw-normal" style="font-size: 11px;">(${model.dividerShelves !== false ? 'aan' : 'alleen onder- en bovenschijf'})</span>
-                        </label>
-                    </div>
-                    <div class="form-check form-switch mb-2">
                         <input class="form-check-input" type="checkbox" role="switch" id="shelfOverhangToggle" ${model.shelfOverhang ? 'checked' : ''}>
                         <label class="form-check-label fw-medium" for="shelfOverhangToggle">
                             Schijven 2 cm laten uitsteken <span class="text-muted fw-normal" style="font-size: 11px;">(${model.shelfOverhang ? (model.verticalShelves ? 'voorzijde kader +20 mm' : 'voor- & zijkanten +20 mm') : 'gelijk met de kast'})</span>
                         </label>
                     </div>
-                    <div class="form-check form-switch mb-3">
+                    <div class="form-check form-switch mb-2">
                         <input class="form-check-input" type="checkbox" role="switch" id="verticalShelvesToggle" ${model.verticalShelves ? 'checked' : ''}>
                         <label class="form-check-label fw-medium" for="verticalShelvesToggle">
-                            Schijven ook verticaal toepassen <span class="text-muted fw-normal" style="font-size: 11px;">(${model.verticalShelves ? '12 mm omlopend kader i.p.v. zijpaneeltjes' : 'gekleurde 18 mm zijpaneeltjes'})</span>
+                            Schijven ook verticaal toepassen <span class="text-muted fw-normal" style="font-size: 11px;">(${model.verticalShelves ? 'omlopend kader aan buitenzijde' : 'meegekleurde 18 mm zijpaneeltjes'})</span>
                         </label>
                     </div>
-                    <div class="fw-medium mb-2">Kleur horizontale schijven <span class="text-muted fw-normal" style="font-size: 11px;">(geldt voor alle schijven)</span></div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="floatingToggle" ${model.floating ? 'checked' : ''}>
+                        <label class="form-check-label fw-medium" for="floatingToggle">
+                            Zwevend aan de wand <span class="text-muted fw-normal" style="font-size: 11px;">(${model.floating ? 'wandmontage zonder plint' : 'staand op terugliggende plint'})</span>
+                        </label>
+                    </div>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="stylingToggle" ${model.showStyling !== false ? 'checked' : ''}>
+                        <label class="form-check-label fw-medium" for="stylingToggle">
+                            Styling tonen <span class="text-muted fw-normal" style="font-size: 11px;">(boeken &amp; vaas op/in de kast)</span>
+                        </label>
+                    </div>
+                    <div class="mt-3 pt-3 border-top">
+                        <div class="fw-medium mb-2">Kleur horizontale schijven <span class="text-muted fw-normal" style="font-size: 11px;">(geldt voor alle schijven)</span></div>
                     <div class="d-flex flex-wrap gap-2">
                         ${shelfSwatchesHtml}
                     </div>
@@ -1116,21 +1529,27 @@ function initSettings(model) {
                     bgStyle = `background: linear-gradient(135deg, #${c.colorHex} 0%, #ffffff 48%, #${c.colorHex} 100%);`;
                 }
 
+                const remnantDot = c.remnant
+                    ? `<span title="Restpartij beschikbaar (-€${REMNANT_DISCOUNT_PER_PANEL})" style="position: absolute; top: -3px; right: -3px; width: 13px; height: 13px; border-radius: 50%; background: #2e6b47; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 8px; font-weight: 700;">♻</span>`
+                    : '';
+
                 return /*html*/ `
                     <button type="button"
-                        class="btn p-0 border-0 front-color-btn"
+                        class="btn p-0 border-0 front-color-btn position-relative"
                         data-hex="${c.colorHex}"
                         data-name="${c.colorNameNL || c.colorName}"
                         data-material="${c.material}"
                         ${c.finish ? `data-finish="${c.finish}"` : ''}
-                        title="${c.colorCode} - ${c.colorNameNL || c.colorName}${isSpecial ? ' (Special)' : ''}"
+                        title="${c.colorCode} - ${c.colorNameNL || c.colorName}${isSpecial ? ' (Special)' : ''}${c.remnant ? ` · Restpartij (-€${REMNANT_DISCOUNT_PER_PANEL})` : ''}"
                         style="width: 34px; height: 34px; border-radius: 50%; ${bgStyle} border: ${active ? '3px solid #111' : '1px solid #bbb'} !important; box-shadow: ${active ? '0 0 0 2px #fff inset' : 'none'};">
+                        ${remnantDot}
                     </button>
                 `;
             };
 
             const baseSwatches = baseList.map(renderColorSwatch).join('');
             const specialSwatches = specialsList.map(renderColorSwatch).join('');
+            const hasActiveRemnants = [...baseList, ...specialsList].some((c) => Boolean(c.remnant));
 
             const colorSection = /*html*/ `
                         <div class="mt-3 pt-3 border-top">
@@ -1163,10 +1582,17 @@ function initSettings(model) {
                             </div>
 
                             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                <span class="text-muted" style="font-size: 12px;">Gekozen: <strong class="text-dark">${mod.frontColor?.name || ''}</strong></span>
-                                <button type="button" id="applyFrontColorAllBtn" class="btn btn-sm btn-outline-dark rounded-0">
-                                    Pas toe op alle frontjes
-                                </button>
+                                <span class="text-muted" style="font-size: 12px;">Gekozen: <strong class="text-dark">${mod.frontColor?.name || ''}</strong>${isFrontColorInRemnantStock(mod.frontColor) ? ` <span class="badge rounded-0" style="background:#2e6b47;font-weight:500;">Restpartij -€${REMNANT_DISCOUNT_PER_PANEL}</span>` : ''}</span>
+                                <div class="d-flex gap-1 flex-wrap">
+                                    <button type="button" id="applyFrontColorAllBtn" class="btn btn-sm btn-outline-dark rounded-0">
+                                        Pas toe op alle frontjes
+                                    </button>
+                                    ${hasActiveRemnants ? `
+                                    <button type="button" id="fillRemnantMixBtn" class="btn btn-sm rounded-0" style="border: 1px solid #2e6b47; color: #2e6b47; background: #f2f8f4;" title="Vul alle schuifpanelen met beschikbare reststukken voor maximale korting">
+                                        ♻ Circulaire restpartij-mix
+                                    </button>
+                                    ` : ''}
+                                </div>
                             </div>
                         </div>
                     `;

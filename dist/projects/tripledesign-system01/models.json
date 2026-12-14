@@ -1,16 +1,17 @@
 [
   {
     "id": 1,
-    "name": "Lowboard Sand & Sage",
+    "name": "Color-Block Studio",
     "image": "projects/tripledesign-system01/img/thumbnails/preset-1.jpg",
     "background": {
       "original": "d4d4d4"
     },
-    "width": 1500,
+    "width": 2100,
     "depth": 400,
     "shelfThickness": 18,
     "shelfOverhang": false,
     "dividerShelves": true,
+    "floating": false,
     "plinthHeight": 40,
     "frontMaterial": "fenix",
     "shelfColor": {
@@ -24,18 +25,19 @@
       {
         "height": 360,
         "modules": [
-          { "width": 600, "type": "sliding", "rail": 0, "frontColor": { "name": "Beige Luxor", "hex": "CFC5B6", "material": "fenix" } },
-          { "width": 300, "type": "sliding", "rail": 1, "frontColor": { "name": "Kvadrat Steelcut Sand", "hex": "D2C6B2", "material": "special", "finish": "kvadrat" } },
-          { "width": 600, "type": "sliding", "rail": 2, "frontColor": { "name": "Beige Luxor", "hex": "CFC5B6", "material": "fenix" } }
+          { "width": 600, "type": "sliding", "rail": 0, "frontColor": { "name": "Blu Fes", "hex": "2E4154", "material": "fenix" } },
+          { "width": 450, "type": "sliding", "rail": 1, "frontColor": { "name": "Beige Luxor", "hex": "CFC5B6", "material": "fenix" } },
+          { "width": 450, "type": "sliding", "rail": 2, "frontColor": { "name": "Verde Comodoro", "hex": "4E6155", "material": "fenix" } },
+          { "width": 600, "type": "sliding", "rail": 0, "frontColor": { "name": "Castoro Ottawa", "hex": "8F8478", "material": "fenix" } }
         ]
       },
       {
         "height": 270,
         "modules": [
-          { "width": 300, "type": "sliding", "rail": 0, "frontColor": { "name": "Verde Comodoro", "hex": "4E6155", "material": "fenix" } },
-          { "width": 450, "type": "sliding", "rail": 1, "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
-          { "width": 450, "type": "sliding", "rail": 2, "frontColor": { "name": "Kvadrat Steelcut Sand", "hex": "D2C6B2", "material": "special", "finish": "kvadrat" } },
-          { "width": 300, "type": "sliding", "rail": 0, "frontColor": { "name": "Verde Comodoro", "hex": "4E6155", "material": "fenix" } }
+          { "width": 450, "type": "sliding", "rail": 0, "frontColor": { "name": "Rosso Jaipur", "hex": "9E4B3E", "material": "fenix" } },
+          { "width": 600, "type": "sliding", "rail": 1, "frontColor": { "name": "Bianco Kos", "hex": "EFEFED", "material": "fenix" } },
+          { "width": 600, "type": "sliding", "rail": 2, "frontColor": { "name": "Kvadrat Steelcut Sand", "hex": "D2C6B2", "material": "special", "finish": "kvadrat" } },
+          { "width": 450, "type": "sliding", "rail": 0, "frontColor": { "name": "Grigio Bromo", "hex": "454749", "material": "fenix" } }
         ]
       }
     ]

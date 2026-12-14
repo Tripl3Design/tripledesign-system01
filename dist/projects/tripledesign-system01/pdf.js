@@ -3,11 +3,11 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
     const configuratorUrl = `${baseUrl}?brand=${brand}&product=${product}&fsid=${fsid}`;
     const price = document.querySelector('.productInfoPrice')?.textContent || '';
 
-    const plinth = Number(model.plinthHeight ?? 40);
+    const plinth = model.floating ? 0 : Number(model.plinthHeight ?? 40);
     const shelfT = Number(model.shelfThickness ?? 18);
     const layers = Array.isArray(model.layers) ? model.layers : [];
-    const shelfCount = model.dividerShelves === false ? 2 : layers.length + 1;
-    const totalH = plinth + shelfCount * shelfT + layers.reduce((s, l) => s + (Number(l.height) || 240), 0);
+    const shelfCount = layers.length + 1;
+    const totalH = plinth + shelfCount * shelfT + layers.reduce((s, l) => s + (Number(l.height) || 270), 0);
 
     const layerRows = layers.map((layer, idx) => {
         const modsDesc = (layer.modules || [])
@@ -60,8 +60,15 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
                         [{ text: 'Breedte', fontSize: 10, bold: true }, { text: `${model.width} mm`, fontSize: 10 }],
                         [{ text: 'Totale hoogte', fontSize: 10, bold: true }, { text: `${totalH} mm`, fontSize: 10 }],
                         [{ text: 'Diepte', fontSize: 10, bold: true }, { text: `${model.depth} mm`, fontSize: 10 }],
-                        [{ text: 'Horizontale schijven', fontSize: 10, bold: true }, { text: `${shelfCount} stuks (${shelfT} mm, ${model.dividerShelves === false ? 'zonder tussenschijven' : 'met tussenschijven'}${model.shelfOverhang ? ', 2 cm uitstekend' : ''}${model.verticalShelves ? ', incl. verticale zijschijven' : ''}) · ${model.shelfColor?.name || 'Bianco Kos'}`, fontSize: 10 }],
+                        [{ text: 'Horizontale schijven', fontSize: 10, bold: true }, { text: `${shelfCount} stuks (${shelfT} mm${model.shelfOverhang ? ', 2 cm uitstekend' : ''}${model.verticalShelves ? ', incl. verticale zijschijven' : ''}) · ${model.shelfColor?.name || 'Bianco Kos'}`, fontSize: 10 }],
+                        [{ text: 'Onderstel', fontSize: 10, bold: true }, { text: model.floating ? 'Zwevend aan de wand' : 'Terugliggende plint (40 mm)', fontSize: 10 }],
                         [{ text: 'Rompen', fontSize: 10, bold: true }, { text: 'Standaard wit', fontSize: 10 }],
+                        ...(() => {
+                            const rs = typeof window.getCabinetRemnantStats === 'function' ? window.getCabinetRemnantStats(model) : null;
+                            return rs && rs.remnantPanels > 0
+                                ? [[{ text: 'Circulair (restpartij)', fontSize: 10, bold: true }, { text: `${rs.remnantPanels} van ${rs.totalPanels} frontjes uit restpartij (-€ ${rs.discount},-)`, fontSize: 10 }]]
+                                : [];
+                        })(),
                     ]
                 }, margin: [0, 5, 0, 0]
             },

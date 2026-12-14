@@ -9,22 +9,22 @@
     ],
     "fenix": [
         { "colorCode": "FENIX 0032", "colorName": "Bianco Kos", "colorNameNL": "Bianco Kos", "colorHex": "EFEFED", "material": "fenix" },
-        { "colorCode": "FENIX 0719", "colorName": "Beige Luxor", "colorNameNL": "Beige Luxor", "colorHex": "CFC5B6", "material": "fenix" },
+        { "colorCode": "FENIX 0719", "colorName": "Beige Luxor", "colorNameNL": "Beige Luxor", "colorHex": "CFC5B6", "material": "fenix", "remnant": false },
         { "colorCode": "FENIX 0717", "colorName": "Castoro Ottawa", "colorNameNL": "Castoro Ottawa", "colorHex": "8F8478", "material": "fenix" },
         { "colorCode": "FENIX 0725", "colorName": "Grigio Efeso", "colorNameNL": "Grigio Efeso", "colorHex": "B8B8B3", "material": "fenix" },
         { "colorCode": "FENIX 0718", "colorName": "Grigio Londra", "colorNameNL": "Grigio Londra", "colorHex": "6F6F6B", "material": "fenix" },
-        { "colorCode": "FENIX 0724", "colorName": "Grigio Bromo", "colorNameNL": "Grigio Bromo", "colorHex": "454749", "material": "fenix" },
+        { "colorCode": "FENIX 0724", "colorName": "Grigio Bromo", "colorNameNL": "Grigio Bromo", "colorHex": "454749", "material": "fenix", "remnant": false },
         { "colorCode": "FENIX 0720", "colorName": "Nero Ingo", "colorNameNL": "Nero Ingo", "colorHex": "232426", "material": "fenix" },
-        { "colorCode": "FENIX 0750", "colorName": "Verde Comodoro", "colorNameNL": "Verde Comodoro", "colorHex": "4E6155", "material": "fenix" },
-        { "colorCode": "FENIX 0751", "colorName": "Rosso Jaipur", "colorNameNL": "Rosso Jaipur", "colorHex": "9E4B3E", "material": "fenix" },
+        { "colorCode": "FENIX 0750", "colorName": "Verde Comodoro", "colorNameNL": "Verde Comodoro", "colorHex": "4E6155", "material": "fenix", "remnant": false },
+        { "colorCode": "FENIX 0751", "colorName": "Rosso Jaipur", "colorNameNL": "Rosso Jaipur", "colorHex": "9E4B3E", "material": "fenix", "remnant": false },
         { "colorCode": "FENIX 0754", "colorName": "Blu Fes", "colorNameNL": "Blu Fes", "colorHex": "2E4154", "material": "fenix" }
     ],
     "forbo": [
-        { "colorCode": "Forbo 4176", "colorName": "Mushroom", "colorNameNL": "Mushroom", "colorHex": "C9BFA9", "material": "forbo" },
+        { "colorCode": "Forbo 4176", "colorName": "Mushroom", "colorNameNL": "Mushroom", "colorHex": "C9BFA9", "material": "forbo", "remnant": false },
         { "colorCode": "Forbo 4175", "colorName": "Pebble", "colorNameNL": "Pebble", "colorHex": "BDB8AE", "material": "forbo" },
-        { "colorCode": "Forbo 4166", "colorName": "Charcoal", "colorNameNL": "Charcoal", "colorHex": "343638", "material": "forbo" },
+        { "colorCode": "Forbo 4166", "colorName": "Charcoal", "colorNameNL": "Charcoal", "colorHex": "343638", "material": "forbo", "remnant": false },
         { "colorCode": "Forbo 4174", "colorName": "Conifer", "colorNameNL": "Conifer", "colorHex": "36493E", "material": "forbo" },
-        { "colorCode": "Forbo 4184", "colorName": "Olive", "colorNameNL": "Olive", "colorHex": "6E7454", "material": "forbo" },
+        { "colorCode": "Forbo 4184", "colorName": "Olive", "colorNameNL": "Olive", "colorHex": "6E7454", "material": "forbo", "remnant": false },
         { "colorCode": "Forbo 4183", "colorName": "Pistachio", "colorNameNL": "Pistachio", "colorHex": "A5B298", "material": "forbo" },
         { "colorCode": "Forbo 4179", "colorName": "Smokey Blue", "colorNameNL": "Smokey Blue", "colorHex": "5C7382", "material": "forbo" },
         { "colorCode": "Forbo 4181", "colorName": "Midnight Blue", "colorNameNL": "Midnight Blue", "colorHex": "2B3B4E", "material": "forbo" },
@@ -32,11 +32,11 @@
         { "colorCode": "Forbo 4164", "colorName": "Salsa", "colorNameNL": "Salsa", "colorHex": "7A3434", "material": "forbo" }
     ],
     "specials": [
-        { "colorCode": "Kvadrat", "colorName": "Steelcut Sand", "colorNameNL": "Kvadrat Steelcut Sand", "colorHex": "D2C6B2", "material": "special", "finish": "kvadrat" },
+        { "colorCode": "Kvadrat", "colorName": "Steelcut Sand", "colorNameNL": "Kvadrat Steelcut Sand", "colorHex": "D2C6B2", "material": "special", "finish": "kvadrat", "remnant": false },
         { "colorCode": "Kvadrat", "colorName": "Hallingdal Charcoal", "colorNameNL": "Kvadrat Hallingdal Charcoal", "colorHex": "46484A", "material": "special", "finish": "kvadrat" },
         { "colorCode": "Kvadrat", "colorName": "Remix Moss", "colorNameNL": "Kvadrat Remix Moss", "colorHex": "697861", "material": "special", "finish": "kvadrat" },
         { "colorCode": "Kvadrat", "colorName": "Divina Terracotta", "colorNameNL": "Kvadrat Divina Terracotta", "colorHex": "A85B49", "material": "special", "finish": "kvadrat" },
-        { "colorCode": "Structuur", "colorName": "Geribbeld Eiken", "colorNameNL": "Geribbeld Eiken", "colorHex": "C4A478", "material": "special", "finish": "fluted" },
+        { "colorCode": "Structuur", "colorName": "Geribbeld Eiken", "colorNameNL": "Geribbeld Eiken", "colorHex": "C4A478", "material": "special", "finish": "fluted", "remnant": false },
         { "colorCode": "Structuur", "colorName": "Geribbeld Walnoot", "colorNameNL": "Geribbeld Walnoot", "colorHex": "6B4D38", "material": "special", "finish": "fluted" },
         { "colorCode": "Metaal", "colorName": "Geborsteld Aluminium", "colorNameNL": "Geborsteld Aluminium", "colorHex": "C6C9CC", "material": "special", "finish": "brushed" },
         { "colorCode": "Metaal", "colorName": "Geborsteld Brons", "colorNameNL": "Geborsteld Brons", "colorHex": "9B7E58", "material": "special", "finish": "brushed" }
