@@ -1,761 +1,1202 @@
-import { SUBTRACTION, Brush, Evaluator } from 'three-bvh-csg';
-
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
 
 let scene, camera, renderer, hdrloader, controls;
-let groundGeometry, groundMaterial, ground;
-let backwallGeometry, backwallMaterial, backwall;
-let videoElement = null;
-let videoTexture = null;
-let imageTexture = null;
-let interactables = [];
+let ground;
+let cabinetGroup = null;
 let raycaster, mouse;
+let interactables = [];
+let animations = [];
+let moduleGroupsMap = new Map();
+let radioButtonsMap = new Map();
+let playButtonsMap = new Map();
+let overlayMeshes = [];
+let hoveredModuleKey = null;
+let selectedModuleRef = null; // { layerIndex, moduleIndex }
+let pointerDownPos = { x: 0, y: 0 };
+let lastFrameTime = performance.now();
+const ANIM_DURATION_SEC = 0.95; // Rustige, vloeiende open/sluit-animatie met ease-in-out
+const PLAY_FADE_SPEED = 4.5;    // Vloeiende fade-in / fade-out voor play-button
 
-let projectmap = 'projects/tripledesign-system01/';
+function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+const projectmap = 'projects/tripledesign-system01/';
+const woodTextureCache = new Map();
+let radioOpenTextureCache = null;
+let radioClosedTextureCache = null;
+let playButtonTextureCache = null;
+let studioBgTextureCache = null;
+let contactShadowTextureCache = null;
+let loadedHdriTexture = null;
+let activePathTracerSession = null;
+
+function getStudioBackgroundTexture() {
+    if (studioBgTextureCache) return studioBgTextureCache;
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+
+    const grad = ctx.createRadialGradient(256, 210, 40, 256, 256, 360);
+    grad.addColorStop(0, '#ecebe7');
+    grad.addColorStop(0.55, '#dfdfdb');
+    grad.addColorStop(1, '#cecdc8');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 512);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    studioBgTextureCache = tex;
+    return tex;
+}
+
+function getContactShadowTexture() {
+    if (contactShadowTextureCache) return contactShadowTextureCache;
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+
+    ctx.clearRect(0, 0, 256, 256);
+    const grad = ctx.createRadialGradient(128, 128, 18, 128, 128, 124);
+    grad.addColorStop(0, 'rgba(0, 0, 0, 0.30)');
+    grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.14)');
+    grad.addColorStop(0.82, 'rgba(0, 0, 0, 0.04)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    contactShadowTextureCache = tex;
+    return tex;
+}
 
 export function initThree(containerElem) {
-    // Scene setup
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xd4d4d4);
+    scene.background = getStudioBackgroundTexture();
 
-    // Camera setup
-    camera = new THREE.PerspectiveCamera(60, containerElem.offsetWidth / containerElem.offsetHeight, 0.1, 100);
-    camera.position.set(-4, 1.7, 4);
+    camera = new THREE.PerspectiveCamera(
+        45,
+        containerElem.offsetWidth / containerElem.offsetHeight,
+        0.05,
+        100
+    );
+    camera.position.set(1.8, 1.3, 2.8);
     camera.updateProjectionMatrix();
 
-    // Renderer setup
-    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(containerElem.offsetWidth, containerElem.offsetHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1;
+    renderer.toneMappingExposure = 0.76;
 
     containerElem.appendChild(renderer.domElement);
 
     const resizeObserver = new ResizeObserver(() => {
         onWindowResize(containerElem, camera, renderer);
     });
+    resizeObserver.observe(containerElem);
 
-    resizeObserver.observe(modelviewer);
-
+    // Environment HDRI
     hdrloader = new HDRLoader();
     hdrloader.load(projectmap + 'img/hdri/yoga_room_2k.hdr', function (texture) {
         texture.mapping = THREE.EquirectangularReflectionMapping;
-        const envMap = texture.clone();
-        const exposure = 0.5;
-        scene.environment = envMap;
-        renderer.toneMappingExposure = exposure;
+        loadedHdriTexture = texture;
+        scene.environment = texture;
+        scene.environmentIntensity = 0.42;
     });
 
-    // OrbitControls setup
+    // OrbitControls
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enablePan = false;
     controls.enableDamping = true;
-    controls.dampingFactor = 0.05;
-    controls.minDistance = 2;
-    controls.maxDistance = 10;
-
-    // Verhoog maxPolarAngle iets, maar niet te veel
-    controls.minPolarAngle = Math.PI / 3;  // Minimum in 45 graden
-    controls.maxPolarAngle = Math.PI / 2 + 0.1;  // Verhoog een beetje voor meer vrijheid, maar niet te veel
-
-    controls.minAzimuthAngle = -Math.PI / 2 + 0.05;
-    controls.maxAzimuthAngle = Math.PI / 2 - 0.05;
-
-    controls.target.set(0, 1.2, 0);
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 1.2;
+    controls.maxDistance = 8;
+    controls.minPolarAngle = Math.PI / 6;
+    controls.maxPolarAngle = Math.PI / 2 + 0.05;
+    controls.minAzimuthAngle = -Math.PI / 1.8;
+    controls.maxAzimuthAngle = Math.PI / 1.8;
+    controls.target.set(0, 0.55, 0);
     controls.update();
 
     raycaster = new THREE.Raycaster();
     mouse = new THREE.Vector2();
-    containerElem.addEventListener('click', onMouseClick);
 
-    // desktop version
-    if (windowHeight < windowWidth) {
-        document.getElementById('fullscreen').addEventListener('click', fullscreenToggle);
+    containerElem.addEventListener('pointerdown', (e) => {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+    containerElem.addEventListener('pointerup', onPointerUp);
+    containerElem.addEventListener('pointermove', onPointerMove);
+    containerElem.addEventListener('pointerleave', () => {
+        hoveredModuleKey = null;
+        updatePlayButtonsVisibility();
+    });
+
+    // Desktop fullscreen toggle
+    if (typeof windowHeight !== 'undefined' && typeof windowWidth !== 'undefined' && windowHeight < windowWidth) {
+        const fsBtn = document.getElementById('fullscreen');
+        if (fsBtn) fsBtn.addEventListener('click', fullscreenToggle);
     }
 
-    // Start the render loop
+    setupLightsAndGround();
     render();
 }
 
-function addGround() {
-    groundGeometry = new THREE.PlaneGeometry(20, 20);
-    groundMaterial = new THREE.ShadowMaterial({ opacity: 0.5 });
+function setupLightsAndGround() {
+    // Controlled studio ambient so shadows & open compartments stay deep and rich
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0xc8c5be, 0.38);
+    hemiLight.position.set(0, 5, 0);
+    scene.add(hemiLight);
+
+    // Warm studio key light for crisp contrast between front, top, and side faces
+    const dirLight = new THREE.DirectionalLight(0xfff9f0, 1.45);
+    dirLight.position.set(2.8, 4.6, 3.4);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.camera.near = 0.5;
+    dirLight.shadow.camera.far = 15;
+    dirLight.shadow.camera.left = -3;
+    dirLight.shadow.camera.right = 3;
+    dirLight.shadow.camera.top = 3;
+    dirLight.shadow.camera.bottom = -1;
+    dirLight.shadow.bias = -0.0004;
+    dirLight.shadow.normalBias = 0.008;
+    dirLight.shadow.radius = 3.5;
+    scene.add(dirLight);
+
+    // Subtle cool fill light from front-left (low intensity to preserve shadow depth)
+    const fillLight = new THREE.DirectionalLight(0xeef3ff, 0.22);
+    fillLight.position.set(-3.2, 2.2, 2.4);
+    scene.add(fillLight);
+
+    // Whisper-soft back rim light to define beveled edges
+    const rimLight = new THREE.DirectionalLight(0xffffff, 0.18);
+    rimLight.position.set(-1.2, 3.2, -3.5);
+    scene.add(rimLight);
+
+    // Shadow-catching studio floor
+    const groundGeometry = new THREE.PlaneGeometry(20, 20);
+    const groundMaterial = new THREE.ShadowMaterial({ opacity: 0.24 });
     ground = new THREE.Mesh(groundGeometry, groundMaterial);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = 0;
     ground.receiveShadow = true;
-    renderer.shadowMap.type = THREE.PCFShadowMap;
     scene.add(ground);
-    /*
-        backwallGeometry = new THREE.PlaneGeometry(1000, 20);
-        backwallMaterial = new THREE.MeshStandardMaterial({
-            color: '#d2d2d2',
-            side: THREE.FrontSide
+}
+
+// Desktop download button
+if (typeof windowHeight !== 'undefined' && typeof windowWidth !== 'undefined' && windowHeight < windowWidth) {
+    const dlBtn = document.getElementById('downloadModel');
+    if (dlBtn) {
+        dlBtn.addEventListener('click', () => {
+            exportModel();
         });
-        backwall = new THREE.Mesh(backwallGeometry, backwallMaterial);
-        backwall.position.set(0, 10, 0);
-        backwall.castShadow = true;
-        backwall.receiveShadow = true;
-        scene.add(backwall);
-        */
+    }
 }
 
-// Desktop versie
-if (windowHeight < windowWidth) {
-    document.getElementById('downloadModel').addEventListener('click', () => {
-        exportModel();
+function getWoodTexture(hex) {
+    if (woodTextureCache.has(hex)) {
+        return woodTextureCache.get(hex);
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = '#' + hex;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle horizontal wood grain streaks
+    for (let i = 0; i < 160; i++) {
+        const y = Math.random() * canvas.height;
+        const h = 0.5 + Math.random() * 2.2;
+        const alpha = 0.03 + Math.random() * 0.06;
+        ctx.fillStyle = Math.random() > 0.45
+            ? `rgba(60, 35, 15, ${alpha})`
+            : `rgba(255, 245, 230, ${alpha * 0.6})`;
+        ctx.fillRect(0, y, canvas.width, h);
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(2, 1);
+    woodTextureCache.set(hex, texture);
+    return texture;
+}
+
+let multiplexEdgeTextureCache = null;
+
+function getMultiplexEdgeTexture() {
+    if (multiplexEdgeTextureCache) return multiplexEdgeTextureCache;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+
+    // 9-ply birch multiplex cross-section (12mm thick)
+    const plyColors = [
+        '#DFC8A2', '#C5A070', '#E4CFA9', '#BF9A6B',
+        '#E2CCA6', '#C29D6D', '#E5D1AC', '#C09B6B',
+        '#DFC8A2'
+    ];
+    const plyH = canvas.height / plyColors.length;
+
+    plyColors.forEach((col, i) => {
+        const y = i * plyH;
+        ctx.fillStyle = col;
+        ctx.fillRect(0, y, canvas.width, plyH + 0.5);
+
+        // Subtle dark glue line between plies
+        if (i > 0) {
+            ctx.fillStyle = 'rgba(95, 65, 35, 0.35)';
+            ctx.fillRect(0, y, canvas.width, 1.2);
+        }
+
+        // Subtle horizontal wood fiber variation
+        for (let s = 0; s < 6; s++) {
+            const sy = y + Math.random() * plyH;
+            ctx.fillStyle = Math.random() > 0.5
+                ? 'rgba(110, 75, 40, 0.08)'
+                : 'rgba(255, 248, 235, 0.08)';
+            ctx.fillRect(0, sy, canvas.width, 1);
+        }
+    });
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+    texture.repeat.set(3, 1);
+    multiplexEdgeTextureCache = texture;
+    return texture;
+}
+
+function createShelfMaterial(shelfColor) {
+    const hex = (shelfColor?.hex || 'EFEFED').replace('#', '');
+    const faceMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#' + hex),
+        roughness: shelfColor?.roughness ?? 0.78,
+        metalness: 0.02
+    });
+
+    if (shelfColor?.edgeHex && shelfColor.edgeHex.toUpperCase() !== hex.toUpperCase()) {
+        const edgeMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color('#' + shelfColor.edgeHex.replace('#', '')),
+            roughness: shelfColor?.edgeRoughness ?? 0.72,
+            metalness: shelfColor?.edgeMetalness ?? 0.04
+        });
+        // BoxGeometry face order: [+x (right), -x (left), +y (top), -y (bottom), +z (front), -z (back)]
+        return [edgeMat, edgeMat, faceMat, faceMat, edgeMat, edgeMat];
+    }
+
+    return faceMat;
+}
+
+function createCarcassMaterial(carcassHex) {
+    return new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#' + (carcassHex || 'F7F7F5').replace('#', '')),
+        roughness: 0.55,
+        metalness: 0.02
     });
 }
 
-function createCinewall(width, height, depth, tvSize, wallColor, soundbar, fireplaceWidth, fireplaceHeight, fireplaceFrontTexture, video, alcoveRight, alcoveRightShelves, alcoveRightSpots, alcoveLeft, alcoveLeftShelves, alcoveLeftSpots, hatchLeft, hatchRight) {
-    let widthInMeters = width / 100;
-    let heightInMeters = height / 100;
-    let depthInMeters = depth / 100;
-    let fireplaceWidthInMeters;
-    if (fireplaceWidth) {
-        fireplaceWidthInMeters = fireplaceWidth / 100;
-    }
-    let fireplaceHeightInMeters;
-    if (fireplaceHeight) {
-        fireplaceHeightInMeters = fireplaceHeight / 100;
-    }
+const frontTextureCache = new Map();
 
-    let alcoveRightWidthInMeters = alcoveRight / 100;
-    let alcoveLeftWidthInMeters = alcoveLeft / 100;
+function getProceduralFrontTexture(kind, hex) {
+    const cacheKey = `${kind}:${hex}`;
+    if (frontTextureCache.has(cacheKey)) return frontTextureCache.get(cacheKey);
 
-    const evaluator = new Evaluator();
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
 
+    ctx.fillStyle = '#' + hex;
+    ctx.fillRect(0, 0, 256, 256);
 
-
-    const wallGeometry = new THREE.BoxGeometry(widthInMeters, heightInMeters, depthInMeters);
-    const wallMaterial = new THREE.MeshStandardMaterial({ color: '#' + wallColor });
-
-    let wall = new Brush(wallGeometry, wallMaterial);
-    wall.updateMatrixWorld();
-
-    const tvWidth = tvSize * (16 / 18.3576) * 0.0254;
-    const tvHeight = tvSize * (9 / 18.3576) * 0.0254;
-    const recessWidth = tvWidth + 0.03;
-    const recessHeight = tvHeight + 0.03;
-
-    const tvRecess = new Brush(new THREE.BoxGeometry(recessWidth, recessHeight, 0.15), wallMaterial);
-    tvRecess.position.set(0, 1 - (heightInMeters / 2) + (recessHeight / 2), depthInMeters / 2);
-    tvRecess.updateMatrixWorld();
-
-    let wallResult = evaluator.evaluate(wall, tvRecess, SUBTRACTION);
-
-    if (soundbar && soundbar.active) {
-        const soundbarWidthInMeters = (soundbar.width || 1000) / 1000; // mm to m, default 1m
-        const soundbarHeightInMeters = (soundbar.height || 100) / 1000; // mm to m, default 10cm
-        const soundbarDepthInMeters = (soundbar.depth || 150) / 1000; // mm to m, default 15cm
-
-        // Recess for the soundbar, with 3cm clearance
-        const soundbarRecess = new Brush(new THREE.BoxGeometry(soundbarWidthInMeters + 0.03, soundbarHeightInMeters + 0.03, soundbarDepthInMeters), wallMaterial);
-        // Position the recess relative to the wall brush (which is centered at origin before being moved)
-        soundbarRecess.position.set(0, 0.8 - (heightInMeters / 2) + (soundbarHeightInMeters / 2), (depthInMeters / 2) - (soundbarDepthInMeters / 2));
-        soundbarRecess.updateMatrixWorld();
-
-        wallResult = evaluator.evaluate(wallResult, soundbarRecess, SUBTRACTION);
-
-        // Soundbar geometry itself
-        const soundbarGeometry = new THREE.BoxGeometry(soundbarWidthInMeters, soundbarHeightInMeters, soundbarDepthInMeters - 0.03);
-        const soundbarMaterial = new THREE.MeshStandardMaterial({ color: 0x555555 });
-
-        const soundbarMesh = new THREE.Mesh(soundbarGeometry, soundbarMaterial);
-        soundbarMesh.name = "Soundbar";
-        // Position the mesh in world coordinates, inside the recess
-        soundbarMesh.position.set(0, 0.8 + (soundbarHeightInMeters / 2), depthInMeters - (soundbarDepthInMeters / 2));
-        scene.add(soundbarMesh);
-
-        soundbarMesh.castShadow = true;
-        soundbarMesh.receiveShadow = true;
-    }
-
-    if (fireplaceWidth) {
-        // Maak de recess voor de haard
-        const blackMaterial = new THREE.MeshStandardMaterial({ color: 0x000000 });
-        const fireplaceRecess = new Brush(new THREE.BoxGeometry(fireplaceWidthInMeters, fireplaceHeightInMeters, 0.30), blackMaterial);
-        fireplaceRecess.position.set(0, 0.2 - (heightInMeters / 2) + (fireplaceHeightInMeters / 2), (depthInMeters / 2) - 0.075);
-        fireplaceRecess.updateMatrixWorld();
-
-        wallResult = evaluator.evaluate(wallResult, fireplaceRecess, SUBTRACTION);
-
-        // Video-element ophalen en afspelen
-        const fireElement = document.getElementById('optiflame');
-        fireElement.play().catch(error => console.error("Video afspelen mislukt:", error));
-
-        // Video-textuur aanmaken
-        const fireplaceTexture = new THREE.VideoTexture(fireElement);
-        fireplaceTexture.minFilter = THREE.LinearFilter;
-        fireplaceTexture.magFilter = THREE.LinearFilter;
-
-        // Materiaal aanmaken met video als textuur
-        const fireplaceMaterial = new THREE.MeshBasicMaterial({ map: fireplaceTexture });
-
-        // Geometrie en mesh voor de video-textuur
-        const fireplaceGeometry = new THREE.BoxGeometry(fireplaceWidthInMeters, fireplaceHeightInMeters, 0.005);
-        const fireplaceMesh = new THREE.Mesh(fireplaceGeometry, fireplaceMaterial);
-        fireplaceMesh.position.set(0, 0.2 + (fireplaceHeightInMeters / 2), depthInMeters - 0.15);
-        scene.add(fireplaceMesh);
-
-        if (fireplaceFrontTexture) {
-            const fireplaceFrontMaterial = new THREE.MeshStandardMaterial({ map: fireplaceFrontTexture, transparent: true });
-            const fireplaceFrontGeometry = new THREE.PlaneGeometry(fireplaceWidthInMeters, fireplaceHeightInMeters);
-            const fireplaceFront = new THREE.Mesh(fireplaceFrontGeometry, fireplaceFrontMaterial);
-            fireplaceFront.position.set(0, 0.2 + (fireplaceHeightInMeters / 2), depthInMeters + 0.001);
-            scene.add(fireplaceFront);
-
-            fireplaceFront.castShadow = true;
-            fireplaceFront.receiveShadow = true;
+    if (kind === 'forbo') {
+        // Subtle organic matte linoleum micro-grain
+        for (let i = 0; i < 2400; i++) {
+            const x = Math.random() * 256;
+            const y = Math.random() * 256;
+            const a = 0.02 + Math.random() * 0.035;
+            ctx.fillStyle = Math.random() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(20,18,15,${a})`;
+            ctx.fillRect(x, y, 2, 2);
+        }
+    } else if (kind === 'kvadrat') {
+        // Fine Kvadrat wool textile cross-weave
+        for (let y = 0; y < 256; y += 4) {
+            ctx.fillStyle = y % 8 === 0 ? 'rgba(0,0,0,0.09)' : 'rgba(255,255,255,0.07)';
+            ctx.fillRect(0, y, 256, 2);
+        }
+        for (let x = 0; x < 256; x += 4) {
+            ctx.fillStyle = x % 8 === 0 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.06)';
+            ctx.fillRect(x, 0, 2, 256);
+        }
+        for (let i = 0; i < 900; i++) {
+            ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
+            ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+        }
+    } else if (kind === 'fluted') {
+        // Vertical fluted wood slats
+        const slatW = 16;
+        for (let x = 0; x < 256; x += slatW) {
+            const grad = ctx.createLinearGradient(x, 0, x + slatW, 0);
+            grad.addColorStop(0, 'rgba(0,0,0,0.28)');
+            grad.addColorStop(0.18, 'rgba(255,248,235,0.12)');
+            grad.addColorStop(0.55, 'rgba(255,255,255,0.02)');
+            grad.addColorStop(0.88, 'rgba(0,0,0,0.18)');
+            grad.addColorStop(1, 'rgba(0,0,0,0.34)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(x, 0, slatW, 256);
+        }
+    } else if (kind === 'brushed') {
+        // Fine horizontal brushed metal streaks
+        for (let y = 0; y < 256; y += 2) {
+            const a = 0.03 + Math.random() * 0.07;
+            ctx.fillStyle = Math.random() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a * 0.8})`;
+            ctx.fillRect(0, y, 256, 1.5);
         }
     }
 
-    if (hatchLeft && !alcoveLeft) {
-        const hatchHeight = 0.40; // 40cm
-        const hatchSideMargin = 0.04; // 4cm
-        const hatchWidth = depthInMeters - (2 * hatchSideMargin);
-        const hatchRecessDepth = 0.025; // 2.5cm recess
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    if (kind === 'kvadrat') texture.repeat.set(3, 3);
+    else if (kind === 'fluted') texture.repeat.set(2, 1);
+    else if (kind === 'forbo') texture.repeat.set(2, 2);
 
-        // Dark material for the inside of the niche to create contrast
-        const shadowMaterial = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 });
+    frontTextureCache.set(cacheKey, texture);
+    return texture;
+}
 
-        const hatchCutout = new Brush(new THREE.BoxGeometry(hatchRecessDepth, hatchHeight, hatchWidth), shadowMaterial);
-        hatchCutout.position.set(
-            -widthInMeters / 2 + (hatchRecessDepth / 2), // recess from left side
-            -heightInMeters / 2 + 0.20 + (hatchHeight / 2), // 20cm from bottom of wall
-            0 // centered in depth
-        );
-        hatchCutout.updateMatrixWorld();
-        wallResult = evaluator.evaluate(wallResult, hatchCutout, SUBTRACTION);
+function createFrontMaterial(frontColor) {
+    const fc = typeof frontColor === 'string' ? { hex: frontColor } : (frontColor || {});
+    const hex = (fc.hex || 'CFC5B6').replace('#', '');
+    const finish = fc.finish || fc.material || 'fenix';
 
-        // Add a door
-        const doorThickness = 0.018;
-        const doorGeometry = new THREE.BoxGeometry(doorThickness, hatchHeight - 0.006, hatchWidth - 0.006);
-        const door = new THREE.Mesh(doorGeometry, wallMaterial);
-        door.name = "DeurRechts";
-
-        const pivotGroup = new THREE.Group();
-        pivotGroup.position.set(
-            -widthInMeters / 2 + (doorThickness / 2),
-            0.20 + (hatchHeight / 2),
-            hatchSideMargin
-        );
-        door.position.set(0, 0, (depthInMeters / 2) - hatchSideMargin);
-        pivotGroup.add(door);
-        pivotGroup.userData = { isOpen: false, targetRotation: 0, openRotation: -Math.PI / 2 };
-        door.userData = { group: pivotGroup };
-
-        door.castShadow = true;
-        door.receiveShadow = true;
-        scene.add(pivotGroup);
-        interactables.push(door);
+    if (finish === 'kvadrat') {
+        const tex = getProceduralFrontTexture('kvadrat', hex);
+        const sheenCol = new THREE.Color('#' + hex).lerp(new THREE.Color(0xffffff), 0.35);
+        return new THREE.MeshPhysicalMaterial({
+            color: 0xffffff,
+            map: tex,
+            bumpMap: tex,
+            bumpScale: 0.0028,
+            roughness: 0.94,
+            metalness: 0.0,
+            sheen: 0.65,
+            sheenRoughness: 0.82,
+            sheenColor: sheenCol,
+            envMapIntensity: 0.35
+        });
+    }
+    if (finish === 'fluted') {
+        const tex = getProceduralFrontTexture('fluted', hex);
+        return new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: tex,
+            bumpMap: tex,
+            bumpScale: 0.0065,
+            roughness: 0.58,
+            metalness: 0.03,
+            envMapIntensity: 0.7
+        });
+    }
+    if (finish === 'brushed') {
+        const tex = getProceduralFrontTexture('brushed', hex);
+        return new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: tex,
+            roughness: 0.28,
+            metalness: 0.78,
+            envMapIntensity: 1.2
+        });
+    }
+    if (finish === 'forbo') {
+        const tex = getProceduralFrontTexture('forbo', hex);
+        return new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: tex,
+            roughness: 0.88,
+            metalness: 0.01,
+            envMapIntensity: 0.32
+        });
     }
 
-    if (hatchRight && !alcoveRight) {
-        const hatchHeight = 0.40; // 40cm
-        const hatchSideMargin = 0.04; // 4cm
-        const hatchWidth = depthInMeters - (2 * hatchSideMargin);
-        const hatchRecessDepth = 0.025; // 2.5cm recess
-
-        // Dark material for the inside of the niche to create contrast
-        const shadowMaterial = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 });
-
-        const hatchCutout = new Brush(new THREE.BoxGeometry(hatchRecessDepth, hatchHeight, hatchWidth), shadowMaterial);
-        hatchCutout.position.set(
-            widthInMeters / 2 - (hatchRecessDepth / 2), // recess from right side
-            -heightInMeters / 2 + 0.20 + (hatchHeight / 2), // 20cm from bottom of wall
-            0 // centered in depth
-        );
-        hatchCutout.updateMatrixWorld();
-        wallResult = evaluator.evaluate(wallResult, hatchCutout, SUBTRACTION);
-
-        // Add a door
-        const doorThickness = 0.02; // 2cm
-        const doorGeometry = new THREE.BoxGeometry(doorThickness, hatchHeight - 0.004, hatchWidth - 0.004);
-        const door = new THREE.Mesh(doorGeometry, wallMaterial);
-        door.name = "DeurLinks";
-
-        const pivotGroup = new THREE.Group();
-        pivotGroup.position.set(
-            widthInMeters / 2 - (doorThickness / 2) - 0.002, // Recess 2mm
-            0.20 + (hatchHeight / 2),
-            hatchSideMargin
-        );
-        door.position.set(0, 0, (depthInMeters / 2) - hatchSideMargin);
-        pivotGroup.add(door);
-        pivotGroup.userData = { isOpen: false, targetRotation: 0, openRotation: Math.PI / 2 };
-        door.userData = { group: pivotGroup };
-
-        door.castShadow = true;
-        door.receiveShadow = true;
-        scene.add(pivotGroup);
-        interactables.push(door);
-    }
-
-
-    let wallMesh = null;
-
-    if (wallResult) {
-        const wallGeom = wallResult.geometry.clone();
-        wallGeom.computeVertexNormals(); // Cruciaal voor USDZ weergave
-        wallMesh = new THREE.Mesh(wallGeom, wallResult.material);
-        wallMesh.name = "HoofdWand";
-        wallMesh.position.set(0, heightInMeters / 2, depthInMeters / 2);
-        scene.add(wallMesh);
-
-        wallMesh.castShadow = true;
-        wallMesh.receiveShadow = true;
-    }
-
-    const tvDepth = 0.02;
-    const bezelThickness = 0.015;
-
-    const tvFrameMesh = new Brush(new THREE.BoxGeometry(tvWidth + bezelThickness, tvHeight + bezelThickness, tvDepth));
-    const tvMesh = new Brush(new THREE.BoxGeometry(tvWidth, tvHeight, tvDepth));
-    const tvBezelResult = evaluator.evaluate(tvFrameMesh, tvMesh, SUBTRACTION);
-
-    if (tvBezelResult) {
-        const tvFrameMesh = new THREE.Mesh(tvBezelResult.geometry, new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 0.9, metalness: 0.6 }));
-        tvFrameMesh.name = "TVLijst";
-        tvFrameMesh.position.set(0, 1 + (tvHeight / 2) + 0.015, depthInMeters - 0.02);
-        scene.add(tvFrameMesh);
-
-        tvFrameMesh.castShadow = true;
-        tvFrameMesh.receiveShadow = true;
-    }
-
-    // Determine the texture for the TV screen.
-    // If 'video' is already a Texture, use it. Otherwise, create one from the string.
-    const screenTexture = video instanceof THREE.Texture ? video : updateVideoTexture(video);
-
-    // Gebruik de functie in je TV-materiaal
-    const tvScreenMaterial = new THREE.MeshStandardMaterial({
-        map: screenTexture, // Use the determined texture
-        //color: 0x000000,
-
-        roughness: 0.1,
-        metalness: 0.5,
+    // FENIX NTM: diep, verzadigd ultra-mat zonder melkachtige waas
+    return new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#' + hex),
+        roughness: 0.82,
+        metalness: 0.01,
+        envMapIntensity: 0.32
     });
+}
 
-    // Maak en plaats het TV-scherm
-    const tvScreenGeometry = new THREE.BoxGeometry(tvWidth, tvHeight, tvDepth - 0.005);
-    const tvScreenMesh = new THREE.Mesh(tvScreenGeometry, tvScreenMaterial);
-    tvScreenMesh.name = "TVScherm";
-    tvScreenMesh.position.set(0, 1 + (tvHeight / 2) + 0.015, depthInMeters - 0.02);
-    scene.add(tvScreenMesh);
+function createFootMaterial() {
+    return new THREE.MeshStandardMaterial({
+        color: 0x26282a,
+        roughness: 0.4,
+        metalness: 0.6
+    });
+}
 
-    tvScreenMesh.castShadow = true;
-    tvScreenMesh.receiveShadow = true;
+function getRadioTexture(isSelected) {
+    if (isSelected && radioClosedTextureCache) return radioClosedTextureCache;
+    if (!isSelected && radioOpenTextureCache) return radioOpenTextureCache;
 
-    if (alcoveLeft) {
-        // Geometry
-        const alcoveLeftGeometry = new Brush(new THREE.BoxGeometry(alcoveLeftWidthInMeters, heightInMeters, depthInMeters - 0.05));
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const c = size / 2;
 
-        // Recess
-        const alcoveLeftRecess = new Brush(new THREE.BoxGeometry(alcoveLeftWidthInMeters - 0.2, heightInMeters - 0.4, depthInMeters - 0.07));
-        alcoveLeftRecess.position.set(0, 0, 0.035);
-        alcoveLeftRecess.updateMatrixWorld();
+    // Crisp soft shadow so pure white stays clearly visible on both light & dark fronts
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.38)';
+    ctx.shadowBlur = 5;
 
-        const alcoveLeftResult = evaluator.evaluate(alcoveLeftGeometry, alcoveLeftRecess, SUBTRACTION);
-
-        if (alcoveLeftResult) {
-            const alcoveLeftGeom = alcoveLeftResult.geometry.clone();
-            alcoveLeftGeom.computeVertexNormals();
-            const alcoveLeftMesh = new THREE.Mesh(alcoveLeftGeom, wallMaterial);
-            alcoveLeftMesh.name = "VakkenkastLinks";
-            alcoveLeftMesh.position.set(-(widthInMeters / 2) - (alcoveLeftWidthInMeters / 2), heightInMeters / 2, depthInMeters / 2 - 0.025);
-
-            scene.add(alcoveLeftMesh);
-
-            alcoveLeftMesh.castShadow = true;
-            alcoveLeftMesh.receiveShadow = true;
-            if (alcoveLeftSpots) {
-                const lampCeilingLeftGeometry = new THREE.CylinderGeometry(0.035, 0.035, 0.005, 32);
-                const lampCeilingLeftMaterial = new THREE.MeshStandardMaterial({
-                    color: 0xfff5e1,
-                    emissive: 0xfff5e1,
-                    emissiveIntensity: 1.5,
-                    roughness: 0.3
-                });
-                const lampCeilingLeft = new THREE.Mesh(lampCeilingLeftGeometry, lampCeilingLeftMaterial);
-
-                lampCeilingLeft.position.set(-(widthInMeters / 2) - (alcoveLeftWidthInMeters / 2), heightInMeters - 0.2, depthInMeters / 2);
-                scene.add(lampCeilingLeft);
-
-                const ceilingLeftLight = new THREE.SpotLight(0xffcc88, 1.5);
-                ceilingLeftLight.position.copy(lampCeilingLeft.position);
-                ceilingLeftLight.position.y -= -0.2;
-                ceilingLeftLight.angle = Math.PI / 6;
-                ceilingLeftLight.penumbra = 0.5;
-                ceilingLeftLight.decay = 2;
-                ceilingLeftLight.distance = 2;
-
-                ceilingLeftLight.castShadow = false;
-                ceilingLeftLight.shadow.mapSize.width = 1024;
-                ceilingLeftLight.shadow.mapSize.height = 1024;
-
-                ceilingLeftLight.target.position.set(lampCeilingLeft.position.x, lampCeilingLeft.position.y, lampCeilingLeft.position.z);
-
-                scene.add(ceilingLeftLight);
-                scene.add(ceilingLeftLight.target);
-            }
-        }
-
-        for (let i = 0; i < alcoveLeftShelves; i++) {
-            const alcoveLeftShelveGeometry = new THREE.BoxGeometry(alcoveLeftWidthInMeters - 0.2, 0.06, depthInMeters - 0.07);
-            const alcoveLeftShelve = new THREE.Mesh(alcoveLeftShelveGeometry, wallMaterial);
-            alcoveLeftShelve.name = `PlankLinks_${i}`;
-
-            const shelfStartY = (heightInMeters - 0.37) / (alcoveLeftShelves + 1);
-            const shelfY = (shelfStartY * (i + 1) + 0.185);
-
-            alcoveLeftShelve.position.set(-(widthInMeters / 2) - (alcoveLeftWidthInMeters / 2), shelfY, depthInMeters / 2 - 0.017);
-            alcoveLeftShelve.castShadow = false;
-            alcoveLeftShelve.receiveShadow = false;
-            scene.add(alcoveLeftShelve);
-
-            if (alcoveLeftSpots) {
-                const lampGeometry = new THREE.CylinderGeometry(0.035, 0.035, 0.005, 32);
-                const lampMaterial = new THREE.MeshStandardMaterial({
-                    color: 0xfff5e1,  // Warm lichtkleur
-                    emissive: 0xfff5e1, // Laat de lamp zelf licht uitstralen
-                    emissiveIntensity: 1.5,
-                    roughness: 0.3
-                });
-                const lamp = new THREE.Mesh(lampGeometry, lampMaterial);
-
-                lamp.position.set(alcoveLeftShelve.position.x, alcoveLeftShelve.position.y - 0.03, alcoveLeftShelve.position.z);
-                scene.add(lamp);
-
-                const shelfLight = new THREE.SpotLight(0xffcc88, 1.5);
-                shelfLight.position.copy(lamp.position);
-                shelfLight.position.y -= -0.2;
-                shelfLight.angle = Math.PI / 6;
-                shelfLight.penumbra = 0.5;
-                shelfLight.decay = 2;
-                shelfLight.distance = 2;
-
-                shelfLight.castShadow = false;
-                shelfLight.shadow.mapSize.width = 1024;
-                shelfLight.shadow.mapSize.height = 1024;
-
-                shelfLight.target.position.set(lamp.position.x, lamp.position.y, lamp.position.z);
-
-                scene.add(shelfLight);
-                scene.add(shelfLight.target);
-            }
-        }
+    if (isSelected) {
+        // Bold solid filled white circle
+        ctx.beginPath();
+        ctx.arc(c, c, 48, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+    } else {
+        // Bold hollow white ring
+        ctx.beginPath();
+        ctx.arc(c, c, 42, 0, Math.PI * 2);
+        ctx.lineWidth = 14;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
     }
 
-    // Verbetering: alcoveRight niet meer nesten binnen alcoveLeft
-    if (alcoveRight) {
-        // Geometry
-        const alcoveRightGeometry = new Brush(new THREE.BoxGeometry(alcoveRightWidthInMeters, heightInMeters, depthInMeters - 0.05));
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    if (isSelected) radioClosedTextureCache = texture;
+    else radioOpenTextureCache = texture;
+    return texture;
+}
 
-        // Recess
-        const alcoveRightRecess = new Brush(new THREE.BoxGeometry(alcoveRightWidthInMeters - 0.2, heightInMeters - 0.4, depthInMeters - 0.07));
-        alcoveRightRecess.position.set(0, 0, 0.035);
-        alcoveRightRecess.updateMatrixWorld();
+function getPlayTexture() {
+    if (playButtonTextureCache) return playButtonTextureCache;
 
-        const alcoveRightResult = evaluator.evaluate(alcoveRightGeometry, alcoveRightRecess, SUBTRACTION);
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const c = size / 2;
 
-        if (alcoveRightSpots) {
-            const lampCeilingRightGeometry = new THREE.CylinderGeometry(0.035, 0.035, 0.005, 32);
-            const lampCeilingRightMaterial = new THREE.MeshStandardMaterial({
-                color: 0xfff5e1,
-                emissive: 0xfff5e1,
-                emissiveIntensity: 1.5,
-                roughness: 0.3
+    // Crisp soft shadow so pure white outline stays clearly visible
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.38)';
+    ctx.shadowBlur = 5;
+
+    // Clean hollow white play triangle matching radio ring world-space stroke weight
+    ctx.beginPath();
+    ctx.moveTo(c - 26, c - 36);
+    ctx.lineTo(c - 26, c + 36);
+    ctx.lineTo(c + 34, c);
+    ctx.closePath();
+    ctx.lineWidth = 8.5;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    playButtonTextureCache = texture;
+    return texture;
+}
+
+function addBoxMesh(parent, w, h, d, x, y, z, material) {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+}
+
+function addRoundedBoxMesh(parent, w, h, d, x, y, z, material, radius = 0.0016, segments = 2) {
+    const safeR = Math.min(radius, w * 0.25, h * 0.25, d * 0.25);
+    const geo = new RoundedBoxGeometry(w, h, d, segments, safeR);
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+}
+
+function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex, moduleIndex, carcassMat, hasShelfBelow = true, hasShelfAbove = true, includeOverlays = true, leftNeighborColor = null, rightNeighborColor = null) {
+    const gap = 0.0015; // 1.5mm crisp seam between adjacent modules
+    const w = mod.width / 1000 - gap * 2;
+    const h = layerHeightMm / 1000;
+    const d = depthMm / 1000;
+    const panelT = 0.018; // 18mm carcass wall thickness
+    const backT = 0.008;  // 8mm back panel
+    const frontT = 0.018; // 18mm front door/drawer panel
+    const hasFront = mod.type === 'door' || mod.type === 'drawer';
+
+    const carcassD = hasFront ? d - frontT : d;
+    const carcassZ = hasFront ? -frontT / 2 : 0;
+
+    const moduleGroup = new THREE.Group();
+    const xCenter = xStartM + (mod.width / 1000) / 2;
+    const yCenter = yBottomM + h / 2;
+    moduleGroup.position.set(xCenter, yCenter, 0);
+    moduleGroup.userData = { layerIndex, moduleIndex, type: mod.type };
+
+    // Carcass walls (white). For open modules, omit bottom/top panel where a horizontal shelf already sits directly against it.
+    const needBottomPanel = hasFront || !hasShelfBelow;
+    const needTopPanel = hasFront || !hasShelfAbove;
+    const innerW = Math.max(0.01, w - panelT * 2);
+    const innerH = Math.max(0.01, h - (needBottomPanel ? panelT : 0) - (needTopPanel ? panelT : 0));
+    const backY = ((needBottomPanel ? panelT : 0) - (needTopPanel ? panelT : 0)) / 2;
+
+    // Left & right walls: for open modules, always match the color & finish of the adjacent neighboring module
+    const leftWallMat = !hasFront && leftNeighborColor ? createFrontMaterial(leftNeighborColor) : carcassMat;
+    const rightWallMat = !hasFront && rightNeighborColor ? createFrontMaterial(rightNeighborColor) : carcassMat;
+
+    // Left wall
+    addBoxMesh(moduleGroup, panelT, h, carcassD, -w / 2 + panelT / 2, 0, carcassZ, leftWallMat);
+    // Right wall
+    addBoxMesh(moduleGroup, panelT, h, carcassD, w / 2 - panelT / 2, 0, carcassZ, rightWallMat);
+    if (needBottomPanel) {
+        addBoxMesh(moduleGroup, innerW, panelT, carcassD, 0, -h / 2 + panelT / 2, carcassZ, carcassMat);
+    }
+    if (needTopPanel) {
+        addBoxMesh(moduleGroup, innerW, panelT, carcassD, 0, h / 2 - panelT / 2, carcassZ, carcassMat);
+    }
+    // Back panel
+    addBoxMesh(moduleGroup, innerW, innerH, backT, 0, backY, carcassZ - carcassD / 2 + backT / 2, carcassMat);
+
+    // Invisible click target for open modules so clicking them selects them in UI
+    if (mod.type === 'open') {
+        const hitMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(w, h, d),
+            new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hitMesh.userData = {
+            layerIndex,
+            moduleIndex,
+            action: 'select'
+        };
+        moduleGroup.add(hitMesh);
+        interactables.push(hitMesh);
+    }
+
+    const frontMat = createFrontMaterial(mod.frontColor);
+    const reveal = 0.002; // 2mm front reveal gap
+    const frontZ = d / 2 - frontT / 2;
+    let moduleAnimState = null;
+
+    if (mod.type === 'door') {
+        const isDouble = mod.width >= 600;
+        const doorH = h - reveal * 2;
+
+        if (isDouble) {
+            const singleDoorW = (w - reveal * 3) / 2;
+
+            // Left door pivot (hinge on far left)
+            const leftPivot = new THREE.Group();
+            leftPivot.position.set(-w / 2 + reveal, 0, frontZ);
+            const leftDoor = addRoundedBoxMesh(leftPivot, singleDoorW, doorH, frontT, singleDoorW / 2, 0, 0, frontMat);
+            moduleGroup.add(leftPivot);
+
+            // Right door pivot (hinge on far right)
+            const rightPivot = new THREE.Group();
+            rightPivot.position.set(w / 2 - reveal, 0, frontZ);
+            const rightDoor = addRoundedBoxMesh(rightPivot, singleDoorW, doorH, frontT, -singleDoorW / 2, 0, 0, frontMat);
+            moduleGroup.add(rightPivot);
+
+            moduleAnimState = {
+                kind: 'doubleDoor',
+                leftPivot,
+                rightPivot,
+                isOpen: false,
+                progress: 0,
+                autoCloseTimer: null
+            };
+            animations.push(moduleAnimState);
+
+            leftDoor.userData = { layerIndex, moduleIndex, action: 'select' };
+            rightDoor.userData = { layerIndex, moduleIndex, action: 'select' };
+            interactables.push(leftDoor, rightDoor);
+        } else {
+            const doorW = w - reveal * 2;
+
+            const pivot = new THREE.Group();
+            pivot.position.set(-w / 2 + reveal, 0, frontZ);
+            const doorMesh = addRoundedBoxMesh(pivot, doorW, doorH, frontT, doorW / 2, 0, 0, frontMat);
+            moduleGroup.add(pivot);
+
+            moduleAnimState = {
+                kind: 'singleDoor',
+                pivot,
+                isOpen: false,
+                progress: 0,
+                autoCloseTimer: null
+            };
+            animations.push(moduleAnimState);
+
+            doorMesh.userData = { layerIndex, moduleIndex, action: 'select' };
+            interactables.push(doorMesh);
+        }
+    } else if (mod.type === 'drawer') {
+        const frontW = w - reveal * 2;
+        const layout = mod.drawerLayout || '1';
+
+        // Bottom-to-top height ratios for stacked drawers
+        let ratios = [1];
+        if (layout === '2-equal' && layerHeightMm >= 270) {
+            ratios = [1, 1];
+        } else if (layout === '2-asym' && layerHeightMm >= 360) {
+            ratios = [2, 1]; // Onderste hoog (240mm), bovenste laag (120mm)
+        } else if (layout === '3-equal' && layerHeightMm >= 360) {
+            ratios = [1, 1, 1];
+        }
+
+        const count = ratios.length;
+        const totalRatio = ratios.reduce((a, b) => a + b, 0);
+        const betweenGap = 0.0025; // 2.5mm strakke horizontale voeg tussen lades
+        const usableH = h - reveal * 2 - betweenGap * (count - 1);
+        const boxW = Math.max(0.02, innerW - 0.016);
+        const boxD = Math.max(0.05, carcassD - 0.025);
+        const boxWall = 0.012;
+        const boxZ = frontZ - frontT / 2 - boxD / 2;
+        const baseMaxPull = Math.min(0.24, carcassD * 0.62);
+
+        const drawerItems = [];
+        let cursorY = -h / 2 + reveal;
+
+        ratios.forEach((ratio, idx) => {
+            const subFrontH = usableH * (ratio / totalRatio);
+            const subCenterY = cursorY + subFrontH / 2;
+            cursorY += subFrontH + betweenGap;
+
+            const subGroup = new THREE.Group();
+            const frontMesh = addRoundedBoxMesh(subGroup, frontW, subFrontH, frontT, 0, subCenterY, frontZ, frontMat);
+
+            // Inner white drawer box behind each front
+            const subBoxH = Math.max(0.025, subFrontH - 0.032);
+            const subBoxY = subCenterY - (subFrontH - subBoxH) / 2 + 0.008;
+            addBoxMesh(subGroup, boxWall, subBoxH, boxD, -boxW / 2 + boxWall / 2, subBoxY, boxZ, carcassMat);
+            addBoxMesh(subGroup, boxWall, subBoxH, boxD, boxW / 2 - boxWall / 2, subBoxY, boxZ, carcassMat);
+            addBoxMesh(subGroup, boxW, boxWall, boxD, 0, subBoxY - subBoxH / 2 + boxWall / 2, boxZ, carcassMat);
+            addBoxMesh(subGroup, boxW, subBoxH, boxWall, 0, subBoxY, boxZ - boxD / 2 + boxWall / 2, carcassMat);
+
+            moduleGroup.add(subGroup);
+
+            // Staggered pull distance: top drawer pulls furthest so all stacked drawers are visible at once
+            const pullFactor = count === 1 ? 1 : 0.42 + (idx / (count - 1)) * 0.58;
+            drawerItems.push({
+                group: subGroup,
+                maxPull: baseMaxPull * pullFactor
             });
-            const lampCeilingRight = new THREE.Mesh(lampCeilingRightGeometry, lampCeilingRightMaterial);
 
-            lampCeilingRight.position.set((widthInMeters / 2) + (alcoveRightWidthInMeters / 2), heightInMeters - 0.2, depthInMeters / 2);
-            scene.add(lampCeilingRight);
+            frontMesh.userData = { layerIndex, moduleIndex, action: 'select' };
+            interactables.push(frontMesh);
+        });
 
-            const ceilingRightLight = new THREE.SpotLight(0xffcc88, 1.5);
-            ceilingRightLight.position.copy(lampCeilingRight.position);
-            ceilingRightLight.position.y -= -0.2;
-            ceilingRightLight.angle = Math.PI / 6;
-            ceilingRightLight.penumbra = 0.5;
-            ceilingRightLight.decay = 2;
-            ceilingRightLight.distance = 2;
+        moduleAnimState = {
+            kind: 'drawerStack',
+            items: drawerItems,
+            isOpen: false,
+            progress: 0,
+            autoCloseTimer: null
+        };
+        animations.push(moduleAnimState);
+    }
 
-            ceilingRightLight.castShadow = false;
-            ceilingRightLight.shadow.mapSize.width = 1024;
-            ceilingRightLight.shadow.mapSize.height = 1024;
+    // 3D UI overlays: radio button (top-right of every module) & play button (center of openable modules)
+    if (includeOverlays) {
+        const key = `${layerIndex}:${moduleIndex}`;
+        const isSelected =
+            selectedModuleRef &&
+            selectedModuleRef.layerIndex === layerIndex &&
+            selectedModuleRef.moduleIndex === moduleIndex;
 
-            ceilingRightLight.target.position.set(lampCeilingRight.position.x, lampCeilingRight.position.y, lampCeilingRight.position.z);
+        // Radio button in top-right corner
+        const radioSize = Math.min(0.056, h * 0.44, w * 0.28);
+        const radioMargin = Math.max(0.032, radioSize * 0.72);
+        const radioMat = new THREE.MeshBasicMaterial({
+            map: getRadioTexture(!!isSelected),
+            transparent: true,
+            depthWrite: false,
+            toneMapped: false
+        });
+        const radioMesh = new THREE.Mesh(new THREE.PlaneGeometry(radioSize, radioSize), radioMat);
+        radioMesh.position.set(w / 2 - radioMargin, h / 2 - radioMargin, d / 2 + 0.0012);
+        radioMesh.userData = { layerIndex, moduleIndex, action: 'select', isOverlayButton: true };
+        moduleGroup.add(radioMesh);
+        radioButtonsMap.set(key, radioMesh);
+        overlayMeshes.push(radioMesh);
+        interactables.unshift(radioMesh); // Prioritize over module body in raycast
 
-            scene.add(ceilingRightLight);
-            scene.add(ceilingRightLight.target);
-        }
-
-        if (alcoveRightResult) {
-            const alcoveRightGeom = alcoveRightResult.geometry.clone();
-            alcoveRightGeom.computeVertexNormals();
-            const alcoveRightMesh = new THREE.Mesh(alcoveRightGeom, wallMaterial);
-            alcoveRightMesh.name = "VakkenkastRechts";
-            alcoveRightMesh.position.set((widthInMeters / 2) + (alcoveRightWidthInMeters / 2), heightInMeters / 2, depthInMeters / 2 - 0.025);
-
-            scene.add(alcoveRightMesh);
-
-            alcoveRightMesh.castShadow = true;
-            alcoveRightMesh.receiveShadow = true;
-        }
-        for (let i = 0; i < alcoveRightShelves; i++) {
-            const alcoveRightShelveGeometry = new THREE.BoxGeometry(alcoveRightWidthInMeters - 0.2, 0.06, depthInMeters - 0.07);
-            const alcoveRightShelve = new THREE.Mesh(alcoveRightShelveGeometry, wallMaterial);
-            alcoveRightShelve.name = `PlankRechts_${i}`;
-
-            const shelfStartY = (heightInMeters - 0.37) / (alcoveRightShelves + 1);
-            const shelfY = (shelfStartY * (i + 1) + 0.185);
-
-            alcoveRightShelve.position.set((widthInMeters / 2) + (alcoveRightWidthInMeters / 2), shelfY, depthInMeters / 2 - 0.017);
-            alcoveRightShelve.castShadow = true;
-            alcoveRightShelve.receiveShadow = true;
-            scene.add(alcoveRightShelve);
-            if (alcoveRightSpots) {
-                const lampGeometry = new THREE.CylinderGeometry(0.035, 0.035, 0.005, 32);
-                const lampMaterial = new THREE.MeshStandardMaterial({
-                    color: 0xfff5e1,
-                    emissive: 0xfff5e1,
-                    emissiveIntensity: 1.5,
-                    roughness: 0.3
-                });
-                const lamp = new THREE.Mesh(lampGeometry, lampMaterial);
-
-                lamp.position.set(alcoveRightShelve.position.x, alcoveRightShelve.position.y - 0.03, alcoveRightShelve.position.z);
-                scene.add(lamp);
-
-                const shelfLight = new THREE.SpotLight(0xffcc88, 1.5);
-                shelfLight.position.copy(lamp.position);
-                shelfLight.position.y -= -0.2;
-                shelfLight.angle = Math.PI / 6;
-                shelfLight.penumbra = 0.5;
-                shelfLight.decay = 2;
-                shelfLight.distance = 2;
-
-                shelfLight.castShadow = false;
-                shelfLight.shadow.mapSize.width = 1024;
-                shelfLight.shadow.mapSize.height = 1024;
-
-                shelfLight.target.position.set(lamp.position.x, lamp.position.y, lamp.position.z);
-
-                scene.add(shelfLight);
-                scene.add(shelfLight.target);
-            }
+        // Play button in center of openable modules (door / drawer)
+        if (moduleAnimState) {
+            const playSize = Math.min(0.088, h * 0.62, w * 0.42);
+            const playMat = new THREE.MeshBasicMaterial({
+                map: getPlayTexture(),
+                transparent: true,
+                opacity: 0,
+                depthWrite: false,
+                toneMapped: false
+            });
+            const playMesh = new THREE.Mesh(new THREE.PlaneGeometry(playSize, playSize), playMat);
+            playMesh.position.set(0, 0, d / 2 + 0.0015);
+            playMesh.visible = false; // Only visible on hover & when closed/not animating
+            playMesh.userData = {
+                layerIndex,
+                moduleIndex,
+                action: 'play',
+                animState: moduleAnimState,
+                isOverlayButton: true
+            };
+            moduleGroup.add(playMesh);
+            playButtonsMap.set(key, { mesh: playMesh, animState: moduleAnimState, targetOpacity: 0 });
+            overlayMeshes.push(playMesh);
+            interactables.unshift(playMesh); // Prioritize over module body in raycast
         }
     }
+
+    moduleGroupsMap.set(`${layerIndex}:${moduleIndex}`, { group: moduleGroup, w, h, d });
+
+    return moduleGroup;
 }
 
-function clearScene(video) {
-    while (scene.children.length > 0) {
-        let child = scene.children[0];
-        scene.remove(child);
+function updateSelectionHighlight() {
+    const selectedKey = selectedModuleRef
+        ? `${selectedModuleRef.layerIndex}:${selectedModuleRef.moduleIndex}`
+        : null;
+
+    // Update all radio buttons (open vs. filled circle)
+    radioButtonsMap.forEach((mesh, key) => {
+        const isSel = key === selectedKey;
+        if (mesh.material) {
+            mesh.material.map = getRadioTexture(isSel);
+            mesh.material.needsUpdate = true;
+        }
+    });
+}
+
+function buildCabinet(model, includeHighlight = true) {
+    const group = new THREE.Group();
+
+    const widthMm = Number(model.width) || 1500;
+    const depthMm = Number(model.depth) || 400;
+    const shelfTmm = Number(model.shelfThickness) || 12;
+    const overhangMm = model.shelfOverhang ? 20 : 0;
+    const hasVerticalShelves = !!model.verticalShelves;
+    const plinthHmm = Number(model.plinthHeight) ?? 40;
+    const layers = Array.isArray(model.layers) ? model.layers : [];
+
+    const widthM = widthMm / 1000;
+    const depthM = depthMm / 1000;
+    const shelfTM = shelfTmm / 1000;
+    const sidePanelT = hasVerticalShelves ? shelfTM : 0.018; // 12mm verticale schijf óf 18mm gekleurde afdekplaat
+    const outerWidthM = widthM + sidePanelT * 2;
+    const overhangM = overhangMm / 1000;
+    // When vertical shelves wrap the sides, horizontal shelves fit cleanly between them; otherwise they overhang left/right too
+    const shelfWidthM = hasVerticalShelves ? widthM : outerWidthM + overhangM * 2;
+    const shelfDepthM = depthM + overhangM;          // 2cm uitsteek voorzijde (achterkant blijft strak tegen de muur)
+    const shelfZ = overhangM / 2;
+    const plinthHM = plinthHmm / 1000;
+
+    const shelfMat = createShelfMaterial(model.shelfColor);
+    const carcassMat = createCarcassMaterial(model.carcassColor);
+    const footMat = createFootMaterial();
+
+    // 1. Terugliggende plint (recessed plinth)
+    if (plinthHM > 0) {
+        const insetSide = 0.04;  // 40mm terugliggend aan linker- en rechterzijde
+        const insetFront = 0.04; // 40mm terugliggend aan de voorzijde
+        const insetBack = 0.01;  // 10mm terugliggend aan de achterzijde
+        const plinthW = Math.max(0.1, outerWidthM - insetSide * 2);
+        const plinthD = Math.max(0.1, depthM - insetFront - insetBack);
+        const plinthZ = -(insetFront - insetBack) / 2;
+
+        addBoxMesh(group, plinthW, plinthHM, plinthD, 0, plinthHM / 2, plinthZ, shelfMat);
+    }
+
+    // 2. Bottom horizontal shelf (12mm, flush or with 2cm overhang on front/left/right)
+    let currentY = plinthHM;
+    addRoundedBoxMesh(group, shelfWidthM, shelfTM, shelfDepthM, 0, currentY + shelfTM / 2, shelfZ, shelfMat, 0.0014, 2);
+    currentY += shelfTM;
+
+    // 3. Stack each layer + horizontal shelf above it
+    const savedHighlight = selectedModuleRef;
+    if (!includeHighlight) {
+        selectedModuleRef = null;
+    }
+
+    const resolveSidePanelColor = (renderedMods, side) => {
+        if (!renderedMods.length) return { hex: model.carcassColor || 'F7F7F5', material: 'fenix' };
+        const ordered = side === 'left' ? renderedMods : [...renderedMods].reverse();
+        if (ordered[0].type !== 'open' && ordered[0].frontColor?.hex) {
+            return ordered[0].frontColor;
+        }
+        const nearestFront = ordered.find((m) => m.type !== 'open' && m.frontColor?.hex);
+        if (nearestFront) return nearestFront.frontColor;
+        return ordered[0].frontColor || { hex: model.carcassColor || 'F7F7F5', material: 'fenix' };
+    };
+
+    const hasDividers = model.dividerShelves !== false;
+
+    layers.forEach((layer, layerIndex) => {
+        const layerH = Number(layer.height) || 270;
+        const layerHM = layerH / 1000;
+        const modules = Array.isArray(layer.modules) ? layer.modules : [];
+        const renderedMods = [];
+        const isFirstLayer = layerIndex === 0;
+        const isLastLayer = layerIndex === layers.length - 1;
+        const hasShelfBelow = isFirstLayer || hasDividers;
+        const hasShelfAbove = isLastLayer || hasDividers;
+
+        let cursorX = -widthM / 2;
+        modules.forEach((mod, moduleIndex) => {
+            const modW = Number(mod.width) || 400;
+            // Only render if it fits within cabinet width
+            if (cursorX + modW / 1000 <= widthM / 2 + 0.001) {
+                const leftNeighbor = modules[moduleIndex - 1];
+                const rightNeighbor = modules[moduleIndex + 1];
+                const leftNeighborColor = leftNeighbor && leftNeighbor.type !== 'open' ? leftNeighbor.frontColor : null;
+                const rightNeighborColor = rightNeighbor && rightNeighbor.type !== 'open' ? rightNeighbor.frontColor : null;
+
+                const modGroup = buildModule(
+                    mod,
+                    layerH,
+                    depthMm,
+                    cursorX,
+                    currentY,
+                    layerIndex,
+                    moduleIndex,
+                    carcassMat,
+                    hasShelfBelow,
+                    hasShelfAbove,
+                    includeHighlight,
+                    leftNeighborColor,
+                    rightNeighborColor
+                );
+                group.add(modGroup);
+                renderedMods.push(mod);
+                cursorX += modW / 1000;
+            }
+        });
+
+        // 18mm side cover panels (afdekplaten) on left & right when NOT using continuous vertical shelves
+        if (!hasVerticalShelves && renderedMods.length > 0) {
+            const leftMat = createFrontMaterial(resolveSidePanelColor(renderedMods, 'left'));
+            const rightMat = createFrontMaterial(resolveSidePanelColor(renderedMods, 'right'));
+            const panelY = currentY + layerHM / 2;
+
+            // Left outer cover panel (flush with left shelf edge)
+            addRoundedBoxMesh(group, sidePanelT, layerHM, depthM, -widthM / 2 - sidePanelT / 2, panelY, 0, leftMat, 0.0014, 2);
+            // Right outer cover panel (right against the rightmost module / flush with right shelf edge when full)
+            addRoundedBoxMesh(group, sidePanelT, layerHM, depthM, cursorX + sidePanelT / 2, panelY, 0, rightMat, 0.0014, 2);
+        }
+
+        currentY += layerHM;
+
+        // Horizontal 12mm shelf above this layer (always on top; between layers only when dividerShelves is enabled)
+        if (hasShelfAbove) {
+            addRoundedBoxMesh(group, shelfWidthM, shelfTM, shelfDepthM, 0, currentY + shelfTM / 2, shelfZ, shelfMat, 0.0014, 2);
+            currentY += shelfTM;
+        }
+    });
+
+    // Continuous full-height vertical 12mm side shelves when verticalShelves is enabled
+    if (hasVerticalShelves) {
+        const verticalH = currentY - plinthHM;
+        const verticalY = plinthHM + verticalH / 2;
+        addRoundedBoxMesh(group, sidePanelT, verticalH, shelfDepthM, -widthM / 2 - sidePanelT / 2, verticalY, shelfZ, shelfMat, 0.0014, 2);
+        addRoundedBoxMesh(group, sidePanelT, verticalH, shelfDepthM, widthM / 2 + sidePanelT / 2, verticalY, shelfZ, shelfMat, 0.0014, 2);
+    }
+
+    // Soft ambient occlusion contact shadow under the plinth (viewport only, excluded from AR export)
+    if (includeHighlight) {
+        const contactGeo = new THREE.PlaneGeometry(outerWidthM + 0.36, depthM + 0.36);
+        const contactMat = new THREE.MeshBasicMaterial({
+            map: getContactShadowTexture(),
+            transparent: true,
+            depthWrite: false
+        });
+        const contactMesh = new THREE.Mesh(contactGeo, contactMat);
+        contactMesh.rotation.x = -Math.PI / 2;
+        contactMesh.position.set(0, 0.001, 0);
+        group.add(contactMesh);
+    }
+
+    selectedModuleRef = savedHighlight;
+
+    return { group, totalHeightM: currentY };
+}
+
+function clearCabinet() {
+    for (const anim of animations) {
+        if (anim.autoCloseTimer) {
+            clearTimeout(anim.autoCloseTimer);
+            anim.autoCloseTimer = null;
+        }
+    }
+    if (cabinetGroup) {
+        scene.remove(cabinetGroup);
+        cabinetGroup.traverse((obj) => {
+            if (obj.geometry) obj.geometry.dispose();
+            if (obj.material) {
+                if (Array.isArray(obj.material)) {
+                    obj.material.forEach((m) => m.dispose());
+                } else {
+                    obj.material.dispose();
+                }
+            }
+        });
+        cabinetGroup = null;
     }
     interactables = [];
+    animations = [];
+    moduleGroupsMap.clear();
+    radioButtonsMap.clear();
+    playButtonsMap.clear();
+    overlayMeshes = [];
+    hoveredModuleKey = null;
 }
 
-function updateVideoTexture(videoOrImage) {
-    // Controleer of het een afbeelding is
-    if (videoOrImage.endsWith('.png') || videoOrImage.endsWith('.jpg')) {
-        // Maak een HTMLImageElement aan voor de afbeelding
-        const imageElement = new Image();
-        imageElement.src = videoOrImage;
-        console.log(videoOrImage);
-
-        const texture = new THREE.Texture();
-
-        imageElement.onload = () => {
-            texture.image = imageElement;
-            texture.needsUpdate = true;
-        };
-
-        return texture;
+export function setSelectedModule(layerIndex, moduleIndex, rebuild = true) {
+    selectedModuleRef =
+        layerIndex !== null && layerIndex !== undefined && moduleIndex !== null && moduleIndex !== undefined
+            ? { layerIndex, moduleIndex }
+            : null;
+    if (rebuild && window.FEATUREDMODEL) {
+        loadModelData(window.FEATUREDMODEL);
+    } else {
+        updateSelectionHighlight();
     }
-
-    // Als het geen afbeelding is, ga door met het video-proces zoals normaal
-    if (!videoElement) {
-        videoElement = document.createElement('video');
-        videoElement.loop = true;
-        videoElement.muted = true;
-        videoElement.setAttribute('playsinline', '');
-    }
-
-    if (videoElement.src.includes(videoOrImage)) {
-        if (videoElement.paused || videoElement.ended) {
-            videoElement.play().catch(error => console.error("Video kan niet automatisch starten:", error));
-        }
-        return videoTexture;
-    }
-
-    videoElement.src = `projects/tripledesign-system01/video/${videoOrImage}.mp4`;
-    videoElement.load();
-
-    if (!videoTexture) {
-        videoTexture = new THREE.VideoTexture(videoElement);
-        videoTexture.minFilter = THREE.LinearFilter;
-        videoTexture.magFilter = THREE.LinearFilter;
-        videoTexture.format = THREE.RGBFormat;
-    }
-
-    videoElement.play().catch(error => console.error("Video kan niet automatisch starten:", error));
-
-    return videoTexture;
 }
 
-export async function loadModelData(model) {
-    const group = new THREE.Group();
-    clearScene(model.video ?? "logoAnimation");
+export function loadModelData(model) {
+    if (!scene || !model) return;
 
-    const ambientLight = new THREE.AmbientLight(0xeeeeee, 1);
-    scene.add(ambientLight);
+    scene.background = getStudioBackgroundTexture();
 
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
-    directionalLight.position.set(3, model.height / 100, 4);
-    directionalLight.target.position.set(0, 0, 0);
-    directionalLight.shadow.mapSize.width = 2048;
-    directionalLight.shadow.mapSize.height = 2048;
+    clearCabinet();
+    const { group, totalHeightM } = buildCabinet(model, true);
+    cabinetGroup = group;
+    scene.add(cabinetGroup);
+    updateSelectionHighlight();
 
-    directionalLight.castShadow = true;
-    scene.add(directionalLight);
-
-    let fireplaceFrontTexture = null;
-    if (model.fireplace) {
-        try {
-            const fileName = model.fireplace.isCustom
-                ? 'myOwnFireplace.png'
-                : (model.fireplace.brand + '_' + model.fireplace.type.replace(/ /g, '_').replace(/"/g, '')).toLowerCase() + '.png';
-            fireplaceFrontTexture = await loadImageTexture(projectmap + 'video/' + fileName);
-        } catch (error) {
-            console.warn('Fireplace texture not found');
-        }
-    }
-
-    // Ground plane setup
-    addGround();
-    createCinewall(
-        model.width,
-        model.height,
-        model.depth,
-        model.tvSize,
-        model.color.hex,
-        model.soundbar,
-        model.fireplace?.width ?? 0,
-        model.fireplace?.height ?? 0,
-        fireplaceFrontTexture,
-        model.video ?? "logoAnimation",
-        model.alcove?.right?.width ?? 0,
-        model.alcove?.right?.shelves ?? 0,
-        model.alcove?.right?.spots ?? false,
-        model.alcove?.left?.width ?? 0,
-        model.alcove?.left?.shelves ?? 0,
-        model.alcove?.left?.spots ?? false,
-        model.hatchLeft ?? false,
-        model.hatchRight ?? false
-    );
-
-    scene.add(group);
-}
-
-function render() {
-    renderer.setAnimationLoop((timestamp, frame) => {
+    // Smoothly center OrbitControls target vertically on the cabinet
+    if (controls) {
+        controls.target.set(0, Math.max(0.35, totalHeightM / 2), 0);
         controls.update();
+    }
+}
 
-        interactables.forEach(door => {
-            const group = door.userData.group;
-            if (group) {
-                group.rotation.y += (group.userData.targetRotation - group.rotation.y) * 0.1;
-            }
-        });
-
-        renderer.render(scene, camera);
+function updatePlayButtonsVisibility() {
+    playButtonsMap.forEach((entry, key) => {
+        const isAnimatingOrOpen = entry.animState.isOpen || entry.animState.progress > 0.005;
+        entry.targetOpacity = !isAnimatingOrOpen && key === hoveredModuleKey ? 1 : 0;
+        if (entry.targetOpacity > 0) {
+            entry.mesh.visible = true;
+        }
     });
 }
 
-function onWindowResize(container, camera, renderer) {
-    const width = container.clientWidth;
-    const height = container.clientHeight;
-
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
-    renderer.setSize(width, height);
-
-    // Optioneel: Schaal de rendering voor high-DPI schermen
-    renderer.setPixelRatio(window.devicePixelRatio || 1);
-}
-
-export function fullscreenToggle() {
-    var controlpanelCol = document.getElementById('controlpanelCol');
-    var modelviewerCol = document.getElementById('modelviewerCol');
-
-    if (controlpanelCol.classList.contains('d-none')) {
-        // Show control panel and shrink model viewer to 50%
-        modelviewerCol.classList.add('col-md-6');
-        modelviewerCol.style.width = '50%';
-        controlpanelCol.classList.remove('d-none');
-        document.getElementById('fullscreen').innerHTML = '<span class="material-symbols-outlined m-0 p-1">open_in_full</span>';
-    } else {
-        // Hide control panel and make model viewer full width
-        modelviewerCol.classList.remove('col-md-6');
-        modelviewerCol.style.width = '100%';
-        controlpanelCol.classList.add('d-none');
-        document.getElementById('fullscreen').innerHTML = '<span class="material-symbols-outlined m-0 p-1">close_fullscreen</span>';
-    }
-
-    // Get new dimensions of the modelviewerCol
-    const newWidth = modelviewerCol.offsetWidth;
-    const newHeight = modelviewerCol.offsetHeight;
-
-    // Resize the Three.js renderer
-    renderer.setSize(newWidth, newHeight);
-
-    // Update the camera aspect ratio and projection matrix
-    camera.aspect = newWidth / newHeight;
-    camera.updateProjectionMatrix();
-}
-
-function onMouseClick(event) {
+function onPointerMove(event) {
+    if (!renderer || !camera) return;
     const rect = renderer.domElement.getBoundingClientRect();
     mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
 
     raycaster.setFromCamera(mouse, camera);
-    const intersects = raycaster.intersectObjects(interactables);
+    const hits = raycaster.intersectObjects(interactables, false).filter((h) => h.object.visible);
+    renderer.domElement.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
 
-    if (intersects.length > 0) {
-        const group = intersects[0].object.userData.group;
+    if (hits.length > 0) {
+        const { layerIndex, moduleIndex } = hits[0].object.userData || {};
+        hoveredModuleKey =
+            layerIndex !== undefined && moduleIndex !== undefined
+                ? `${layerIndex}:${moduleIndex}`
+                : null;
+    } else {
+        hoveredModuleKey = null;
+    }
+    updatePlayButtonsVisibility();
+}
 
-        if (group) {
-            group.userData.isOpen = !group.userData.isOpen;
-            group.userData.targetRotation = group.userData.isOpen ? group.userData.openRotation : 0;
+function triggerOpenWithAutoClose(animState) {
+    if (!animState) return;
+    if (animState.autoCloseTimer) {
+        clearTimeout(animState.autoCloseTimer);
+        animState.autoCloseTimer = null;
+    }
+
+    if (animState.isOpen) {
+        animState.isOpen = false;
+    } else {
+        animState.isOpen = true;
+        // Blijft ~2 seconden volledig open staan na het openen, en sluit dan weer rustig
+        animState.autoCloseTimer = setTimeout(() => {
+            animState.isOpen = false;
+            animState.autoCloseTimer = null;
+        }, Math.round(ANIM_DURATION_SEC * 1000) + 2000);
+    }
+    updatePlayButtonsVisibility();
+}
+
+function onPointerUp(event) {
+    // Ignore drag gestures (OrbitControls)
+    const dx = event.clientX - pointerDownPos.x;
+    const dy = event.clientY - pointerDownPos.y;
+    if (Math.hypot(dx, dy) > 6) return;
+
+    const rect = renderer.domElement.getBoundingClientRect();
+    mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+    raycaster.setFromCamera(mouse, camera);
+    const hits = raycaster.intersectObjects(interactables, false).filter((h) => h.object.visible);
+
+    if (hits.length > 0) {
+        const hit = hits[0].object;
+        const { layerIndex, moduleIndex, action, animState } = hit.userData || {};
+
+        if (action === 'play' && animState) {
+            triggerOpenWithAutoClose(animState);
+            return;
+        }
+
+        if (layerIndex !== undefined && moduleIndex !== undefined) {
+            selectedModuleRef = { layerIndex, moduleIndex };
+            updateSelectionHighlight();
+            if (typeof window.onModuleSelectedFrom3D === 'function') {
+                window.onModuleSelectedFrom3D(layerIndex, moduleIndex);
+            }
         }
     }
 }
 
-function dataURLToBlob(dataURL) {
-    // Split the data URL into its parts
-    const byteString = atob(dataURL.split(',')[1]);
-    const mimeString = dataURL.split(',')[0].split(':')[1].split(';')[0];
+function render() {
+    requestAnimationFrame(render);
 
-    // Create a Uint8Array to hold the binary data
-    const arrayBuffer = new Uint8Array(byteString.length);
-    for (let i = 0; i < byteString.length; i++) {
-        arrayBuffer[i] = byteString.charCodeAt(i);
+    const now = performance.now();
+    const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+    lastFrameTime = now;
+
+    // Smoothly animate doors & drawers with cubic ease-in-out
+    let anyAnimating = false;
+    for (const anim of animations) {
+        const target = anim.isOpen ? 1 : 0;
+        if (anim.progress !== target) {
+            anyAnimating = true;
+            const step = dt / ANIM_DURATION_SEC;
+            if (target > anim.progress) {
+                anim.progress = Math.min(1, anim.progress + step);
+            } else {
+                anim.progress = Math.max(0, anim.progress - step);
+            }
+            const eased = easeInOutCubic(anim.progress);
+            if (anim.kind === 'singleDoor') {
+                anim.pivot.rotation.y = -eased * (Math.PI * 0.52);
+            } else if (anim.kind === 'doubleDoor') {
+                anim.leftPivot.rotation.y = -eased * (Math.PI * 0.52);
+                anim.rightPivot.rotation.y = eased * (Math.PI * 0.52);
+            } else if (anim.kind === 'drawer') {
+                anim.group.position.z = eased * anim.maxPull;
+            } else if (anim.kind === 'drawerStack') {
+                for (const item of anim.items) {
+                    item.group.position.z = eased * item.maxPull;
+                }
+            }
+        }
+    }
+    if (anyAnimating) {
+        updatePlayButtonsVisibility();
     }
 
-    // Create a Blob from the binary data
+    // Smooth fade-in / fade-out for play buttons
+    playButtonsMap.forEach((entry) => {
+        const mat = entry.mesh.material;
+        const diff = entry.targetOpacity - mat.opacity;
+        if (Math.abs(diff) > 0.005) {
+            const deltaOp = dt * PLAY_FADE_SPEED;
+            mat.opacity = diff > 0
+                ? Math.min(entry.targetOpacity, mat.opacity + deltaOp)
+                : Math.max(entry.targetOpacity, mat.opacity - deltaOp);
+            entry.mesh.visible = mat.opacity > 0.01;
+        } else if (mat.opacity !== entry.targetOpacity) {
+            mat.opacity = entry.targetOpacity;
+            entry.mesh.visible = mat.opacity > 0.01;
+        }
+    });
+
+    if (controls) controls.update();
+    if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+    }
+}
+
+function onWindowResize(containerElem, cam, rend) {
+    if (!containerElem || !cam || !rend) return;
+    const w = containerElem.offsetWidth;
+    const h = containerElem.offsetHeight;
+    if (w === 0 || h === 0) return;
+    cam.aspect = w / h;
+    cam.updateProjectionMatrix();
+    rend.setSize(w, h);
+}
+
+function fullscreenToggle() {
+    const mv = document.getElementById('modelviewer');
+    const cp = document.getElementById('controlpanel');
+    if (!mv || !cp) return;
+
+    if (mv.classList.contains('col-12')) {
+        mv.classList.remove('col-12');
+        mv.classList.add('col-7', 'col-xl-7', 'col-xxl-8');
+        cp.classList.remove('d-none');
+        cp.classList.add('d-block');
+    } else {
+        mv.classList.remove('col-7', 'col-xl-7', 'col-xxl-8');
+        mv.classList.add('col-12');
+        cp.classList.remove('d-block');
+        cp.classList.add('d-none');
+    }
+    onWindowResize(mv, camera, renderer);
+}
+
+function dataURLToBlob(dataURL) {
+    const parts = dataURL.split(',');
+    const mimeString = parts[0].split(':')[1].split(';')[0];
+    const byteString = atob(parts[1]);
+    const arrayBuffer = new ArrayBuffer(byteString.length);
+    const uint8Array = new Uint8Array(arrayBuffer);
+    for (let i = 0; i < byteString.length; i++) {
+        uint8Array[i] = byteString.charCodeAt(i);
+    }
     return new Blob([arrayBuffer], { type: mimeString });
 }
 
 export function captureScreenshot() {
+    // Temporarily hide 3D UI overlays for a clean screenshot
+    overlayMeshes.forEach((m) => { m.visible = false; });
     renderer.render(scene, camera);
 
     const originalCanvas = renderer.domElement;
@@ -770,47 +1211,34 @@ export function captureScreenshot() {
 
     const offsetX = (originalWidth - size) / 2;
     const offsetY = (originalHeight - size) / 2;
-
     context.drawImage(originalCanvas, offsetX, offsetY, size, size, 0, 0, size, size);
 
-    // Convert the canvas content to a data URL
+    overlayMeshes.forEach((m) => { m.visible = true; });
+    updatePlayButtonsVisibility();
+
     const dataURL = squareCanvas.toDataURL('image/png');
-
-    // Convert the data URL to a Blob
     const blob = dataURLToBlob(dataURL);
-
-    // Return both the dataURL and the Blob
     return { dataURL, blob };
 }
 
-const arButton = document.getElementById("arButton");
-
+const arButton = document.getElementById('arButton');
 if (arButton) {
-    arButton.addEventListener("click", async () => {
-        const loader = document.getElementById("loader");
-        loader.style.display = "flex"; // Laat de loader zien
+    arButton.addEventListener('click', async () => {
+        const loader = document.getElementById('loader');
+        if (loader) loader.style.display = 'flex';
 
         try {
             const exportResult = await exportModel();
             const { glbURL, usdzURL } = exportResult || {};
 
-            const osName = window.uap?.getOS().name || "";
-            const browserName = window.uap?.getBrowser().name || "";
+            const osName = window.uap?.getOS().name || '';
+            const browserName = window.uap?.getBrowser().name || '';
 
-            if (osName.toLowerCase().includes("ios") || browserName.toLowerCase().includes("safari")) {
-                if (!usdzURL) {
-                    throw new Error('USDZ URL ontbreekt.');
-                }
-                console.log('Generated URL (iOS):', usdzURL);
-
+            if (osName.toLowerCase().includes('ios') || browserName.toLowerCase().includes('safari')) {
+                if (!usdzURL) throw new Error('USDZ URL ontbreekt.');
                 const a = document.createElement('a');
-                //a.href = usdzURL;
-                const arParams = 'allowsContentScaling=0&placement=wall';
-                const finalURL = usdzURL.includes('?')
-                    ? `${usdzURL}&${arParams}`
-                    : `${usdzURL}?${arParams}`;
-                a.href = finalURL;
-
+                const arParams = 'allowsContentScaling=0';
+                a.href = usdzURL.includes('?') ? `${usdzURL}&${arParams}` : `${usdzURL}?${arParams}`;
                 a.setAttribute('rel', 'ar');
                 const img = document.createElement('img');
                 img.src = 'img/logo_tripledesign.svg';
@@ -820,18 +1248,15 @@ if (arButton) {
                 a.click();
                 document.body.removeChild(a);
             } else {
-                if (!glbURL) {
-                    throw new Error('GLB URL ontbreekt.');
-                }
-                const intentUrl = `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(glbURL)}&mode=ar_only&resizable=false&disable_occlusion=true&enable_vertical_placement=true#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=system01.nl/ar;end;`;
-                console.log('Generated URL (Android):', intentUrl);
+                if (!glbURL) throw new Error('GLB URL ontbreekt.');
+                const intentUrl = `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(glbURL)}&mode=ar_only&resizable=false&disable_occlusion=true#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=https://tripledesign-system01.web.app;end;`;
                 window.location.href = intentUrl;
             }
         } catch (error) {
             console.error('Error during AR setup:', error);
             alert('AR-ervaring kon niet worden gestart. Probeer opnieuw.');
         } finally {
-            loader.style.display = "none"; // Verberg de loader
+            if (loader) loader.style.display = 'none';
         }
     });
 }
@@ -839,121 +1264,272 @@ if (arButton) {
 async function exportModel() {
     const gltfExporter = new GLTFExporter();
     const usdzExporter = new USDZExporter();
-    const options = {
-        binary: true,
-        includeCustomExtensions: true,
-    };
-
-    clearScene();
-
-    const tvTexture = await loadImageTexture('projects/tripledesign-system01/video/logoAnimation.png');
-
     const model = window.FEATUREDMODEL;
-    createCinewall(
-        model.width,
-        model.height,
-        model.depth,
-        model.tvSize,
-        model.color.hex,
-        null, // Soundbar-uitsparing niet exporteren voor AR
-        0, // Sfeerhaard niet exporteren voor AR
-        0, // Sfeerhaard niet exporteren voor AR
-        null, // Sfeerhaard niet exporteren voor AR
-        tvTexture, // gebruik hier de echte texture
-        model.alcove?.right?.width ?? 0,
-        model.alcove?.right?.shelves ?? 0,
-        false, // Spots niet exporteren voor AR
-        model.alcove?.left?.width ?? 0,
-        model.alcove?.left?.shelves ?? 0,
-        false, // Spots niet exporteren voor AR
-        model.hatchLeft ?? false,
-        model.hatchRight ?? false
-    );
 
-    try {
-        if (ground) scene.remove(ground);
-        scene.remove(backwall);
+    const exportScene = new THREE.Scene();
+    const { group } = buildCabinet(model, false);
+    exportScene.add(group);
+    exportScene.updateMatrixWorld(true);
 
-        // Check of we een iOS/Safari device hebben
-        const osName = window.uap?.getOS().name || "";
-        const browserName = window.uap?.getBrowser().name || "";
-        const isIOS = osName.toLowerCase().includes("ios");
-        const isSafari = browserName.toLowerCase().includes("safari");
+    const osName = window.uap?.getOS().name || '';
+    const browserName = window.uap?.getBrowser().name || '';
+    const isIOS = osName.toLowerCase().includes('ios');
+    const isSafari = browserName.toLowerCase().includes('safari');
 
-        // Update de scene matrices voor export
-        scene.updateMatrixWorld(true);
-
-        if (isIOS || isSafari) {
-            // --- Generate USDZ ---
-            const usdzBlob = await usdzExporter.parseAsync(scene);
-            console.log('USDZ Blob created:', usdzBlob);
-
-            if (!usdzBlob) {
-                throw new Error('USDZ export failed: Invalid output.');
-            }
-
-            // Upload USDZ naar cloud storage
-            const metadata = { contentType: 'model/vnd.usdz+zip' };
-            const usdzRef = window.ref(window.storage, 'usdzModels/model.usdz');
-            await window.uploadBytes(usdzRef, usdzBlob, metadata);
-            const usdzURL = await window.getDownloadURL(usdzRef);
-            console.log('USDZ model URL:', usdzURL);
-
-            return { usdzURL };
-
-        } else {
-            // --- Generate GLB ---
-            const glbBlob = await new Promise((resolve, reject) => {
-                gltfExporter.parse(
-                    scene,
-                    (result) => {
-                        if (result instanceof ArrayBuffer) {
-                            resolve(new Blob([result], { type: 'model/gltf-binary' }));
-                        } else if (typeof result === 'object') {
-                            resolve(new Blob([JSON.stringify(result)], { type: 'application/json' }));
-                        } else {
-                            reject(new Error('Unexpected GLB export format.'));
-                        }
-                    },
-                    (error) => {
-                        console.error('Error during GLB export:', error);
-                        reject(error);
-                    },
-                    options
-                );
-            });
-
-            // Upload GLB naar cloud storage
-            const glbRef = window.ref(window.storage, 'glbModels/model.glb');
-            await window.uploadBytes(glbRef, glbBlob);
-            const glbURL = await window.getDownloadURL(glbRef);
-            console.log('GLB model URL:', glbURL);
-
-            return { glbURL };
-        }
-
-    } catch (error) {
-        console.error('Error during exportModel:', error);
-        throw error;
-
-    } finally {
-        // Herstel de originele scene na de export
-        loadModelData(window.FEATUREDMODEL);
+    if (isIOS || isSafari) {
+        const usdzBlob = await usdzExporter.parseAsync(exportScene);
+        if (!usdzBlob) throw new Error('USDZ export failed');
+        const metadata = { contentType: 'model/vnd.usdz+zip' };
+        const usdzRef = window.ref(window.storage, 'usdzModels/model.usdz');
+        await window.uploadBytes(usdzRef, usdzBlob, metadata);
+        const usdzURL = await window.getDownloadURL(usdzRef);
+        return { usdzURL };
+    } else {
+        const glbBlob = await new Promise((resolve, reject) => {
+            gltfExporter.parse(
+                exportScene,
+                (result) => {
+                    if (result instanceof ArrayBuffer) {
+                        resolve(new Blob([result], { type: 'model/gltf-binary' }));
+                    } else {
+                        resolve(new Blob([JSON.stringify(result)], { type: 'application/json' }));
+                    }
+                },
+                (err) => reject(err),
+                { binary: true }
+            );
+        });
+        const glbRef = window.ref(window.storage, 'glbModels/model.glb');
+        await window.uploadBytes(glbRef, glbBlob);
+        const glbURL = await window.getDownloadURL(glbRef);
+        return { glbURL };
     }
 }
 
-function loadImageTexture(path) {
-    return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.crossOrigin = 'anonymous'; // belangrijk als je extern laadt
-        img.src = path;
+// ====== Photorealistic GPU Path Tracer (non-destructive, isolated scene) ======
+export function stopPhotorealisticRender() {
+    if (!activePathTracerSession) return;
+    const s = activePathTracerSession;
+    activePathTracerSession = null;
 
-        img.onload = () => {
-            const texture = new THREE.Texture(img);
-            texture.needsUpdate = true;
-            resolve(texture);
+    if (s.rafId) cancelAnimationFrame(s.rafId);
+    if (s.ptScene) {
+        s.ptScene.traverse((obj) => {
+            if (obj.geometry) obj.geometry.dispose();
+            if (obj.material) {
+                if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+                else obj.material.dispose();
+            }
+        });
+    }
+    if (s.pathTracer && typeof s.pathTracer.dispose === 'function') {
+        s.pathTracer.dispose();
+    }
+    if (s.ptRenderer) {
+        s.ptRenderer.dispose();
+        if (s.ptRenderer.domElement?.parentNode) {
+            s.ptRenderer.domElement.parentNode.removeChild(s.ptRenderer.domElement);
+        }
+    }
+}
+
+export function downloadPhotorealisticRender() {
+    if (!activePathTracerSession?.ptRenderer) return;
+    const dataURL = activePathTracerSession.ptRenderer.domElement.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = dataURL;
+    a.download = `System01_Render_${Date.now()}.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+}
+
+function createStudioPlasterTexture(baseHex, variation = 0.03) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Soft architectural plaster / microcement tonal clouds
+    for (let i = 0; i < 120; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const r = 35 + Math.random() * 90;
+        const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+        const shade = Math.random() > 0.5
+            ? `rgba(255, 252, 246, ${variation})`
+            : `rgba(80, 72, 62, ${variation * 0.9})`;
+        g.addColorStop(0, shade);
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 2);
+    return tex;
+}
+
+export async function startPhotorealisticRender(containerElem, onProgress, onError) {
+    stopPhotorealisticRender();
+
+    const model = window.FEATUREDMODEL;
+    if (!model || !containerElem) return;
+
+    try {
+        const isMobile =
+            window.innerHeight > window.innerWidth ||
+            /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+        const width = isMobile ? 640 : 1024;
+        const height = isMobile ? 540 : 720;
+        const targetSamples = isMobile ? 64 : 128;
+
+        onProgress?.(0, targetSamples, 'Studio path tracer laden...');
+        const ptModule = await import('three-gpu-pathtracer');
+        const { WebGLPathTracer, ShapedAreaLight } = ptModule;
+
+        const ptRenderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+        ptRenderer.setPixelRatio(1);
+        ptRenderer.setSize(width, height);
+        ptRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+        ptRenderer.toneMappingExposure = 0.88;
+        ptRenderer.domElement.style.maxWidth = '100%';
+        ptRenderer.domElement.style.height = 'auto';
+        ptRenderer.domElement.style.display = 'block';
+
+        containerElem.innerHTML = '';
+        containerElem.appendChild(ptRenderer.domElement);
+
+        // Build an isolated architectural photography studio scene (zero mutation to live scene)
+        const ptScene = new THREE.Scene();
+        ptScene.background = new THREE.Color(0xe2dfd8);
+        if (loadedHdriTexture) {
+            ptScene.environment = loadedHdriTexture;
+            ptScene.environmentIntensity = 0.28; // Keep low so studio softboxes drive rich directional light
+        }
+
+        const depthM = (Number(model.depth) || 400) / 1000;
+        const wallZ = -depthM / 2 - 0.035; // 3.5cm behind the cabinet back for realistic wall shadow
+
+        // 1. Microcement / cast studio floor with subtle satin reflection
+        const floorTex = createStudioPlasterTexture('#d8d4cc', 0.025);
+        const studioFloor = new THREE.Mesh(
+            new THREE.PlaneGeometry(18, 18),
+            new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                map: floorTex,
+                roughness: 0.42,
+                metalness: 0.02
+            })
+        );
+        studioFloor.rotation.x = -Math.PI / 2;
+        studioFloor.position.y = 0;
+        ptScene.add(studioFloor);
+
+        // 2. Warm lime-plaster studio backdrop wall catching soft cabinet shadows
+        const wallTex = createStudioPlasterTexture('#e6e2da', 0.03);
+        const backWall = new THREE.Mesh(
+            new THREE.PlaneGeometry(18, 9),
+            new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                map: wallTex,
+                roughness: 0.92,
+                metalness: 0
+            })
+        );
+        backWall.position.set(0, 4.5, wallZ);
+        ptScene.add(backWall);
+
+        // Subtle architectural baseboard along the back wall
+        const baseboard = new THREE.Mesh(
+            new THREE.BoxGeometry(18, 0.075, 0.014),
+            new THREE.MeshStandardMaterial({ color: 0xd9d5cd, roughness: 0.78, metalness: 0 })
+        );
+        baseboard.position.set(0, 0.0375, wallZ + 0.007);
+        ptScene.add(baseboard);
+
+        // 3. Large studio softbox area lights for buttery-soft shadows & rich depth
+        if (ShapedAreaLight) {
+            // Key softbox (front-right-top, warm natural daylight)
+            const keySoftbox = new ShapedAreaLight(0xfff5e6, 5.2, 2.6, 1.8);
+            keySoftbox.position.set(2.4, 2.7, 2.6);
+            keySoftbox.lookAt(0, 0.55, 0);
+            ptScene.add(keySoftbox);
+
+            // Cool subtle fill softbox (front-left)
+            const fillSoftbox = new ShapedAreaLight(0xeef4ff, 1.4, 2.4, 1.8);
+            fillSoftbox.position.set(-2.9, 1.9, 2.1);
+            fillSoftbox.lookAt(0, 0.55, 0);
+            ptScene.add(fillSoftbox);
+
+            // Overhead strip softbox (highlights top 12mm shelf & rounded bevels)
+            const topStrip = new ShapedAreaLight(0xffffff, 2.2, 3.2, 0.55);
+            topStrip.position.set(0, 3.0, 0.2);
+            topStrip.lookAt(0, 0.5, 0);
+            ptScene.add(topStrip);
+        } else {
+            // Fallback directional light if ShapedAreaLight is unavailable
+            const ptKeyLight = new THREE.DirectionalLight(0xfff7ea, 2.0);
+            ptKeyLight.position.set(2.8, 4.4, 3.2);
+            ptScene.add(ptKeyLight);
+        }
+
+        const { group } = buildCabinet(model, false);
+        ptScene.add(group);
+        ptScene.updateMatrixWorld(true);
+
+        // Clone the user's exact live camera view
+        const ptCamera = new THREE.PerspectiveCamera(camera.fov, width / height, 0.05, 100);
+        ptCamera.position.copy(camera.position);
+        if (controls) {
+            ptCamera.lookAt(controls.target);
+        } else {
+            ptCamera.quaternion.copy(camera.quaternion);
+        }
+        ptCamera.updateMatrixWorld(true);
+
+        onProgress?.(0, targetSamples, 'Studio-geometrie opbouwen...');
+        const pathTracer = new WebGLPathTracer(ptRenderer);
+        pathTracer.bounces = isMobile ? 4 : 5;
+        pathTracer.filterGlossyFactor = 0.5;
+        pathTracer.renderScale = 1;
+        pathTracer.tiles.set(isMobile ? 3 : 2, isMobile ? 3 : 2);
+        pathTracer.setScene(ptScene, ptCamera);
+
+        const session = {
+            ptRenderer,
+            ptScene,
+            pathTracer,
+            rafId: null
+        };
+        activePathTracerSession = session;
+
+        const step = () => {
+            if (activePathTracerSession !== session) return;
+
+            pathTracer.renderSample();
+            const samples = Math.floor(pathTracer.samples || 0);
+            const done = samples >= targetSamples;
+            onProgress?.(
+                Math.min(samples, targetSamples),
+                targetSamples,
+                done ? 'Studio render gereed!' : `Studio renderen... (${samples} / ${targetSamples} samples)`
+            );
+
+            if (!done) {
+                session.rafId = requestAnimationFrame(step);
+            }
         };
 
-        img.onerror = () => reject(new Error(`Image failed to load: ${path}`));
-    });
+        session.rafId = requestAnimationFrame(step);
+    } catch (err) {
+        console.error('Path tracer error:', err);
+        stopPhotorealisticRender();
+        onError?.(err);
+    }
 }

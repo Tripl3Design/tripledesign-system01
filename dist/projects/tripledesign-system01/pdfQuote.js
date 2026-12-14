@@ -177,16 +177,16 @@ columnGap: 100,
     }
 pdfMake.fonts = {
     Poppins: {
-        normal: 'https://system01.web.app/fonts/Poppins-Black.ttf',
-        bold: 'https://system01.web.app/fonts/Poppins-Black.ttf',
-        tekst: 'https://system01.web.app/fonts/Roboto-Light.ttf',
-        //bold: 'https://system01.web.app/fonts/Roboto-Light.ttf',
+        normal: 'https://tripledesign-system01.web.app/fonts/Poppins-Black.ttf',
+        bold: 'https://tripledesign-system01.web.app/fonts/Poppins-Black.ttf',
+        tekst: 'https://tripledesign-system01.web.app/fonts/Roboto-Light.ttf',
+        //bold: 'https://tripledesign-system01.web.app/fonts/Roboto-Light.ttf',
     },
     RobotoDefault: {
-        normal: 'https://system01.web.app/fonts/Roboto-Light.ttf',
-        bold: 'https://system01.web.app/fonts/Roboto-Medium.ttf'
-        //italics: 'https://system01.web.app/fonts/Roboto-Light.ttf',
-        //bold: 'https://system01.web.app/fonts/Roboto-Light.ttf',
+        normal: 'https://tripledesign-system01.web.app/fonts/Roboto-Light.ttf',
+        bold: 'https://tripledesign-system01.web.app/fonts/Roboto-Medium.ttf'
+        //italics: 'https://tripledesign-system01.web.app/fonts/Roboto-Light.ttf',
+        //bold: 'https://tripledesign-system01.web.app/fonts/Roboto-Light.ttf',
     },
 }
 pdfMake.createPdf(docDefinition).download(`${title}_${dateString}`);

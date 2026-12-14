@@ -1,26 +1,50 @@
-
-
 // Global variables to store current state
 let currentModel = {};
 let currentTotalPrice = "0";
 
-//price & articleList
+function getSystem01HeightMm(model) {
+    const plinth = Number(model.plinthHeight ?? 40);
+    const shelfT = Number(model.shelfThickness ?? 12);
+    const layers = Array.isArray(model.layers) ? model.layers : [];
+    const layersH = layers.reduce((sum, l) => sum + (Number(l.height) || 270), 0);
+    const shelfCount = model.dividerShelves === false ? 2 : layers.length + 1;
+    return plinth + shelfCount * shelfT + layersH;
+}
+
 function pricing(model) {
     let totalPrice = 0;
 
-    totalPrice = ((model.width - 150) * 5) + ((model.height - 200) * 5) + ((model.depth - 20) * 5) + 1000 //system01 kost € 1000 plus €5 per cm voor elke extra lengte, breedte, hoogte cm
-        + (model.tvMount ? 250 : 0)  // tv-beugel kost €250
-        + (model.hatchLeft ? 100 : 0) // luikje links kost €100
-        + (model.hatchRight ? 100 : 0) // luikje rechts kost €100
-        + (model.soundbar?.active ? 120 : 0)  // soundbar kost €120, tv gat is gratis
-        + (model.alcove?.left?.width ? (model.alcove.left.width - 50) * 30 : 0) //vakkenkast kost € 800 plus €15 per cm aan elke kant
-        + (model.alcove?.left?.shelves ? model.alcove.left.shelves * 60 : 0) //plank kost €30 per stuk
-        + (model.alcove?.left?.spots ? (model.alcove.left.shelves * 80) + 180 + 80 : 0) //vakkenkast kost € 800 plus €15 per cm aan elke kant
-        + (model.fireplace ? model.fireplace.price : 0)
-        ;
+    const widthMm = Number(model.width) || 1500;
+    const layers = Array.isArray(model.layers) ? model.layers : [];
+
+    // Onderstel / pootjes basisprijs
+    totalPrice += 60;
+
+    // Horizontale 12mm schijven (met of zonder tussenschijven): €45 per strekkende meter
+    const shelfCount = model.dividerShelves === false ? 2 : layers.length + 1;
+    totalPrice += shelfCount * (widthMm / 1000) * 45 + (model.shelfOverhang ? shelfCount * 10 : 0);
+
+    // Rompen per laag (180 / 270 / 360 mm hoog × 300 / 450 / 600 mm breed)
+    const heightFactorMap = { 180: 0.8, 270: 1.0, 360: 1.25 };
+    const widthBaseMap = { 300: 95, 450: 120, 600: 145 };
+    const typeSurchargeMap = { open: 0, door: 45, drawer: 75 };
+
+    for (const layer of layers) {
+        const hFactor = heightFactorMap[Number(layer.height)] ?? 1.0;
+        for (const mod of layer.modules || []) {
+            const wBase = widthBaseMap[Number(mod.width)] ?? 120;
+            const tExtra = typeSurchargeMap[mod.type] ?? 0;
+            const extraDrawers =
+                mod.type === 'drawer'
+                    ? (mod.drawerLayout === '3-equal' ? 2 : (mod.drawerLayout === '2-equal' || mod.drawerLayout === '2-asym' ? 1 : 0))
+                    : 0;
+            const specialExtra = mod.type !== 'open' && mod.frontColor?.material === 'special' ? 45 : 0;
+            totalPrice += Math.round(wBase * hFactor + tExtra + extraDrawers * 55 + specialExtra);
+        }
+    }
 
     if (isNaN(totalPrice)) {
-        console.error("Fout: Prijsberekening resulteerde in NaN. Controleer of alle model-eigenschappen (width, height, etc.) aanwezig zijn.", model);
+        console.error("Fout: Prijsberekening resulteerde in NaN.", model);
         totalPrice = 0;
     }
 
@@ -29,21 +53,17 @@ function pricing(model) {
 
     const addToCartButton = document.getElementById('add-to-cart-button');
     if (addToCartButton) {
-        // Use onclick to prevent stacking listeners if pricing() is called multiple times
         addToCartButton.onclick = handleAddToCartClickTest;
-    } else {
-        console.error("Element met ID 'add-to-cart-button' niet gevonden!");
     }
 
     const priceElement = document.querySelector('.productInfoPrice');
     if (priceElement) {
-        // If device is mobile, add the shopping cart icon
+        let priceHTML;
         if (windowHeight > windowWidth && (uap.getDevice().type === 'mobile' || uap.getDevice().type === 'tablet' || uap.getDevice().withFeatureCheck().type === 'tablet')) {
             priceHTML = `
-                <div">
-                    <!--<span class="material-symbols-outlined align-middle">shopping_cart</span>-->
+                <div>
                     <span>bestel &nbsp;&nbsp;</span>
-                    <span class="original-price-mobile" style="">€ ${totalPrice.toFixed(0)},-&nbsp;&nbsp;</span>
+                    <span class="original-price-mobile">€ ${totalPrice.toFixed(0)},-&nbsp;&nbsp;</span>
                 </div>
             `;
         } else {
@@ -53,7 +73,6 @@ function pricing(model) {
                 </div>
             `;
         }
-
         priceElement.innerHTML = priceHTML;
     }
 }
@@ -83,9 +102,7 @@ async function handleAddToCartClickTest() {
     }
 
     let pdfDataUrl = null;
-    // Generate PDF if we have the necessary data
     if (fsid && screenshot && typeof generatePdfDataUrl === 'function') {
-        // The 'title' variable is globally available from index.html/search.js
         pdfDataUrl = await generatePdfDataUrl(currentModel, screenshot, title, fsid);
     }
 
@@ -94,39 +111,30 @@ async function handleAddToCartClickTest() {
 
 function flattenConfigForWooCommerce(model) {
     const flatConfig = {};
+    const totalH = getSystem01HeightMm(model);
 
-    // Basic properties
-    flatConfig['Breedte'] = `${model.width} cm`;
-    flatConfig['Hoogte'] = `${model.height} cm`;
-    flatConfig['Diepte'] = `${model.depth} cm`;
-    flatConfig['TV Formaat'] = `${model.tvSize} inch`;
+    flatConfig['Breedte'] = `${model.width} mm`;
+    flatConfig['Hoogte'] = `${totalH} mm`;
+    flatConfig['Diepte'] = `${model.depth} mm`;
+    const shelfCount = model.dividerShelves === false ? 2 : (model.layers?.length || 0) + 1;
+    flatConfig['Schijven (12 mm)'] = `${shelfCount} stuks (${model.dividerShelves === false ? 'zonder tussenschijven' : 'met tussenschijven'}${model.shelfOverhang ? ', 2 cm uitstekend' : ''}${model.verticalShelves ? ', incl. verticale zijschijven' : ''}) · ${model.shelfColor?.name || 'Bianco Kos'}`;
+    flatConfig['Basismateriaal frontjes'] = model.frontMaterial === 'forbo' ? 'Forbo Linoleum' : 'FENIX NTM';
+    flatConfig['Aantal lagen'] = `${model.layers?.length || 0}`;
 
-    // Color
-    //if (model.color) {
-    //    flatConfig['Kleur (impressie)'] = `${model.color.name} (${model.color.ral})`;
-    //}
-
-    // TV Mount
-    flatConfig['TV beugel'] = model.tvMount ? 'Ja' : 'Nee';
-
-    // Soundbar
-    flatConfig['Uitsparing soundbar'] = model.soundbar?.active ? `Ja ${model.soundbar.text ? '(voor: ' + model.soundbar.text + ')' : ''}`.trim() : 'Nee';
-
-    // Fireplace
-    flatConfig['Sfeerhaard'] = model.fireplace ? `${model.fireplace.brand} ${model.fireplace.type}` : 'Nee';
-
-    // Alcove
-    flatConfig['Vakkenkasten'] = model.alcove ? `Ja, ${model.alcove.left.width} cm breed` : 'Nee';
-    if (model.alcove) {
-        flatConfig['Aantal planken per kast'] = model.alcove.left.shelves;
-        flatConfig['Spots in vakkenkasten'] = model.alcove.left.spots ? 'Ja' : 'Nee';
-    }
-
-    // Hatches
-    if (!model.alcove) { // Hatches are disabled if alcove is active
-        flatConfig['Luikje links'] = model.hatchLeft ? 'Ja' : 'Nee';
-        flatConfig['Luikje rechts'] = model.hatchRight ? 'Ja' : 'Nee';
-    }
+    (model.layers || []).forEach((layer, idx) => {
+        const modsText = (layer.modules || [])
+            .map((m) => {
+                const drawerLabel =
+                    m.drawerLayout === '3-equal' ? '3 lades' :
+                    m.drawerLayout === '2-asym' ? '1 laag + 1 hoog lade' :
+                    m.drawerLayout === '2-equal' ? '2 lades' : 'Lade';
+                const typeNl = m.type === 'door' ? 'Deur' : m.type === 'drawer' ? drawerLabel : 'Open';
+                const colorNl = m.type !== 'open' && m.frontColor?.name ? ` (${m.frontColor.name})` : '';
+                return `${typeNl} ${m.width}mm${colorNl}`;
+            })
+            .join(', ');
+        flatConfig[`Laag ${idx + 1} (${layer.height} mm)`] = modsText || 'Leeg';
+    });
 
     return flatConfig;
 }
@@ -163,10 +171,7 @@ async function sendConfigurationToWooCommerce(config, price, image, configUrl, p
         const data = await response.json();
 
         if (data.checkout_url) {
-            // Stuur de hele pagina (parent) door naar de checkout.
-            // Dit sluit effectief de configurator (iframe/modal) en navigeert de shop naar de checkout.
             window.parent.location.href = data.checkout_url;
-
             if (loader) loader.style.display = "none";
         } else {
             console.error("Fout: checkout_url niet gevonden in response:", data);

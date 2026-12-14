@@ -23,10 +23,11 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.184.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.184.0/examples/jsm/",
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
+        "three/examples/jsm/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/",
         "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.9.9/build/index.module.min.js",
-        "three-bvh-csg": "https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.18/build/index.module.min.js"
+        "three-gpu-pathtracer": "https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.26/build/index.module.js"
       }
     }
     </script>
@@ -35,7 +36,7 @@
     console.log('%cThis configurator is made by TripleDesign. Visit tripledesign.nl for more info!', 'background:red;color:#fff;font-weight: bold;');
     const brand = 'tripledesign';
     const product = 'system01';
-    const title = 'Stel je system01 samen';
+    const title = 'System D';
 
     const capitalizeFirstLetter = (str) => str.charAt(0).toUpperCase() + str.slice(1);
     document.title = `${capitalizeFirstLetter(title)} | ${capitalizeFirstLetter(brand)}`;
@@ -114,6 +115,10 @@
                              <div style="position: fixed; bottom: 100px;" class="col-12 w-100 text-center">
                               <div class="btn-group btn-group-lg m-0 p-0" role="group" aria-label="buttongroup" style="gap: 10px;">
                                 
+                                <button type="button" class="d-flex btn rounded-pill btn-sm btn-dark m-0" title="Fotorealistische render" onclick="openPhotorealisticRender()">
+                                  <span class="material-symbols-outlined m-0 p-1">photo_camera</span>
+                                </button>
+
                                 <button type="button" class="d-flex btn rounded-pill btn-sm btn-dark m-0" onclick="shareWithWhatsApp()">
                                   <span class="material-symbols-outlined m-0 p-1">share</span>
                                 </button>
@@ -172,6 +177,9 @@
 
           // **Voeg de overige knoppen toe**
           htmlContent += `
+            <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" title="Fotorealistische render" onclick="openPhotorealisticRender()">
+              <span class="material-symbols-outlined m-0 p-1">photo_camera</span>
+            </button>
             <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" onclick="shareWithWhatsApp()">
               <span class="material-symbols-outlined m-0 p-1">share</span>
             </button>
@@ -379,6 +387,36 @@
   </script>
   </div>
 
+  <!-- Fotorealistische Path-Traced Render Modal -->
+  <div class="modal fade" id="photoRenderModal" tabindex="-1" aria-labelledby="photoRenderModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+      <div class="modal-content rounded-0">
+        <div class="modal-header py-2">
+          <h6 class="modal-title fw-medium" id="photoRenderModalLabel">Fotorealistische Studio Render (GPU Path Tracing)</h6>
+          <button type="button" class="btn-close rounded-0" data-bs-dismiss="modal" aria-label="Sluiten"></button>
+        </div>
+        <div class="modal-body p-3 bg-light">
+          <div id="photoRenderCanvasWrap" class="w-100 d-flex justify-content-center align-items-center bg-white border" style="min-height: 460px; overflow: hidden;">
+            <span class="text-muted small">Path tracer wordt gestart...</span>
+          </div>
+          <div class="mt-3">
+            <div class="d-flex justify-content-between align-items-center mb-1" style="font-size: 12px;">
+              <span id="photoRenderStatus" class="text-muted">Initialiseren...</span>
+              <span id="photoRenderPercent" class="fw-medium">0%</span>
+            </div>
+            <div class="progress rounded-0" style="height: 6px;">
+              <div id="photoRenderProgressBar" class="progress-bar bg-dark" role="progressbar" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-sm btn-outline-secondary rounded-0" data-bs-dismiss="modal">Sluiten</button>
+          <button type="button" id="downloadPhotoRenderBtn" class="btn btn-sm btn-dark rounded-0" disabled>Download PNG</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Bootstrap Modal zonder afgeronde randen -->
   <div class="modal fade" id="qrModal" tabindex="-1" aria-labelledby="qrModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -428,12 +466,13 @@
     import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
     const firebaseConfig = {
-      apiKey: "AIzaSyBjFUERj9I2P5-FVXMsyTuIXH_fsVhDqlY",
+      apiKey: "AIzaSyABIHfMdsKTVMsOHZtPF3zHINaKF8lgttE",
       authDomain: "tripledesign-system01.firebaseapp.com",
       projectId: "tripledesign-system01",
       storageBucket: "tripledesign-system01.firebasestorage.app",
-      messagingSenderId: "91868218497",
-      appId: "1:91868218497:web:e033fe24ce9ce7a18b3980"
+      messagingSenderId: "816599410569",
+      appId: "1:816599410569:web:69132c4ecf9f1277d7e358",
+      measurementId: "G-X6C600NH8Y"
     };
 
     const app = initializeApp(firebaseConfig);

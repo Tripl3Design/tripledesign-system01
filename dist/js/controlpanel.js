@@ -248,11 +248,13 @@ function controlPanel(settings, allModels, containerElem, expandedLayer) {
     let slideNumber = 1;
     for (let i = 0; i < allModels.length; i++) {
         let imageNumber = i + 1;
-        if (imageNumber % 4 == 0) {
-            html.push( /*html*/ `
+        html.push( /*html*/ `
                                         <div class="col-3">
-                                            <img id="${allModels[i].id}" src="${allModels[i].image}" class="btn rounded-0 img-fluid m-0 p-0" alt="${allModels[i].name}" onclick="showFeaturedModelByIndex(${i}); setCarouselActive('slide-${slideNumber}'); showSelected(false); //toggleDecor('false');">
+                                            <img id="${allModels[i].id}" src="${allModels[i].image}" class="btn rounded-0 img-fluid m-0 p-0 w-100 border" style="aspect-ratio: 1 / 1; object-fit: cover;" alt="${allModels[i].name}" title="${allModels[i].name}" onclick="showFeaturedModelByIndex(${i}); setCarouselActive('slide-${slideNumber}'); showSelected(false);">
                                         </div>
+                                    `);
+        if (imageNumber % 4 == 0 && i < allModels.length - 1) {
+            html.push( /*html*/ `
                                     </div>
                                 </div>
                             </div>
@@ -263,33 +265,26 @@ function controlPanel(settings, allModels, containerElem, expandedLayer) {
                                 <div class="container p-0 m-0 text-center">
                                     <div class="row gx-3">
                                     `);
-
-        } else {
-            html.push( /*html*/ `
-                                        <div class="col-3">
-                                            <img id="${allModels[i].id}" src="${allModels[i].image}" class="btn rounded-0 img-fluid m-0 p-0" alt="${allModels[i].name}" onclick="showFeaturedModelByIndex(${i}); setCarouselActive('slide-${slideNumber}'); showSelected(false); //toggleDecor('false');">
-                                        </div>
-                                    `);
         }
     }
     html.push( /*html*/ `
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
-                </div>
                 `);
     if (allModels.length > 4) {
         html.push( /*html*/ `
                 <button class="carousel-control-next text-end d-block" type="button" data-bs-target="#featuredModels" data-bs-slide="next">
-                    <div class="carousel-control-next-icon " aria-hidden="true"></div>
-                    <div class="visually-hidden">Next</div>
+                    <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                    <span class="visually-hidden">Next</span>
                 </button>
                 `);
     }
     html.push( /*html*/ `
             </div>
         </div>
-
     </div>
     `);
     //}
