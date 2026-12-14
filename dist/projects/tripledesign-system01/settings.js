@@ -886,7 +886,7 @@ function syncRadioButtonsVisibility() {
 }
 
 function updateFeaturedModel(model) {
-    import('/projects/tripledesign-system01/threeModel.js')
+    import('/projects/tripledesign-system01/threeModel.js?v=20261214')
         .then((main) => {
             const viewer = document.getElementById('modelviewer');
             if (!mainModule) {
