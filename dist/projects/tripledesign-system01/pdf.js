@@ -60,7 +60,7 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
                         [{ text: 'Breedte', fontSize: 10, bold: true }, { text: `${model.width} mm`, fontSize: 10 }],
                         [{ text: 'Totale hoogte', fontSize: 10, bold: true }, { text: `${totalH} mm`, fontSize: 10 }],
                         [{ text: 'Diepte', fontSize: 10, bold: true }, { text: `${model.depth} mm`, fontSize: 10 }],
-                        [{ text: 'Horizontale schijven', fontSize: 10, bold: true }, { text: `${shelfCount} stuks (${shelfT} mm${model.shelfOverhang ? ', 2 cm uitstekend' : ''}${model.verticalShelves ? ', incl. verticale zijschijven' : ''}) · ${model.shelfColor?.name || 'Bianco Kos'}`, fontSize: 10 }],
+                        [{ text: 'Frame', fontSize: 10, bold: true }, { text: `Rondom (${shelfT} mm, ${shelfCount} schijven + zijpanelen) · ${model.shelfColor?.name || 'Crèmewit'}`, fontSize: 10 }],
                         [{ text: 'Onderstel', fontSize: 10, bold: true }, { text: model.floating ? 'Zwevend aan de wand' : 'Terugliggende plint (40 mm)', fontSize: 10 }],
                         [{ text: 'Rompen', fontSize: 10, bold: true }, { text: 'Standaard wit', fontSize: 10 }],
                         ...(() => {

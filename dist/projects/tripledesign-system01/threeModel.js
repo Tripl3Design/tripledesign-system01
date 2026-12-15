@@ -711,6 +711,7 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
     const reveal = 0.002; // 2mm front reveal gap
     const frontZ = d / 2 - frontT / 2;
     let moduleAnimState = null;
+    const playTargets = [];
 
     if (mod.type === 'door') {
         const isDouble = mod.width >= 600;
@@ -788,7 +789,6 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
         const boxZ = frontZ - frontT / 2 - boxD / 2;
         const baseMaxPull = Math.min(0.24, carcassD * 0.62);
 
-        const drawerItems = [];
         let cursorY = -h / 2 + reveal;
 
         ratios.forEach((ratio, idx) => {
@@ -809,25 +809,26 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
 
             moduleGroup.add(subGroup);
 
-            // Staggered pull distance: top drawer pulls furthest so all stacked drawers are visible at once
-            const pullFactor = count === 1 ? 1 : 0.42 + (idx / (count - 1)) * 0.58;
-            drawerItems.push({
-                group: subGroup,
-                maxPull: baseMaxPull * pullFactor
+            // Each stacked drawer opens individually with its own centered play button
+            const subAnimState = {
+                kind: 'drawerStack',
+                items: [{ group: subGroup, maxPull: baseMaxPull }],
+                isOpen: false,
+                progress: 0,
+                autoCloseTimer: null
+            };
+            animations.push(subAnimState);
+            playTargets.push({
+                playKey: `${layerIndex}:${moduleIndex}:${idx}`,
+                subIndex: idx,
+                centerY: subCenterY,
+                targetH: subFrontH,
+                animState: subAnimState
             });
 
-            frontMesh.userData = { layerIndex, moduleIndex, action: 'select' };
+            frontMesh.userData = { layerIndex, moduleIndex, subIndex: idx, action: 'select' };
             interactables.push(frontMesh);
         });
-
-        moduleAnimState = {
-            kind: 'drawerStack',
-            items: drawerItems,
-            isOpen: false,
-            progress: 0,
-            autoCloseTimer: null
-        };
-        animations.push(moduleAnimState);
     } else if (isSliding) {
         // Slim 6mm sliding panel sitting in one of the 3 front rails (rail 0 = back, 1 = mid, 2 = front)
         const railIdx = mod.rail !== undefined ? (Number(mod.rail) % 3) : (moduleIndex % 3);
@@ -838,8 +839,17 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
             d / 2 - 0.005  // Spoor 3 (voorste rail)
         ];
         const panelZ = railZs[railIdx] ?? railZs[1];
-        // Slight overlap (4mm) with neighboring panels so no gap shows between rails
-        const panelW = mod.width / 1000 + 0.004;
+        // Eén vaste productiemaat per rompbreedte (+20mm -> 320 / 470 / 620mm) voor 100% uitwisselbaarheid (links, midden en rechts identiek).
+        // Randpanelen liggen met hun buitenkant strak tegen het 18mm zijframe; binnenzijden overlappen elkaar 20–30mm vóór de 36mm tussenwand.
+        const isLeftEdge = xStartM <= -cabinetWidthM / 2 + 0.002;
+        const isRightEdge = (xStartM + mod.width / 1000) >= cabinetWidthM / 2 - 0.002;
+        const extraW = 0.020; // Altijd +20mm
+        const panelW = mod.width / 1000 + extraW;
+        const panelOffsetX = isLeftEdge && !isRightEdge
+            ? extraW / 2
+            : isRightEdge && !isLeftEdge
+                ? -extraW / 2
+                : 0;
         const panelH = h + 0.006; // Steekt 3mm in boven- en ondergroef
 
         // Subtle white interior shelf on tall 360mm sliding carcasses for extra realism when opened
@@ -851,14 +861,14 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
 
         // Real CNC-drilled through-hole (Ø 26mm) right through the 6mm sliding panel
         const holeRadius = 0.013; // 26mm diameter
-        const gripMarginX = Math.min(0.038, panelW * 0.15);
+        const gripMarginX = Math.min(0.042, panelW * 0.15);
         // Place finger hole on the trailing edge (stays visible when slid open)
         const gripSide = (xStartM + mod.width / 1000) < (cabinetWidthM / 2 - 0.005) ? -1 : 1;
         const gripX = gripSide * (panelW / 2 - gripMarginX);
 
         const slideGeo = createSlidingPanelWithHoleGeometry(panelW, panelH, slidingT, gripX, holeRadius);
         const slideMesh = new THREE.Mesh(slideGeo, frontMat);
-        slideMesh.position.set(0, 0, panelZ);
+        slideMesh.position.set(panelOffsetX, 0, panelZ);
         slideMesh.castShadow = true;
         slideMesh.receiveShadow = true;
         slideGroup.add(slideMesh);
@@ -947,9 +957,13 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
         overlayMeshes.push(radioMesh);
         interactables.unshift(radioMesh); // Prioritize over module body in raycast
 
-        // Play button in center of openable modules (door / drawer / sliding)
-        if (moduleAnimState) {
-            const playSize = Math.min(0.088, h * 0.62, w * 0.42);
+        // Play button(s) in center of openable modules (individual button per stacked drawer front)
+        const targetsToCreate = playTargets.length > 0
+            ? playTargets
+            : (moduleAnimState ? [{ playKey: key, subIndex: undefined, centerY: 0, targetH: h, animState: moduleAnimState }] : []);
+
+        for (const pt of targetsToCreate) {
+            const playSize = Math.min(0.088, pt.targetH * 0.62, w * 0.42);
             const playMat = new THREE.MeshBasicMaterial({
                 map: getPlayTexture(),
                 transparent: true,
@@ -958,17 +972,18 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
                 toneMapped: false
             });
             const playMesh = new THREE.Mesh(new THREE.PlaneGeometry(playSize, playSize), playMat);
-            playMesh.position.set(0, 0, overlayBaseZ + 0.0015);
+            playMesh.position.set(0, pt.centerY, overlayBaseZ + 0.0015);
             playMesh.visible = false; // Only visible on hover & when closed/not animating
             playMesh.userData = {
                 layerIndex,
                 moduleIndex,
+                subIndex: pt.subIndex,
                 action: 'play',
-                animState: moduleAnimState,
+                animState: pt.animState,
                 isOverlayButton: true
             };
             moduleGroup.add(playMesh);
-            playButtonsMap.set(key, { mesh: playMesh, animState: moduleAnimState, targetOpacity: 0 });
+            playButtonsMap.set(pt.playKey, { mesh: playMesh, animState: pt.animState, targetOpacity: 0 });
             overlayMeshes.push(playMesh);
             interactables.unshift(playMesh); // Prioritize over module body in raycast
         }
@@ -1010,10 +1025,10 @@ function createHardcoverBookGroup(w, h, d, coverHex) {
         metalness: 0.0
     });
 
-    // Paper page block (recessed slightly from cover edges on 3 sides)
-    const pageGeo = new THREE.BoxGeometry(w - overhang, Math.max(0.004, h - coverT * 2), d - overhang * 2);
+    // Paper page block (recessed slightly from cover edges on 3 open sides; spine sits at +Z front)
+    const pageGeo = new THREE.BoxGeometry(w - overhang * 2, Math.max(0.004, h - coverT * 2), d - overhang);
     const pageMesh = new THREE.Mesh(pageGeo, pageMat);
-    pageMesh.position.set(overhang * 0.5, 0, 0);
+    pageMesh.position.set(0, 0, -overhang * 0.5);
     pageMesh.castShadow = true;
     pageMesh.receiveShadow = true;
     book.add(pageMesh);
@@ -1033,10 +1048,10 @@ function createHardcoverBookGroup(w, h, d, coverHex) {
     botCover.receiveShadow = true;
     book.add(botCover);
 
-    // Spine along -X edge
-    const spineGeo = new RoundedBoxGeometry(coverT * 1.4, h, d, 2, 0.0008);
+    // Spine along +Z front edge (stays facing forward for both flat stacks and upright Z-rotated books)
+    const spineGeo = new RoundedBoxGeometry(w, h, coverT * 1.4, 2, 0.0008);
     const spine = new THREE.Mesh(spineGeo, coverMat);
-    spine.position.set(-w / 2 + coverT * 0.7, 0, 0);
+    spine.position.set(0, 0, d / 2 - coverT * 0.7);
     spine.castShadow = true;
     spine.receiveShadow = true;
     book.add(spine);
@@ -1270,9 +1285,12 @@ function addCabinetStylingProps(group, widthM, depthM, topY, interiorSlots) {
                 const bGroup = createHardcoverBookGroup(bHeight, bThick, bDepth, hex);
                 const isLast = i === bookCount - 1;
                 if (isLast) {
-                    const tilt = -0.20;
+                    // Positive Z tilt leans the top toward -X (resting securely against the previous book)
+                    const tilt = 0.20;
+                    const halfSpanX = (bHeight * Math.sin(tilt) + bThick * Math.cos(tilt)) / 2;
+                    const halfSpanY = (bHeight * Math.cos(tilt) + bThick * Math.sin(tilt)) / 2;
                     bGroup.rotation.z = Math.PI / 2 + tilt;
-                    bGroup.position.set(curX + bThick / 2 + 0.016, floorY + (bHeight * Math.cos(tilt)) / 2, interiorZ);
+                    bGroup.position.set(curX + halfSpanX + 0.001, floorY + halfSpanY, interiorZ);
                 } else {
                     bGroup.rotation.z = Math.PI / 2;
                     bGroup.position.set(curX + bThick / 2, floorY + bHeight / 2, interiorZ + ((i % 2) * 0.006 - 0.003));
@@ -1321,10 +1339,9 @@ function buildCabinet(model, includeHighlight = true) {
     const interiorSlots = [];
 
     const widthMm = Number(model.width) || 1500;
-    const depthMm = Number(model.depth) || 400;
+    const depthMm = Number(model.depth) || 385;
     const shelfTmm = Number(model.shelfThickness) || 18;
-    const overhangMm = model.shelfOverhang ? 20 : 0;
-    const hasVerticalShelves = !!model.verticalShelves;
+    const overhangMm = 0; // Strak gelijk met de buitenrand; bovenblad & schijven lopen door over de 18mm zijkanten heen
     const isFloating = !!model.floating;
     const plinthHmm = isFloating ? 0 : (Number(model.plinthHeight) ?? 40);
     const floatOffsetM = isFloating ? 0.26 : 0; // 26cm boven de vloer bij zwevende wandmontage
@@ -1345,13 +1362,13 @@ function buildCabinet(model, includeHighlight = true) {
     const widthM = widthMm / 1000;
     const depthM = depthMm / 1000;
     const shelfTM = shelfTmm / 1000;
-    const sidePanelT = hasVerticalShelves ? shelfTM : 0.018; // 12mm verticale schijf óf 18mm gekleurde afdekplaat
+    const sidePanelT = 0.018; // 18mm zij-afdekplaten (in frontkleur bij 'horizontaal', of in framekleur bij 'rondom')
     const outerWidthM = widthM + sidePanelT * 2;
     const overhangM = overhangMm / 1000;
-    // When vertical shelves wrap the sides, horizontal shelves fit cleanly between them; otherwise they overhang left/right too
-    const shelfWidthM = hasVerticalShelves ? widthM : outerWidthM + overhangM * 2;
-    const shelfDepthM = depthM + overhangM;          // 2cm uitsteek voorzijde (achterkant blijft strak tegen de muur)
-    const shelfZ = overhangM / 2;
+    // Exact dezelfde plaatafmeting voor horizontale schijven in alle varianten (+2cm links en rechts, voorkant blijft strak gelijk)
+    const shelfWidthM = outerWidthM + overhangM * 2;
+    const shelfDepthM = depthM;
+    const shelfZ = 0;
     const plinthHM = plinthHmm / 1000;
 
     const shelfMat = createShelfMaterial(model.shelfColor);
@@ -1451,7 +1468,7 @@ function buildCabinet(model, includeHighlight = true) {
                         w: modW / 1000,
                         usableH: halfUsableH
                     });
-                } else {
+                } else if (mod.type === 'sliding' || mod.type === 'door') {
                     interiorSlots.push({
                         xCenter: xCenterM,
                         yFloor: currentY + 0.018,
@@ -1463,16 +1480,11 @@ function buildCabinet(model, includeHighlight = true) {
             }
         });
 
-        // 18mm side cover panels (afdekplaten) on left & right when NOT using continuous vertical shelves
-        if (!hasVerticalShelves && renderedMods.length > 0) {
-            const leftMat = createFrontMaterial(resolveSidePanelColor(renderedMods, 'left'));
-            const rightMat = createFrontMaterial(resolveSidePanelColor(renderedMods, 'right'));
+        // 18mm zij-afdekplaten links & rechts per laag, standaard in de frame-/schijfkleur (frame rondom)
+        if (renderedMods.length > 0) {
             const panelY = currentY + layerHM / 2;
-
-            // Left outer cover panel (flush with left shelf edge)
-            addRoundedBoxMesh(group, sidePanelT, layerHM, depthM, -widthM / 2 - sidePanelT / 2, panelY, 0, leftMat, 0.0014, 2);
-            // Right outer cover panel (right against the rightmost module / flush with right shelf edge when full)
-            addRoundedBoxMesh(group, sidePanelT, layerHM, depthM, cursorX + sidePanelT / 2, panelY, 0, rightMat, 0.0014, 2);
+            addRoundedBoxMesh(group, sidePanelT, layerHM, depthM, -widthM / 2 - sidePanelT / 2, panelY, 0, shelfMat, 0.0014, 2);
+            addRoundedBoxMesh(group, sidePanelT, layerHM, depthM, cursorX + sidePanelT / 2, panelY, 0, shelfMat, 0.0014, 2);
         }
 
         currentY += layerHM;
@@ -1491,15 +1503,6 @@ function buildCabinet(model, includeHighlight = true) {
             }
         }
     });
-
-    // Continuous full-height vertical side shelves when verticalShelves is enabled
-    if (hasVerticalShelves) {
-        const bottomBaseY = isFloating ? floatOffsetM : plinthHM;
-        const verticalH = currentY - bottomBaseY;
-        const verticalY = bottomBaseY + verticalH / 2;
-        addRoundedBoxMesh(group, sidePanelT, verticalH, shelfDepthM, -widthM / 2 - sidePanelT / 2, verticalY, shelfZ, shelfMat, 0.0014, 2);
-        addRoundedBoxMesh(group, sidePanelT, verticalH, shelfDepthM, widthM / 2 + sidePanelT / 2, verticalY, shelfZ, shelfMat, 0.0014, 2);
-    }
 
     // Minimalist 3D editorial styling (books, stoneware vases & organic branch on top + books inside carcasses)
     if (model.showStyling !== false) {
@@ -1619,10 +1622,10 @@ function onPointerMove(event) {
     renderer.domElement.style.cursor = hits.length > 0 ? 'pointer' : 'grab';
 
     if (hits.length > 0) {
-        const { layerIndex, moduleIndex } = hits[0].object.userData || {};
+        const { layerIndex, moduleIndex, subIndex } = hits[0].object.userData || {};
         hoveredModuleKey =
             layerIndex !== undefined && moduleIndex !== undefined
-                ? `${layerIndex}:${moduleIndex}`
+                ? (subIndex !== undefined ? `${layerIndex}:${moduleIndex}:${subIndex}` : `${layerIndex}:${moduleIndex}`)
                 : null;
     } else {
         hoveredModuleKey = null;
@@ -2149,7 +2152,7 @@ export async function startPhotorealisticRender(containerElem, onProgress, onErr
             ptScene.environmentIntensity = 0.42; // Balanced HDRI fill helps matte walls & shadows converge smoothly
         }
 
-        const depthM = (Number(model.depth) || 400) / 1000;
+        const depthM = (Number(model.depth) || 385) / 1000;
         const wallZ = -depthM / 2 - 0.035; // 3.5cm behind the cabinet back for realistic wall shadow
 
         // 1. Microcement / cast studio floor with subtle satin reflection

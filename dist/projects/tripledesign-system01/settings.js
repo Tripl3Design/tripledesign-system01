@@ -136,6 +136,127 @@ const FRONT_MATERIAL_META = {
     pfleiderer: { label: 'Pfleiderer', desc: 'XTreme Matt / Duropal, anti-fingerprint' }
 };
 
+let lastColorRecipeIdx = -1;
+
+function hexToHsl(hex) {
+    const clean = (hex || 'CCCCCC').replace('#', '');
+    const r = parseInt(clean.slice(0, 2), 16) / 255;
+    const g = parseInt(clean.slice(2, 4), 16) / 255;
+    const b = parseInt(clean.slice(4, 6), 16) / 255;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    let s = 0;
+    if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    }
+    return { s, l };
+}
+
+function pickRandom(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function toFrontColorObj(c, fallbackMat) {
+    const name = (c.colorNameNL || c.colorName || '').toLowerCase();
+    const obj = { name, hex: c.colorHex, material: c.material || fallbackMat };
+    if (c.finish) obj.finish = c.finish;
+    return obj;
+}
+
+function generateHarmoniousColorScheme(model) {
+    const activeMat = getActiveFrontMaterial(model);
+    const baseList = getBasePaletteList(activeMat);
+    const specials = ALLCOLORS?.specials || [];
+    const shelves = ALLCOLORS?.shelfColors || [];
+    if (!baseList.length) return;
+
+    // Classify active base palette into light neutrals, dark neutrals, and chromatic accents
+    const lightNeutrals = baseList.filter((c) => {
+        const { s, l } = hexToHsl(c.colorHex);
+        return s < 0.24 && l >= 0.55;
+    });
+    const darkNeutrals = baseList.filter((c) => {
+        const { s, l } = hexToHsl(c.colorHex);
+        return s < 0.26 && l < 0.55;
+    });
+    const accents = baseList.filter((c) => {
+        const { s } = hexToHsl(c.colorHex);
+        return s >= 0.20;
+    });
+
+    const safeLight = lightNeutrals.length ? lightNeutrals : baseList;
+    const safeDark = darkNeutrals.length ? darkNeutrals : baseList;
+    const safeAccents = accents.length ? accents : baseList;
+
+    // Cycle through 4 curated Dutch-design recipes so every click feels fresh & balanced
+    lastColorRecipeIdx = (lastColorRecipeIdx + 1) % 4;
+
+    const allMods = [];
+    (model.layers || []).forEach((l) => {
+        (l.modules || []).forEach((m) => allMods.push(m));
+    });
+    if (!allMods.length) return;
+
+    let mainA, mainB, accentA, accentB = null;
+    let preferredShelfIds = ['bianco-kos', 'beige-luxor', 'grigio-efeso'];
+
+    if (lastColorRecipeIdx === 0) {
+        // Recipe 1: Calm light ton-sur-ton (75%) + 1 bold accent (25%)
+        mainA = toFrontColorObj(pickRandom(safeLight), activeMat);
+        const otherLight = safeLight.filter((c) => c.colorHex !== mainA.hex);
+        mainB = toFrontColorObj(pickRandom(otherLight.length ? otherLight : safeLight), activeMat);
+        accentA = toFrontColorObj(pickRandom(safeAccents), activeMat);
+        preferredShelfIds = ['bianco-kos', 'beige-luxor', 'grigio-efeso', 'castoro-ottawa'];
+    } else if (lastColorRecipeIdx === 1) {
+        // Recipe 2: Warm neutral + tactile Special (Kvadrat / fluted wood) + subtle accent
+        mainA = toFrontColorObj(pickRandom(safeLight), activeMat);
+        mainB = toFrontColorObj(pickRandom(baseList), activeMat);
+        accentA = specials.length ? toFrontColorObj(pickRandom(specials), 'special') : toFrontColorObj(pickRandom(safeAccents), activeMat);
+        accentB = toFrontColorObj(pickRandom(safeAccents), activeMat);
+        preferredShelfIds = ['beige-luxor', 'castoro-ottawa', 'bianco-kos', 'grigio-efeso'];
+    } else if (lastColorRecipeIdx === 2) {
+        // Recipe 3: Architectural dark moody base + warm accent or brushed metal
+        mainA = toFrontColorObj(pickRandom(safeDark), activeMat);
+        const otherDark = safeDark.filter((c) => c.colorHex !== mainA.hex);
+        mainB = toFrontColorObj(pickRandom(otherDark.length ? otherDark : safeLight), activeMat);
+        const warmPool = [...safeAccents, ...specials.filter((s) => s.finish === 'brushed' || s.finish === 'fluted')];
+        accentA = toFrontColorObj(pickRandom(warmPool.length ? warmPool : baseList), activeMat);
+        preferredShelfIds = ['grigio-bromo', 'nero-ingo', 'castoro-ottawa', 'chocolade'];
+    } else {
+        // Recipe 4: Editorial color-block (2 calm anchors + 2 harmonious accents)
+        mainA = toFrontColorObj(pickRandom(safeLight), activeMat);
+        mainB = toFrontColorObj(pickRandom(safeDark), activeMat);
+        accentA = toFrontColorObj(pickRandom(safeAccents), activeMat);
+        const otherAccents = safeAccents.filter((c) => c.colorHex !== accentA.hex);
+        accentB = toFrontColorObj(pickRandom(otherAccents.length ? otherAccents : safeAccents), activeMat);
+        preferredShelfIds = ['bianco-kos', 'grigio-efeso', 'beige-luxor', 'grigio-bromo'];
+    }
+
+    // Pick a matching frame color
+    const matchingShelves = shelves.filter((s) => preferredShelfIds.includes(s.id));
+    if (matchingShelves.length) {
+        model.shelfColor = { ...pickRandom(matchingShelves) };
+    }
+
+    // Assign colors across modules with balanced visual rhythm (1–2 accent spots, calm base everywhere else)
+    const accentIdx1 = Math.floor(Math.random() * allMods.length);
+    const accentIdx2 = allMods.length >= 4 ? (accentIdx1 + Math.floor(allMods.length / 2)) % allMods.length : -1;
+
+    allMods.forEach((mod, i) => {
+        if (i === accentIdx1) {
+            mod.frontColor = { ...accentA };
+        } else if (i === accentIdx2 && accentB) {
+            mod.frontColor = { ...accentB };
+        } else if (i === accentIdx2 && lastColorRecipeIdx === 0) {
+            mod.frontColor = { ...accentA };
+        } else {
+            mod.frontColor = (i % 2 === 0 ? { ...mainA } : { ...mainB });
+        }
+    });
+}
+
 function getActiveFrontMaterial(model) {
     const key = model?.frontMaterial;
     return FRONT_MATERIAL_META[key] ? key : 'fenix';
@@ -191,8 +312,7 @@ const WIDTH_PATTERNS = {
     1200: [[600, 600], [450, 300, 450]],
     1500: [[600, 300, 600], [300, 450, 450, 300]],
     1800: [[600, 600, 600], [450, 450, 450, 450]],
-    2100: [[600, 450, 450, 600], [450, 600, 600, 450]],
-    2400: [[600, 600, 600, 600], [450, 600, 300, 600, 450]]
+    2100: [[600, 450, 450, 600], [450, 600, 600, 450]]
 };
 
 function getSalesReadyWidths(totalWidthMm, layerIndex) {
@@ -242,13 +362,160 @@ function collectLayerColorPalette(layer, model) {
     return palette;
 }
 
-function generateSalesReadyLayerModules(totalWidthMm, layerHeightMm, layerIndex, palette) {
+function getCabinetSystem(model) {
+    if (model?.cabinetSystem === 'door_drawer') return 'door_drawer';
+    if (model?.cabinetSystem === 'sliding') return 'sliding';
+    const hasDoorOrDrawer = (model?.layers || []).some((l) =>
+        (l.modules || []).some((m) => m.type === 'door' || m.type === 'drawer')
+    );
+    return hasDoorOrDrawer ? 'door_drawer' : 'sliding';
+}
+
+function defaultDoorDrawerModuleProps(layerHeightMm, idx, count) {
+    const h = Number(layerHeightMm) || 270;
+    if (h <= 180) {
+        return { type: 'drawer', drawerLayout: '1' };
+    }
+    if (h === 270) {
+        // Middle modules as 2-equal drawers, outer modules as doors
+        const isMiddle = count >= 3 && idx > 0 && idx < count - 1;
+        return isMiddle ? { type: 'drawer', drawerLayout: '2-equal' } : { type: 'door' };
+    }
+    // 360mm tall layer: outer modules as doors (double door on 600mm), center module as 2-asym drawers
+    const isCenter = count >= 3 && idx === Math.floor(count / 2);
+    return isCenter ? { type: 'drawer', drawerLayout: '2-asym' } : { type: 'door' };
+}
+
+const CABINET_HEIGHT_PRESETS = [
+    { id: 'lowboard', label: 'lowboard', heights: [270, 180], allowFloating: true },
+    { id: 'dressoir', label: 'dressoir', heights: [360, 270, 180], allowFloating: true },
+    { id: 'highboard', label: 'highboard', heights: [360, 360, 270, 180], allowFloating: false },
+    { id: 'wandkast', label: 'wandkast', heights: [360, 360, 270, 270, 270, 180], allowFloating: false }
+];
+
+function getActiveHeightPresetId(model) {
+    const bodyH = getTotalCabinetHeightMm({ ...model, floating: false });
+    if (bodyH <= 640) return 'lowboard';
+    if (bodyH <= 1050) return 'dressoir';
+    if (bodyH <= 1500) return 'highboard';
+    return 'wandkast';
+}
+
+function applyCabinetHeightPreset(model, presetId) {
+    const preset = CABINET_HEIGHT_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    if (model.floating && !preset.allowFloating) {
+        model.floating = false;
+    }
+
+    const targetHeights = preset.heights;
+    const sys = getCabinetSystem(model);
+    const basePalette = collectLayerColorPalette(model.layers[model.layers.length - 1], model);
+
+    const newLayers = targetHeights.map((h, idx) => {
+        if (model.layers[idx]) {
+            return {
+                ...model.layers[idx],
+                height: h
+            };
+        }
+        return {
+            height: h,
+            modules: generateSalesReadyLayerModules(model.width, h, idx, basePalette, sys)
+        };
+    });
+
+    model.layers = newLayers;
+    enforceCabinetRules(model);
+    ensureValidSelection(model);
+}
+
+function renderHeightPresetSvg(id) {
+    // Minimalist architectural line silhouettes aligned to the same bottom baseline (y=34)
+    if (id === 'lowboard') {
+        return `<svg width="34" height="36" viewBox="0 0 34 36" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <rect x="3" y="23" width="28" height="10" />
+            <line x1="3" y1="28" x2="31" y2="28" />
+            <line x1="12" y1="23" x2="12" y2="33" />
+            <line x1="22" y1="23" x2="22" y2="33" />
+        </svg>`;
+    }
+    if (id === 'dressoir') {
+        return `<svg width="34" height="36" viewBox="0 0 34 36" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <rect x="4" y="17" width="26" height="16" />
+            <line x1="4" y1="22.5" x2="30" y2="22.5" />
+            <line x1="4" y1="28" x2="30" y2="28" />
+            <line x1="13" y1="17" x2="13" y2="33" />
+            <line x1="21" y1="17" x2="21" y2="33" />
+        </svg>`;
+    }
+    if (id === 'highboard') {
+        return `<svg width="34" height="36" viewBox="0 0 34 36" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <rect x="6" y="10" width="22" height="23" />
+            <line x1="6" y1="15.5" x2="28" y2="15.5" />
+            <line x1="6" y1="21.5" x2="28" y2="21.5" />
+            <line x1="6" y1="27.5" x2="28" y2="27.5" />
+            <line x1="17" y1="10" x2="17" y2="33" />
+        </svg>`;
+    }
+    return `<svg width="34" height="36" viewBox="0 0 34 36" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+        <rect x="8" y="3" width="18" height="30" />
+        <line x1="8" y1="8" x2="26" y2="8" />
+        <line x1="8" y1="13" x2="26" y2="13" />
+        <line x1="8" y1="18" x2="26" y2="18" />
+        <line x1="8" y1="23" x2="26" y2="23" />
+        <line x1="8" y1="28" x2="26" y2="28" />
+        <line x1="17" y1="3" x2="17" y2="33" />
+    </svg>`;
+}
+
+function switchCabinetSystem(model, newSystem) {
+    const sys = newSystem === 'door_drawer' ? 'door_drawer' : 'sliding';
+    model.cabinetSystem = sys;
+    const totalW = Number(model.width) || 1500;
+
+    (model.layers || []).forEach((layer, layerIndex) => {
+        const mods = layer.modules || [];
+        if (sys === 'sliding') {
+            mods.forEach((mod, i) => {
+                mod.type = 'sliding';
+                delete mod.drawerLayout;
+                mod.rail = i % 3;
+            });
+            if (!isLayerFullyReachable(layer, totalW)) {
+                const palette = collectLayerColorPalette(layer, model);
+                layer.modules = generateSalesReadyLayerModules(totalW, Number(layer.height) || 270, layerIndex, palette, 'sliding');
+            }
+        } else {
+            mods.forEach((mod, i) => {
+                delete mod.rail;
+                const props = defaultDoorDrawerModuleProps(layer.height, i, mods.length);
+                mod.type = props.type;
+                if (props.drawerLayout) {
+                    mod.drawerLayout = props.drawerLayout;
+                } else {
+                    delete mod.drawerLayout;
+                }
+            });
+        }
+    });
+}
+
+function generateSalesReadyLayerModules(totalWidthMm, layerHeightMm, layerIndex, palette, system = 'sliding') {
     const widths = getSalesReadyWidths(totalWidthMm, layerIndex);
     const count = widths.length;
 
     return widths.map((w, i) => {
         const symIdx = Math.min(i, count - 1 - i);
         const color = palette[symIdx % palette.length];
+        if (system === 'door_drawer') {
+            const props = defaultDoorDrawerModuleProps(layerHeightMm, i, count);
+            return {
+                width: w,
+                ...props,
+                frontColor: { ...color }
+            };
+        }
         return {
             width: w,
             type: 'sliding',
@@ -274,6 +541,7 @@ function isLayerFullyReachable(layer, totalWidthMm) {
 }
 
 function canResizeModuleReachably(layer, targetIndex, newWidth, model) {
+    if (getCabinetSystem(model) === 'door_drawer') return true;
     const cloneLayer = JSON.parse(JSON.stringify(layer));
     resizeModuleInLayer(cloneLayer, targetIndex, newWidth, model);
     return isLayerFullyReachable(cloneLayer, Number(model.width) || 1500);
@@ -288,19 +556,50 @@ function assignOptimalSlidingRails(layer) {
     });
 }
 
+function normalizeDoorDrawerLayer(layer) {
+    const mods = layer?.modules || [];
+    const h = Number(layer.height) || 270;
+    mods.forEach((mod, i) => {
+        delete mod.rail;
+        if (mod.type !== 'door' && mod.type !== 'drawer') {
+            const props = defaultDoorDrawerModuleProps(h, i, mods.length);
+            mod.type = props.type;
+            if (props.drawerLayout) mod.drawerLayout = props.drawerLayout;
+        }
+        if (mod.type === 'drawer') {
+            if (h <= 180) {
+                mod.drawerLayout = '1';
+            } else if (h === 270 && mod.drawerLayout !== '1' && mod.drawerLayout !== '2-equal') {
+                mod.drawerLayout = '2-equal';
+            } else if (h >= 360 && !['1', '2-equal', '2-asym', '3-equal'].includes(mod.drawerLayout)) {
+                mod.drawerLayout = '2-equal';
+            }
+        } else {
+            delete mod.drawerLayout;
+        }
+    });
+}
+
 function enforceCabinetRules(model) {
+    const sys = getCabinetSystem(model);
+    model.cabinetSystem = sys;
     const layers = model?.layers || [];
     layers.forEach((layer) => {
-        assignOptimalSlidingRails(layer);
+        if (sys === 'door_drawer') {
+            normalizeDoorDrawerLayer(layer);
+        } else {
+            assignOptimalSlidingRails(layer);
+        }
     });
 }
 
 function autoLayoutCabinetForWidth(model) {
     const targetW = Number(model.width) || 1500;
+    const sys = getCabinetSystem(model);
     model.layers.forEach((layer, layerIndex) => {
         const palette = collectLayerColorPalette(layer, model);
         const layerH = Number(layer.height) || 270;
-        layer.modules = generateSalesReadyLayerModules(targetW, layerH, layerIndex, palette);
+        layer.modules = generateSalesReadyLayerModules(targetW, layerH, layerIndex, palette, sys);
     });
     enforceCabinetRules(model);
     ensureValidSelection(model);
@@ -497,7 +796,7 @@ let lastStudioHasFrame = false;
 
 function buildAiInteriorPrompt(model, styleKey, hasCustomRoom) {
     const widthMm = Number(model?.width) || 1800;
-    const depthMm = Number(model?.depth) || 400;
+    const depthMm = Number(model?.depth) || 385;
     const totalHMm = getTotalCabinetHeightMm(model);
     const widthCm = Math.round(widthMm / 10);
     const heightCm = Math.round(totalHMm / 10);
@@ -902,7 +1201,7 @@ function syncRadioButtonsVisibility() {
 }
 
 function updateFeaturedModel(model) {
-    import('/projects/tripledesign-system01/threeModel.js?v=20261214')
+    import('/projects/tripledesign-system01/threeModel.js?v=20261215q')
         .then((main) => {
             const viewer = document.getElementById('modelviewer');
             if (!mainModule) {
@@ -945,7 +1244,15 @@ window.saveConfiguration = async function (model) {
     }
 };
 
-function getModuleTypeLabel() {
+function getModuleTypeLabel(mod) {
+    if (!mod || mod.type === 'sliding') return 'Schuifpaneel';
+    if (mod.type === 'door') return Number(mod.width) >= 600 ? 'Dubbele deur' : 'Deur';
+    if (mod.type === 'drawer') {
+        if (mod.drawerLayout === '3-equal') return '3 lades';
+        if (mod.drawerLayout === '2-asym') return '2 lades (hoog/laag)';
+        if (mod.drawerLayout === '2-equal') return '2 lades';
+        return 'Lade';
+    }
     return 'Schuifpaneel';
 }
 
@@ -978,6 +1285,14 @@ function updateControlPanel(model, selectedLayer, expandedLayer) {
     }
 
     // Update summary texts in accordion headers
+    const systemText = document.getElementById('cabinetSystemText');
+    if (systemText) {
+        systemText.innerHTML = getCabinetSystem(model) === 'door_drawer' ? 'deuren en lades' : 'schuifpanelen';
+    }
+    const mountText = document.getElementById('cabinetMountText');
+    if (mountText) {
+        mountText.innerHTML = model.floating ? 'hangend' : 'staand';
+    }
     const totalH = getTotalCabinetHeightMm(model);
     const sizeText = document.getElementById('cabinetSizeText');
     if (sizeText) {
@@ -985,12 +1300,12 @@ function updateControlPanel(model, selectedLayer, expandedLayer) {
     }
     const shelfText = document.getElementById('shelfColorText');
     if (shelfText) {
-        shelfText.innerHTML = model.shelfColor?.name || 'Eiken naturel';
+        shelfText.innerHTML = (model.shelfColor?.name || 'crèmewit').toLowerCase();
     }
     const layersText = document.getElementById('layersSummaryText');
     if (layersText) {
         const totalMods = (model.layers || []).reduce((s, l) => s + (l.modules?.length || 0), 0);
-        layersText.innerHTML = `${model.layers.length} ${model.layers.length === 1 ? 'laag' : 'lagen'}, ${totalMods} rompen`;
+        layersText.innerHTML = `${model.layers.length} ${model.layers.length === 1 ? 'laag' : 'lagen'} | ${totalMods} rompen`;
     }
     const modText = document.getElementById('selectedModuleText');
     if (modText) {
@@ -998,13 +1313,13 @@ function updateControlPanel(model, selectedLayer, expandedLayer) {
             const l = model.layers[SELECTED_MODULE.layerIndex];
             const m = l?.modules?.[SELECTED_MODULE.moduleIndex];
             if (m) {
-                const colorPart = m.type !== 'open' && m.frontColor ? ` · ${m.frontColor.name}` : '';
-                modText.innerHTML = `Laag ${SELECTED_MODULE.layerIndex + 1} · ${getModuleTypeLabel(m)} ${m.width} mm${colorPart}`;
+                const colorPart = m.type !== 'open' && m.frontColor ? ` | ${m.frontColor.name.toLowerCase()}` : '';
+                modText.innerHTML = `laag ${SELECTED_MODULE.layerIndex + 1} | ${getModuleTypeLabel(m).toLowerCase()} ${m.width} mm${colorPart}`;
             } else {
-                modText.innerHTML = 'Kies een romp';
+                modText.innerHTML = 'kies een romp';
             }
         } else {
-            modText.innerHTML = 'Geen romp geselecteerd';
+            modText.innerHTML = 'geen romp geselecteerd';
         }
     }
 
@@ -1029,19 +1344,28 @@ function bindControlEvents(model) {
         });
     }
 
-    // 1. Cabinet width slider
-    const widthSlider = document.getElementById('cabinetWidth');
-    const widthValueLabel = document.getElementById('cabinetWidthValue');
-    if (widthSlider) {
-        widthSlider.addEventListener('input', (e) => {
-            if (widthValueLabel) widthValueLabel.textContent = `${e.target.value} mm`;
+    // 0. System switch + mount switch
+    document.querySelectorAll('.cabinet-system-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const newSys = btn.dataset.system;
+            if (newSys && newSys !== getCabinetSystem(model)) {
+                switchCabinetSystem(model, newSys);
+                refreshAll(model, 'type');
+            }
         });
-        widthSlider.addEventListener('change', (e) => {
-            model.width = parseInt(e.target.value, 10);
-            autoLayoutCabinetForWidth(model);
-            refreshAll(model, 'kast');
+    });
+
+    // 1. Cabinet width segmented toggle buttons
+    document.querySelectorAll('.cabinet-width-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const newW = parseInt(btn.dataset.width, 10);
+            if (newW && newW !== Number(model.width)) {
+                model.width = newW;
+                autoLayoutCabinetForWidth(model);
+                refreshAll(model, 'type');
+            }
         });
-    }
+    });
 
     // 2. Shelf color swatches & divider shelves toggle
     document.querySelectorAll('.shelf-color-btn').forEach((btn) => {
@@ -1055,49 +1379,33 @@ function bindControlEvents(model) {
         });
     });
 
-    const shelfOverhangToggle = document.getElementById('shelfOverhangToggle');
-    if (shelfOverhangToggle) {
-        shelfOverhangToggle.addEventListener('change', (e) => {
-            model.shelfOverhang = e.target.checked;
-            refreshAll(model, 'kast');
+    document.querySelectorAll('.cabinet-mount-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const isFloating = btn.dataset.mount === 'hangend';
+            if (Boolean(model.floating) !== isFloating) {
+                model.floating = isFloating;
+                // Bij hangend maximaal 3 lagen (dressoirhoogte) voor realistische wandmontage
+                if (isFloating && model.layers.length > 3) {
+                    model.layers = model.layers.slice(0, 3);
+                    ensureValidSelection(model);
+                }
+                refreshAll(model, 'type');
+            }
         });
-    }
-
-    const verticalShelvesToggle = document.getElementById('verticalShelvesToggle');
-    if (verticalShelvesToggle) {
-        verticalShelvesToggle.addEventListener('change', (e) => {
-            model.verticalShelves = e.target.checked;
-            refreshAll(model, 'kast');
-        });
-    }
-
-    const floatingToggle = document.getElementById('floatingToggle');
-    if (floatingToggle) {
-        floatingToggle.addEventListener('change', (e) => {
-            model.floating = e.target.checked;
-            refreshAll(model, 'kast');
-        });
-    }
-
-    const stylingToggle = document.getElementById('stylingToggle');
-    if (stylingToggle) {
-        stylingToggle.addEventListener('change', (e) => {
-            model.showStyling = e.target.checked;
-            refreshAll(model, 'kast');
-        });
-    }
+    });
 
     // 3. Add layer button
     const addLayerBtn = document.getElementById('addLayerBtn');
     if (addLayerBtn) {
         addLayerBtn.addEventListener('click', () => {
-            if (model.layers.length >= 8) return;
+            const maxLayers = model.floating ? 3 : 6;
+            if (model.layers.length >= maxLayers) return;
             const newLayerIndex = model.layers.length;
             const newHeight = 270;
             const palette = collectLayerColorPalette(model.layers[newLayerIndex - 1], model);
             model.layers.push({
                 height: newHeight,
-                modules: generateSalesReadyLayerModules(model.width, newHeight, newLayerIndex, palette)
+                modules: generateSalesReadyLayerModules(model.width, newHeight, newLayerIndex, palette, getCabinetSystem(model))
             });
             SELECTED_MODULE = { layerIndex: newLayerIndex, moduleIndex: 0 };
             refreshAll(model, 'lagen');
@@ -1189,6 +1497,33 @@ function bindControlEvents(model) {
         const mod = layer?.modules?.[SELECTED_MODULE.moduleIndex];
 
         if (mod) {
+            document.querySelectorAll('.mod-type-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const newType = btn.dataset.type;
+                    if (newType === 'door' || newType === 'drawer') {
+                        mod.type = newType;
+                        if (newType === 'drawer') {
+                            const h = Number(layer.height) || 270;
+                            mod.drawerLayout = h <= 180 ? '1' : (mod.drawerLayout || '2-equal');
+                        } else {
+                            delete mod.drawerLayout;
+                        }
+                        refreshAll(model, 'romp');
+                    }
+                });
+            });
+
+            document.querySelectorAll('.mod-drawer-layout-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const layout = btn.dataset.layout;
+                    if (layout) {
+                        mod.type = 'drawer';
+                        mod.drawerLayout = layout;
+                        refreshAll(model, 'romp');
+                    }
+                });
+            });
+
             document.querySelectorAll('.mod-width-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     const newW = parseInt(btn.dataset.width, 10);
@@ -1275,6 +1610,14 @@ function bindControlEvents(model) {
                 });
             }
 
+            const generateSchemeBtn = document.getElementById('generateColorSchemeBtn');
+            if (generateSchemeBtn) {
+                generateSchemeBtn.addEventListener('click', () => {
+                    generateHarmoniousColorScheme(model);
+                    refreshAll(model, 'romp');
+                });
+            }
+
             const fillRemnantBtn = document.getElementById('fillRemnantMixBtn');
             if (fillRemnantBtn) {
                 fillRemnantBtn.addEventListener('click', () => {
@@ -1344,150 +1687,94 @@ async function handleModelSelection() {
 function initSettings(model) {
     const accordions = {};
     const totalH = getTotalCabinetHeightMm(model);
+    const activeSystem = getCabinetSystem(model);
 
-    // 1. Kast & schijven
-    const shelfSwatchesHtml = (ALLCOLORS?.shelfColors || [])
-        .map((c) => {
-            const active = model.shelfColor?.id === c.id;
-            return /*html*/ `
-                <button type="button"
-                    class="btn p-0 border-0 d-flex flex-column align-items-center shelf-color-btn"
-                    data-shelf-id="${c.id}"
-                    title="${c.name}"
-                    style="width: 72px;">
-                    <span class="rounded-circle d-inline-block"
-                        style="width: 36px; height: 36px; background-color: #${c.hex}; border: ${active ? '3px solid #111' : '1px solid #bbb'}; box-shadow: ${active ? '0 0 0 2px #fff inset' : 'none'};">
-                    </span>
-                    <span class="mt-1 text-center" style="font-size: 11px; line-height: 1.15; font-weight: ${active ? '600' : '400'};">${c.name}</span>
-                </button>
-            `;
+    // 0. Type & afmeting — helemaal bovenaan
+    const cabinetWidthBtns = [900, 1200, 1500, 1800, 2100]
+        .map((w) => {
+            const active = Number(model.width) === w;
+            return `<button type="button" class="btn rounded-0 px-3 cabinet-width-btn ${active ? 'btn-dark' : 'btn-outline-dark'}" data-width="${w}">${w}</button>`;
         })
         .join('');
 
-    accordions.kast = {
-        title: 'kast & schijven',
-        options: ['cabinetSize', 'shelfColor'],
+    accordions.type = {
+        title: 'type & afmeting',
+        options: ['cabinetSystem', 'cabinetMount', 'cabinetSize'],
         display: 'd-block',
         displayTitle: false,
         code: /*html*/ `
             <div class="pb-3">
-                <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="fw-medium">Breedte schijven</span>
-                    <span id="cabinetWidthValue" class="badge bg-dark rounded-0">${model.width} mm</span>
+                <div class="mb-3">
+                    <div class="text-muted mb-1" style="font-size: 12px;">plaatsing</div>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Plaatsing">
+                        <button type="button"
+                            class="btn rounded-0 cabinet-mount-btn ${!model.floating ? 'btn-dark' : 'btn-outline-dark'}"
+                            data-mount="staand">staand</button>
+                        <button type="button"
+                            class="btn rounded-0 cabinet-mount-btn ${model.floating ? 'btn-dark' : 'btn-outline-dark'}"
+                            data-mount="hangend">hangend</button>
+                    </div>
                 </div>
-                <input type="range" class="form-range" id="cabinetWidth" min="900" max="2400" step="300" value="${model.width}">
-                <div class="d-flex justify-content-between text-muted" style="font-size: 10px; margin-top: -6px;">
-                    <span>900</span>
-                    <span>1200</span>
-                    <span>1500</span>
-                    <span>1800</span>
-                    <span>2100</span>
-                    <span>2400</span>
+                <div class="mb-3">
+                    <div class="text-muted mb-1" style="font-size: 12px;">fronttype</div>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Fronttype">
+                        <button type="button"
+                            class="btn rounded-0 cabinet-system-btn ${activeSystem === 'sliding' ? 'btn-dark' : 'btn-outline-dark'}"
+                            data-system="sliding">schuifpanelen</button>
+                        <button type="button"
+                            class="btn rounded-0 cabinet-system-btn ${activeSystem === 'door_drawer' ? 'btn-dark' : 'btn-outline-dark'}"
+                            data-system="door_drawer">deuren en lades</button>
+                    </div>
                 </div>
-
-                <div class="d-flex gap-3 mt-3 text-muted" style="font-size: 12px;">
-                    <span>Totale hoogte: <strong class="text-dark">${totalH} mm</strong></span>
-                    <span>Diepte: <strong class="text-dark">${model.depth} mm</strong></span>
-                    <span>Schijven: <strong class="text-dark">${model.shelfThickness} mm</strong></span>
+                <div class="mb-3">
+                    <div class="text-muted mb-1" style="font-size: 12px;">breedte</div>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Kastbreedte in mm">
+                        ${cabinetWidthBtns}
+                    </div>
                 </div>
-
-                <div class="mt-3 pt-3 border-top">
-                    <div class="form-check form-switch mb-2">
-                        <input class="form-check-input" type="checkbox" role="switch" id="shelfOverhangToggle" ${model.shelfOverhang ? 'checked' : ''}>
-                        <label class="form-check-label fw-medium" for="shelfOverhangToggle">
-                            Schijven 2 cm laten uitsteken <span class="text-muted fw-normal" style="font-size: 11px;">(${model.shelfOverhang ? (model.verticalShelves ? 'voorzijde kader +20 mm' : 'voor- & zijkanten +20 mm') : 'gelijk met de kast'})</span>
-                        </label>
+                <div class="d-flex gap-3">
+                    <div>
+                        <div class="text-muted mb-1" style="font-size: 12px;">hoogte</div>
+                        <button type="button" class="btn btn-sm rounded-0 px-3" disabled style="background-color: #e9ecef; color: #495057; border: 1px solid #ced4da; opacity: 1; cursor: default;">${totalH} mm</button>
                     </div>
-                    <div class="form-check form-switch mb-2">
-                        <input class="form-check-input" type="checkbox" role="switch" id="verticalShelvesToggle" ${model.verticalShelves ? 'checked' : ''}>
-                        <label class="form-check-label fw-medium" for="verticalShelvesToggle">
-                            Schijven ook verticaal toepassen <span class="text-muted fw-normal" style="font-size: 11px;">(${model.verticalShelves ? 'omlopend kader aan buitenzijde' : 'meegekleurde 18 mm zijpaneeltjes'})</span>
-                        </label>
-                    </div>
-                    <div class="form-check form-switch mb-3">
-                        <input class="form-check-input" type="checkbox" role="switch" id="floatingToggle" ${model.floating ? 'checked' : ''}>
-                        <label class="form-check-label fw-medium" for="floatingToggle">
-                            Zwevend aan de wand <span class="text-muted fw-normal" style="font-size: 11px;">(${model.floating ? 'wandmontage zonder plint' : 'staand op terugliggende plint'})</span>
-                        </label>
-                    </div>
-                    <div class="form-check form-switch mb-3">
-                        <input class="form-check-input" type="checkbox" role="switch" id="stylingToggle" ${model.showStyling !== false ? 'checked' : ''}>
-                        <label class="form-check-label fw-medium" for="stylingToggle">
-                            Styling tonen <span class="text-muted fw-normal" style="font-size: 11px;">(boeken &amp; vaas op/in de kast)</span>
-                        </label>
-                    </div>
-                    <div class="mt-3 pt-3 border-top">
-                        <div class="fw-medium mb-2">Kleur horizontale schijven <span class="text-muted fw-normal" style="font-size: 11px;">(geldt voor alle schijven)</span></div>
-                    <div class="d-flex flex-wrap gap-2">
-                        ${shelfSwatchesHtml}
+                    <div>
+                        <div class="text-muted mb-1" style="font-size: 12px;">diepte</div>
+                        <button type="button" class="btn btn-sm rounded-0 px-3" disabled style="background-color: #e9ecef; color: #495057; border: 1px solid #ced4da; opacity: 1; cursor: default;">${model.depth} mm</button>
                     </div>
                 </div>
             </div>
         `
     };
 
-    // 2. Lagen & rompen (rendered top-to-bottom to match 3D stack)
+    // 1. Laagindeling (rendered top-to-bottom to match 3D stack)
     const layersHtml = [...model.layers]
         .map((layer, index) => ({ layer, index }))
         .reverse()
         .map(({ layer, index }) => {
-            const usedW = getLayerUsedWidth(layer);
-            const freeW = model.width - usedW;
-
             const heightBtns = LAYER_HEIGHTS.map((h) => {
                 const active = Number(layer.height) === h;
-                return `<button type="button" class="btn btn-sm rounded-0 py-0 px-2 layer-height-btn ${active ? 'btn-dark' : 'btn-outline-secondary'}" data-layer-index="${index}" data-height="${h}" style="font-size: 11px;">${h}</button>`;
+                return `<button type="button" class="btn rounded-0 px-3 layer-height-btn ${active ? 'btn-dark' : 'btn-outline-dark'}" data-layer-index="${index}" data-height="${h}">${h}</button>`;
             }).join('');
 
-            const moduleChips = (layer.modules || [])
-                .map((mod, mi) => {
-                    const isSelected =
-                        SELECTED_MODULE &&
-                        SELECTED_MODULE.layerIndex === index &&
-                        SELECTED_MODULE.moduleIndex === mi;
-                    const pct = Math.max(12, Math.round((mod.width / model.width) * 100));
-                    const swatchBg = mod.type === 'open' ? '#F7F7F5' : `#${mod.frontColor?.hex || 'D6C7B2'}`;
-                    const swatchBorder = mod.type === 'open' ? '1px dashed #888' : '1px solid rgba(0,0,0,0.2)';
-                    return /*html*/ `
-                        <button type="button"
-                            class="btn btn-sm rounded-0 text-start p-1 module-chip-btn"
-                            data-layer-index="${index}"
-                            data-module-index="${mi}"
-                            style="flex: ${pct} 1 0; min-width: 54px; border: ${isSelected ? '2px solid #111' : '1px solid #ccc'}; background: ${isSelected ? '#f0f0ee' : '#fff'}; font-size: 11px; line-height: 1.2;">
-                            <div class="d-flex align-items-center gap-1">
-                                <span style="width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; background: ${swatchBg}; border: ${swatchBorder};"></span>
-                                <span class="fw-medium text-truncate">${getModuleTypeLabel(mod)}</span>
-                            </div>
-                            <div class="text-muted" style="font-size: 10px;">${mod.width} mm</div>
-                        </button>
-                    `;
-                })
-                .join('');
-
-            const canAddModule = (layer.modules || []).length < Math.floor(model.width / MIN_MODULE_WIDTH);
-
             return /*html*/ `
-                <div class="border p-2 mb-2 bg-white">
-                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-2">
-                        <div class="fw-medium" style="font-size: 13px;">
-                            Laag ${index + 1}
-                            <span class="text-muted fw-normal" style="font-size: 11px;">(${(layer.modules || []).length} rompen · ${usedW} mm)</span>
+                <div class="mb-3">
+                    <div class="d-flex align-items-end gap-2 flex-wrap">
+                        <div>
+                            <div class="text-muted mb-1" style="font-size: 12px;">hoogte laag ${index + 1}</div>
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Hoogte laag ${index + 1}">
+                                ${heightBtns}
+                            </div>
                         </div>
-                        <div class="d-flex align-items-center gap-1">
-                            <span class="text-muted me-1" style="font-size: 11px;">Hoogte:</span>
-                            <div class="btn-group btn-group-sm" role="group">${heightBtns}</div>
-                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-0 py-0 px-1 layer-move-up-btn" data-layer-index="${index}" ${index === model.layers.length - 1 ? 'disabled' : ''} title="Naar boven" style="font-size: 11px;">↑</button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary rounded-0 py-0 px-1 layer-move-down-btn" data-layer-index="${index}" ${index === 0 ? 'disabled' : ''} title="Naar beneden" style="font-size: 11px;">↓</button>
-                            <button type="button" class="btn btn-sm btn-outline-danger rounded-0 py-0 px-1 layer-delete-btn" data-layer-index="${index}" ${model.layers.length <= 1 ? 'disabled' : ''} title="Verwijder laag" style="font-size: 11px;">×</button>
+                        <div>
+                            <div class="text-muted mb-1" style="font-size: 12px;">wissel laag</div>
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Verplaats laag ${index + 1}">
+                                <button type="button" class="btn btn-outline-dark rounded-0 px-2 layer-move-up-btn" data-layer-index="${index}" ${index === model.layers.length - 1 ? 'disabled' : ''} title="Naar boven">↑</button>
+                                <button type="button" class="btn btn-outline-dark rounded-0 px-2 layer-move-down-btn" data-layer-index="${index}" ${index === 0 ? 'disabled' : ''} title="Naar beneden">↓</button>
+                            </div>
                         </div>
-                    </div>
-
-                    <div class="d-flex gap-1 mb-2">
-                        ${moduleChips}
-                    </div>
-
-                    <div class="d-flex justify-content-end">
-                        <button type="button" class="btn btn-sm btn-outline-dark rounded-0 py-0 px-2 add-module-btn" data-layer-index="${index}" ${canAddModule ? '' : 'disabled'} style="font-size: 11px;">+ Extra romp</button>
+                        <div>
+                            <button type="button" class="btn btn-sm btn-danger rounded-0 px-3 layer-delete-btn" data-layer-index="${index}" ${model.layers.length <= 1 ? 'disabled' : ''} title="Verwijder laag">×</button>
+                        </div>
                     </div>
                 </div>
             `;
@@ -1495,23 +1782,22 @@ function initSettings(model) {
         .join('');
 
     accordions.lagen = {
-        title: 'lagen & rompen',
+        title: 'laagindeling',
         options: ['layersSummary'],
         display: 'd-block',
         displayTitle: false,
         code: /*html*/ `
             <div class="pb-3">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="text-muted" style="font-size: 12px;">Klik op een romp (hier of in 3D) om te bewerken.</span>
-                    <button type="button" id="addLayerBtn" class="btn btn-sm btn-dark rounded-0" ${model.layers.length >= 8 ? 'disabled' : ''}>+ Laag toevoegen</button>
+                <div class="mb-3">
+                    <button type="button" id="addLayerBtn" class="btn btn-sm btn-dark rounded-0 px-3" ${model.layers.length >= (model.floating ? 3 : 6) ? 'disabled' : ''}>+ laag toevoegen</button>
                 </div>
                 ${layersHtml}
             </div>
         `
     };
 
-    // 3. Selected module inspector
-    let modCode = '<div class="pb-3 text-muted small">Selecteer eerst een romp in het 3D-model of onder "lagen & rompen".</div>';
+    // 3. Selected module inspector (vakvulling)
+    let modCode = '<div class="pb-3 text-muted" style="font-size: 12px;">selecteer een front door in de 3d op een rondje te klikken</div>';
     if (SELECTED_MODULE) {
         const layer = model.layers[SELECTED_MODULE.layerIndex];
         const mod = layer?.modules?.[SELECTED_MODULE.moduleIndex];
@@ -1522,7 +1808,13 @@ function initSettings(model) {
                 const active = Number(mod.width) === w;
                 const reachable = active || canResizeModuleReachably(layer, SELECTED_MODULE.moduleIndex, w, model);
                 const titleAttr = reachable ? '' : ' title="Dit paneel kan op deze plek niet volledig openschuiven"';
-                return `<button type="button" class="btn btn-sm rounded-0 mod-width-btn ${active ? 'btn-dark' : 'btn-outline-dark'}" data-width="${w}" ${reachable ? '' : 'disabled'}${titleAttr}>${w} mm</button>`;
+                const btnClass = !reachable
+                    ? 'btn-light text-muted'
+                    : active
+                        ? 'btn-dark'
+                        : 'btn-outline-dark';
+                const disStyle = !reachable ? ' style="background-color: #e9ecef; color: #8c939a; border-color: #ced4da; opacity: 1;"' : '';
+                return `<button type="button" class="btn rounded-0 px-3 mod-width-btn ${btnClass}" data-width="${w}"${disStyle} ${reachable ? '' : 'disabled'}${titleAttr}>${w}</button>`;
             }).join('');
 
             const activeMat = getActiveFrontMaterial(model);
@@ -1568,46 +1860,40 @@ function initSettings(model) {
             const hasActiveRemnants = [...baseList, ...specialsList].some((c) => Boolean(c.remnant));
 
             const colorSection = /*html*/ `
-                        <div class="mt-3 pt-3 border-top">
-                            <div class="mb-2">
-                                <div class="text-muted mb-1" style="font-size: 12px;">Basismateriaal frontjes (hele kast — basismaterialen worden niet gemixt):</div>
-                                <div class="d-flex flex-wrap gap-1" role="group">
-                                    <button type="button" class="btn btn-sm rounded-0 front-material-btn ${activeMat === 'fenix' ? 'btn-dark' : 'btn-outline-dark'}" data-material="fenix">FENIX NTM</button>
-                                    <button type="button" class="btn btn-sm rounded-0 front-material-btn ${activeMat === 'forbo' ? 'btn-dark' : 'btn-outline-dark'}" data-material="forbo">Forbo Linoleum</button>
-                                    <button type="button" class="btn btn-sm rounded-0 front-material-btn ${activeMat === 'arpa' ? 'btn-dark' : 'btn-outline-dark'}" data-material="arpa">Arpa HPL</button>
-                                    <button type="button" class="btn btn-sm rounded-0 front-material-btn ${activeMat === 'pfleiderer' ? 'btn-dark' : 'btn-outline-dark'}" data-material="pfleiderer">Pfleiderer</button>
+                        <div class="mt-3">
+                            <div class="mb-3">
+                                <div class="text-muted mb-1" style="font-size: 12px;">materiaal</div>
+                                <div class="btn-group btn-group-sm" role="group" aria-label="Basismateriaal frontjes">
+                                    <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'fenix' ? 'btn-dark' : 'btn-outline-dark'}" data-material="fenix">fenix</button>
+                                    <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'forbo' ? 'btn-dark' : 'btn-outline-dark'}" data-material="forbo">forbo</button>
+                                    <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'arpa' ? 'btn-dark' : 'btn-outline-dark'}" data-material="arpa">arpa</button>
+                                    <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'pfleiderer' ? 'btn-dark' : 'btn-outline-dark'}" data-material="pfleiderer">pfleiderer</button>
                                 </div>
                             </div>
 
-                            <div class="mt-3">
-                                <div class="fw-medium mb-2" style="font-size: 13px;">
-                                    ${FRONT_MATERIAL_META[activeMat]?.label || 'FENIX NTM'}
-                                    <span class="fw-normal text-muted" style="font-size: 11px;">(${FRONT_MATERIAL_META[activeMat]?.desc || ''})</span>
-                                </div>
-                                <div class="d-flex flex-wrap gap-2 mb-3">
-                                    ${baseSwatches}
-                                </div>
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                ${baseSwatches}
                             </div>
 
-                            <div class="mt-2 pt-2 border-top">
-                                <div class="fw-medium mb-1" style="font-size: 13px;">
-                                    Specials
-                                    <span class="fw-normal text-muted" style="font-size: 11px;">(Kvadrat stof, geribbeld hout &amp; metaal — vrij te combineren)</span>
-                                </div>
+                            <div class="mt-2">
+                                <div class="text-muted mb-2" style="font-size: 12px;">specials</div>
                                 <div class="d-flex flex-wrap gap-2 mb-3">
                                     ${specialSwatches}
                                 </div>
                             </div>
 
                             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                <span class="text-muted" style="font-size: 12px;">Gekozen: <strong class="text-dark">${mod.frontColor?.name || ''}</strong>${isFrontColorInRemnantStock(mod.frontColor) ? ` <span class="badge rounded-0" style="background:#2e6b47;font-weight:500;">Restpartij -€${REMNANT_DISCOUNT_PER_PANEL}</span>` : ''}</span>
+                                <span class="text-muted" style="font-size: 12px;">gekozen: <strong class="text-dark">${(mod.frontColor?.name || '').toLowerCase()}</strong>${isFrontColorInRemnantStock(mod.frontColor) ? ` <span class="badge rounded-0" style="background:#2e6b47;font-weight:500;">restpartij -€${REMNANT_DISCOUNT_PER_PANEL}</span>` : ''}</span>
                                 <div class="d-flex gap-1 flex-wrap">
                                     <button type="button" id="applyFrontColorAllBtn" class="btn btn-sm btn-outline-dark rounded-0">
-                                        Pas toe op alle frontjes
+                                        pas toe op alle frontjes
+                                    </button>
+                                    <button type="button" id="generateColorSchemeBtn" class="btn btn-sm btn-dark rounded-0">
+                                        genereer kleurstelling
                                     </button>
                                     ${hasActiveRemnants ? `
                                     <button type="button" id="fillRemnantMixBtn" class="btn btn-sm rounded-0" style="border: 1px solid #2e6b47; color: #2e6b47; background: #f2f8f4;" title="Vul alle schuifpanelen met beschikbare reststukken voor maximale korting">
-                                        ♻ Circulaire restpartij-mix
+                                        ♻ circulaire restpartij-mix
                                     </button>
                                     ` : ''}
                                 </div>
@@ -1615,21 +1901,56 @@ function initSettings(model) {
                         </div>
                     `;
 
+            const layerHNum = Number(layer.height) || 270;
+            let doorDrawerControls = '';
+            if (activeSystem === 'door_drawer') {
+                let drawerLayoutHtml = '';
+                if (mod.type === 'drawer' && layerHNum >= 270) {
+                    const layoutOpts = [
+                        { id: '1', label: '1 lade' },
+                        { id: '2-equal', label: '2 gelijke lades' }
+                    ];
+                    if (layerHNum >= 360) {
+                        layoutOpts.push(
+                            { id: '2-asym', label: '1 hoog + 1 laag' },
+                            { id: '3-equal', label: '3 gelijke lades' }
+                        );
+                    }
+                    const activeLayout = mod.drawerLayout || '1';
+                    drawerLayoutHtml = /*html*/ `
+                        <div class="mt-3">
+                            <div class="text-muted mb-1" style="font-size: 12px;">lade-indeling</div>
+                            <div class="btn-group btn-group-sm" role="group">
+                                ${layoutOpts.map((o) => `<button type="button" class="btn rounded-0 mod-drawer-layout-btn ${activeLayout === o.id ? 'btn-dark' : 'btn-outline-dark'}" data-layout="${o.id}">${o.label}</button>`).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                doorDrawerControls = /*html*/ `
+                    <div class="mt-3">
+                        <div class="text-muted mb-1" style="font-size: 12px;">type</div>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn rounded-0 mod-type-btn ${mod.type === 'door' ? 'btn-dark' : 'btn-outline-dark'}" data-type="door">${Number(mod.width) >= 600 ? 'dubbele deur' : 'deur'}</button>
+                            <button type="button" class="btn rounded-0 mod-type-btn ${mod.type === 'drawer' ? 'btn-dark' : 'btn-outline-dark'}" data-type="drawer">lade</button>
+                        </div>
+                    </div>
+                    ${drawerLayoutHtml}
+                `;
+            }
+
             modCode = /*html*/ `
                 <div class="pb-3">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="fw-medium">Laag ${SELECTED_MODULE.layerIndex + 1} · Romp ${SELECTED_MODULE.moduleIndex + 1} <span class="text-muted fw-normal">(${layer.height} mm hoog)</span></span>
-                        <div class="d-flex gap-1">
-                            <button type="button" id="modMoveLeftBtn" class="btn btn-sm btn-outline-secondary rounded-0 py-0 px-2" ${SELECTED_MODULE.moduleIndex === 0 ? 'disabled' : ''} title="Naar links">←</button>
-                            <button type="button" id="modMoveRightBtn" class="btn btn-sm btn-outline-secondary rounded-0 py-0 px-2" ${SELECTED_MODULE.moduleIndex >= layer.modules.length - 1 ? 'disabled' : ''} title="Naar rechts">→</button>
-                            <button type="button" id="modDeleteBtn" class="btn btn-sm btn-outline-danger rounded-0 py-0 px-2" ${canDeleteMod ? '' : 'disabled'} title="${canDeleteMod ? 'Verwijder romp (buren vullen de ruimte op)' : 'Minimaal aantal rompen voor deze kastbreedte'}">Verwijder</button>
+                    <div class="text-muted mb-3" style="font-size: 12px;">selecteer een front door in de 3d op een rondje te klikken</div>
+
+                    <div>
+                        <div class="text-muted mb-1" style="font-size: 12px;">breedte</div>
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Breedte front">
+                            ${widthBtns}
                         </div>
                     </div>
 
-                    <div class="mt-2">
-                        <div class="text-muted mb-1" style="font-size: 12px;">Breedte schuifpaneel &amp; romp (3-rails systeem):</div>
-                        <div class="d-flex gap-2">${widthBtns}</div>
-                    </div>
+                    ${doorDrawerControls}
 
                     ${colorSection}
                 </div>
@@ -1638,11 +1959,41 @@ function initSettings(model) {
     }
 
     accordions.romp = {
-        title: 'geselecteerde romp',
+        title: 'vakvulling',
         options: ['selectedModule'],
         display: 'd-block',
         displayTitle: false,
         code: modCode
+    };
+
+    // 4. Framekleur — helemaal onderaan
+    const shelfSwatchesHtml = (ALLCOLORS?.shelfColors || [])
+        .map((c) => {
+            const active = model.shelfColor?.id === c.id;
+            return /*html*/ `
+                <button type="button"
+                    class="btn p-0 border-0 shelf-color-btn"
+                    data-shelf-id="${c.id}"
+                    title="${c.name}"
+                    style="width: 34px; height: 34px; border-radius: 50%; background-color: #${c.hex}; border: ${active ? '3px solid #111' : '1px solid #bbb'} !important; box-shadow: ${active ? '0 0 0 2px #fff inset' : 'none'};">
+                </button>
+            `;
+        })
+        .join('');
+
+    accordions.kast = {
+        title: 'framekleur',
+        options: ['shelfColor'],
+        display: 'd-block',
+        displayTitle: false,
+        code: /*html*/ `
+            <div class="pb-3">
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    ${shelfSwatchesHtml}
+                </div>
+                <div class="text-muted" style="font-size: 12px;">gekozen: <strong class="text-dark">${(model.shelfColor?.name || 'crèmewit').toLowerCase()}</strong></div>
+            </div>
+        `
     };
 
     return { accordions };

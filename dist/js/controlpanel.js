@@ -207,6 +207,10 @@ function controlPanel(settings, allModels, containerElem, expandedLayer) {
         .accordion-text span:not(:empty) ~ span:not(:empty)::before {
             content: "| ";
         }
+        #accordion .accordion-button[aria-expanded="true"] .accordion-text,
+        #accordion .accordion-button:not(.collapsed) .accordion-text {
+            display: none !important;
+        }
         #featuredModels .carousel-control-prev,
         #featuredModels .carousel-control-next {
             position: static !important;
@@ -317,6 +321,7 @@ function controlPanel(settings, allModels, containerElem, expandedLayer) {
     for (const name in settings["accordions"]) {
         controlPanel_addLayer(name, settings, !(expandedLayer && name == expandedLayer));
     }
+    showSelected(false);
 }
 
 function setCarouselActive(slide) {

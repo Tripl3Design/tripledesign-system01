@@ -22,7 +22,7 @@ function pricing(model) {
 
     // Horizontale 12mm schijven (met of zonder tussenschijven): €45 per strekkende meter
     const shelfCount = layers.length + 1;
-    totalPrice += shelfCount * (widthMm / 1000) * 45 + (model.shelfOverhang ? shelfCount * 10 : 0);
+    totalPrice += shelfCount * (widthMm / 1000) * 45;
 
     // Rompen per laag (180 / 270 / 360 mm hoog × 300 / 450 / 600 mm breed)
     const heightFactorMap = { 180: 0.8, 270: 1.0, 360: 1.25 };
@@ -123,11 +123,12 @@ function flattenConfigForOrder(model) {
     const flatConfig = {};
     const totalH = getSystem01HeightMm(model);
 
+    flatConfig['Systeem'] = model.cabinetSystem === 'door_drawer' ? 'Deuren & lades' : 'Schuifpanelen (3-rail)';
     flatConfig['Breedte'] = `${model.width} mm`;
     flatConfig['Hoogte'] = `${totalH} mm`;
     flatConfig['Diepte'] = `${model.depth} mm`;
     const shelfCount = (model.layers?.length || 0) + 1;
-    flatConfig['Schijven (18 mm)'] = `${shelfCount} stuks (${model.shelfOverhang ? '2 cm uitstekend' : 'gelijk met de kast'}${model.verticalShelves ? ', incl. verticale zijschijven' : ''}) · ${model.shelfColor?.name || 'Bianco Kos'}`;
+    flatConfig['Frame (18 mm)'] = `Rondom (${shelfCount} schijven + zijpanelen) · ${model.shelfColor?.name || 'Crèmewit'}`;
     flatConfig['Onderstel'] = model.floating ? 'Zwevend (wandmontage)' : 'Terugliggende plint (40 mm)';
     const matLabels = { fenix: 'FENIX NTM', forbo: 'Forbo Linoleum', arpa: 'Arpa HPL', pfleiderer: 'Pfleiderer XTreme Matt' };
     flatConfig['Basismateriaal frontjes'] = matLabels[model.frontMaterial] || 'FENIX NTM';
@@ -141,7 +142,13 @@ function flattenConfigForOrder(model) {
         const modsText = (layer.modules || [])
             .map((m) => {
                 const colorNl = m.frontColor?.name ? ` (${m.frontColor.name})` : '';
-                return `Schuifpaneel ${m.width}mm${colorNl}`;
+                const typeNl =
+                    m.type === 'door'
+                        ? (Number(m.width) >= 600 ? 'Dubbele deur' : 'Deur')
+                        : m.type === 'drawer'
+                            ? (m.drawerLayout === '3-equal' ? '3 lades' : m.drawerLayout === '2-asym' ? '2 lades (hoog/laag)' : m.drawerLayout === '2-equal' ? '2 lades' : 'Lade')
+                            : 'Schuifpaneel';
+                return `${typeNl} ${m.width}mm${colorNl}`;
             })
             .join(', ');
         flatConfig[`Laag ${idx + 1} (${layer.height} mm)`] = modsText || 'Leeg';
