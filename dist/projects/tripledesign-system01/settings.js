@@ -1152,21 +1152,55 @@ async function downloadPdf() {
 }
 window.downloadPdf = downloadPdf;
 
-async function buildShareableUrl(model) {
+async function captureCompactShareThumb() {
+    try {
+        if (!mainModule?.captureScreenshot) return null;
+        const { dataURL } = mainModule.captureScreenshot();
+        if (!dataURL) return null;
+        return await new Promise((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+                const size = 600;
+                const c = document.createElement('canvas');
+                c.width = size;
+                c.height = size;
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#e2dfd8';
+                ctx.fillRect(0, 0, size, size);
+                ctx.drawImage(img, 0, 0, size, size);
+                resolve(c.toDataURL('image/jpeg', 0.82));
+            };
+            img.onerror = () => resolve(null);
+            img.src = dataURL;
+        });
+    } catch {
+        return null;
+    }
+}
+
+async function buildShareableUrl(model, includeThumb = false) {
     const baseUrl = window.location.origin + window.location.pathname;
+    const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
     const cleanModel = JSON.parse(JSON.stringify(model));
     try {
         if (window.addDoc && window.collection && window.db && window.serverTimestamp) {
-            const savePromise = window.addDoc(window.collection(window.db, 'clientModels'), {
+            const payload = {
                 brand: brand,
                 product: product,
                 from: document.referrer || '',
                 model: cleanModel,
                 timestamp: window.serverTimestamp()
-            });
+            };
+            if (includeThumb) {
+                const thumb = await captureCompactShareThumb();
+                if (thumb && thumb.length < 280000) payload.thumb = thumb;
+            }
+            const savePromise = window.addDoc(window.collection(window.db, 'clientModels'), payload);
             const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error('Firestore timeout')), 6000));
             const docRef = await Promise.race([savePromise, timeoutPromise]);
-            return `${baseUrl}?fsid=${encodeURIComponent(docRef.id)}`;
+            return isLocal
+                ? `${baseUrl}?fsid=${encodeURIComponent(docRef.id)}`
+                : `${window.location.origin}/s/${encodeURIComponent(docRef.id)}`;
         }
     } catch (dbErr) {
         console.warn('Firestore save skipped during share, using inline link:', dbErr);
@@ -1177,7 +1211,7 @@ async function buildShareableUrl(model) {
 async function shareWithWhatsApp() {
     try {
         if (!FEATUREDMODEL) return;
-        const url = await buildShareableUrl(FEATUREDMODEL);
+        const url = await buildShareableUrl(FEATUREDMODEL, true);
         const shareText = `Bekijk mijn System01 kastontwerp: ${url}`;
 
         // Use native share sheet on mobile/tablet when supported

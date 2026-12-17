@@ -6,6 +6,22 @@
     "source": "functions"
   },
   "hosting": {
+    "rewrites": [
+      {
+        "source": "/s/**",
+        "function": {
+          "functionId": "sharePage",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/s-img/**",
+        "function": {
+          "functionId": "shareImage",
+          "region": "us-central1"
+        }
+      }
+    ],
     "headers": [
       {
         "source": "**/*.@(js|json|html)",

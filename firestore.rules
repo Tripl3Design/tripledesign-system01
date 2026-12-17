@@ -7,7 +7,8 @@ service cloud.firestore {
       allow list: if false;
       // Anyone can save a new cabinet configuration snapshot (immutable once created)
       allow create: if request.resource.data.keys().hasAll(['brand', 'product', 'model'])
-                    && request.resource.data.model is map;
+                    && request.resource.data.model is map
+                    && (!('thumb' in request.resource.data) || (request.resource.data.thumb is string && request.resource.data.thumb.size() < 300000));
       allow update, delete: if false;
     }
 
