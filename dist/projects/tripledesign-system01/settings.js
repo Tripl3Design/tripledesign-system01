@@ -8,20 +8,28 @@ let mainModule = null;
 
 // Currently selected module: { layerIndex, moduleIndex }
 let SELECTED_MODULE = { layerIndex: 0, moduleIndex: 0 };
+let ACTIVE_FRONT_TAB = null;
+let LAST_SELECTED_KEY = '';
 
 const LAYER_HEIGHTS = [180, 270, 360];
-const MODULE_WIDTHS = [300, 450, 600];
-const MODULE_STEP = 150;
-const MIN_MODULE_WIDTH = 300;
-const MAX_MODULE_WIDTH = 600;
+const BAY_WIDTH = 540;
+const MODULE_WIDTHS = [270, 405, 540];
+const MODULE_STEP = 135;
+const MIN_MODULE_WIDTH = 270;
+const MAX_MODULE_WIDTH = 540;
+
+function getBaseHeightMm(model) {
+    if (model?.floating) return 0;
+    return model?.baseType === 'high' ? 200 : 120;
+}
 
 function getTotalCabinetHeightMm(model) {
-    const plinth = model.floating ? 0 : Number(model.plinthHeight ?? 40);
-    const shelfT = Number(model.shelfThickness ?? 18);
+    const baseH = getBaseHeightMm(model);
+    const shelfT = Number(model.shelfThickness ?? 19);
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const layersHeight = layers.reduce((sum, l) => sum + (Number(l.height) || 270), 0);
     const shelfCount = layers.length + 1;
-    return plinth + shelfCount * shelfT + layersHeight;
+    return baseH + shelfCount * shelfT + layersHeight;
 }
 
 function getLayerUsedWidth(layer) {
@@ -62,7 +70,6 @@ function isFrontColorInRemnantStock(frontColor) {
     const fin = frontColor.finish || '';
     const pools = [
         ...(ALLCOLORS.fenix || []),
-        ...(ALLCOLORS.forbo || []),
         ...(ALLCOLORS.arpa || []),
         ...(ALLCOLORS.pfleiderer || []),
         ...(ALLCOLORS.specials || [])
@@ -130,10 +137,9 @@ function updateSustainabilityBadge(model) {
 }
 
 const FRONT_MATERIAL_META = {
-    fenix: { label: 'FENIX NTM', desc: 'ultra-mat, fluweelzacht' },
-    forbo: { label: 'Forbo Linoleum', desc: 'natuurlijk mat met fijne structuur' },
-    arpa: { label: 'Arpa HPL', desc: 'zijdemat HPL, sterk & goed verkrijgbaar' },
-    pfleiderer: { label: 'Pfleiderer', desc: 'XTreme Matt / Duropal, anti-fingerprint' }
+    fenix: { label: 'fenix', full: 'FENIX NTM', desc: 'ultra-mat, fluweelzacht, anti-fingerprint · 8 mm' },
+    arpa: { label: 'arpa', full: 'Arpa HPL', desc: 'zijdemat hogedruklaminaat, sterk & krasvast · 8 mm' },
+    pfleiderer: { label: 'pfleiderer', full: 'Pfleiderer XTreme Matt', desc: 'diepmat, anti-fingerprint, slijtvast · 8 mm' }
 };
 
 let lastColorRecipeIdx = -1;
@@ -263,7 +269,6 @@ function getActiveFrontMaterial(model) {
 }
 
 function getBasePaletteList(materialKey) {
-    if (materialKey === 'forbo') return ALLCOLORS?.forbo || [];
     if (materialKey === 'arpa') return ALLCOLORS?.arpa || [];
     if (materialKey === 'pfleiderer') return ALLCOLORS?.pfleiderer || [];
     return ALLCOLORS?.fenix || [];
@@ -308,11 +313,9 @@ function switchCabinetFrontMaterial(model, newMatKey) {
 }
 
 const WIDTH_PATTERNS = {
-    900:  [[450, 450], [300, 300, 300]],
-    1200: [[600, 600], [450, 300, 450]],
-    1500: [[600, 300, 600], [300, 450, 450, 300]],
-    1800: [[600, 600, 600], [450, 450, 450, 450]],
-    2100: [[600, 450, 450, 600], [450, 600, 600, 450]]
+    1080: [[540, 540], [270, 540, 270]],
+    1620: [[540, 540, 540], [405, 405, 405, 405]],
+    2160: [[540, 540, 540, 540], [405, 540, 270, 540, 405]]
 };
 
 function getSalesReadyWidths(totalWidthMm, layerIndex) {
@@ -320,10 +323,10 @@ function getSalesReadyWidths(totalWidthMm, layerIndex) {
     if (patterns) {
         return patterns[layerIndex % patterns.length];
     }
-    // Fallback: greedy fill with 600 / 450 / 300
+    // Fallback: greedy fill with 540 / 405 / 270
     const result = [];
     let rem = totalWidthMm;
-    for (const w of [600, 450, 300]) {
+    for (const w of [540, 405, 270]) {
         while (rem >= w) {
             result.push(w);
             rem -= w;
@@ -362,13 +365,8 @@ function collectLayerColorPalette(layer, model) {
     return palette;
 }
 
-function getCabinetSystem(model) {
-    if (model?.cabinetSystem === 'door_drawer') return 'door_drawer';
-    if (model?.cabinetSystem === 'sliding') return 'sliding';
-    const hasDoorOrDrawer = (model?.layers || []).some((l) =>
-        (l.modules || []).some((m) => m.type === 'door' || m.type === 'drawer')
-    );
-    return hasDoorOrDrawer ? 'door_drawer' : 'sliding';
+function getCabinetSystem() {
+    return 'sliding';
 }
 
 function defaultDoorDrawerModuleProps(layerHeightMm, idx, count) {
@@ -715,7 +713,7 @@ function resizeModuleInLayer(layer, targetIndex, newWidth, model) {
         }
 
         while (freed >= MIN_MODULE_WIDTH) {
-            const insertW = freed >= 600 ? 600 : freed >= 450 ? 450 : 300;
+            const insertW = freed >= 540 ? 540 : freed >= 405 ? 405 : 270;
             mods.splice(targetIndex + 1, 0, createAutoModule(insertW, layer, model));
             freed -= insertW;
         }
@@ -757,25 +755,25 @@ function deleteModuleInLayer(layer, deleteIndex) {
 
 function addModuleInLayer(layer, model) {
     const mods = layer.modules || [];
-    const maxCount = Math.floor((Number(model.width) || 1500) / MIN_MODULE_WIDTH);
+    const maxCount = Math.floor((Number(model.width) || 1620) / MIN_MODULE_WIDTH);
     if (mods.length >= maxCount) return -1;
 
-    // Option 1: split a 600mm module into 300 + 300
-    const idx600 = mods.findIndex((m) => m.width >= 600);
-    if (idx600 >= 0) {
-        mods[idx600].width -= MIN_MODULE_WIDTH;
-        const insertIdx = idx600 + 1;
+    // Option 1: split a 540mm module into 270 + 270
+    const idxMax = mods.findIndex((m) => m.width >= MAX_MODULE_WIDTH);
+    if (idxMax >= 0) {
+        mods[idxMax].width -= MIN_MODULE_WIDTH;
+        const insertIdx = idxMax + 1;
         mods.splice(insertIdx, 0, createAutoModule(MIN_MODULE_WIDTH, layer, model));
         return insertIdx;
     }
 
-    // Option 2: shrink two 450mm modules by 150mm each to make room for a 300mm module
-    const idx450s = [];
-    mods.forEach((m, i) => { if (m.width >= 450) idx450s.push(i); });
-    if (idx450s.length >= 2) {
-        mods[idx450s[0]].width -= MODULE_STEP;
-        mods[idx450s[1]].width -= MODULE_STEP;
-        const insertIdx = idx450s[0] + 1;
+    // Option 2: shrink two 405mm modules by 135mm each to make room for a 270mm module
+    const idxMid = [];
+    mods.forEach((m, i) => { if (m.width >= MIN_MODULE_WIDTH + MODULE_STEP) idxMid.push(i); });
+    if (idxMid.length >= 2) {
+        mods[idxMid[0]].width -= MODULE_STEP;
+        mods[idxMid[1]].width -= MODULE_STEP;
+        const insertIdx = idxMid[0] + 1;
         mods.splice(insertIdx, 0, createAutoModule(MIN_MODULE_WIDTH, layer, model));
         return insertIdx;
     }
@@ -783,9 +781,11 @@ function addModuleInLayer(layer, model) {
     return -1;
 }
 
-// Callback from 3D viewer when clicking a module
+// Callback from 3D viewer when clicking a module (only active when 'vakvulling' accordion is already open)
 window.onModuleSelectedFrom3D = function (layerIndex, moduleIndex) {
     if (!FEATUREDMODEL) return;
+    const rompCollapse = document.getElementById('body-romp');
+    if (!rompCollapse || !rompCollapse.classList.contains('show')) return;
     SELECTED_MODULE = { layerIndex, moduleIndex };
     updateControlPanel(FEATUREDMODEL, undefined, 'romp');
 };
@@ -827,9 +827,10 @@ function buildAiInteriorPrompt(model, styleKey, hasCustomRoom) {
         widthScaleCue = `Generous statement width of ${widthCm} cm (${widthM} m, comparable to a 3-seater sofa) — scale surrounding decor, floor planks, and wall proportions accordingly.`;
     }
 
+    const baseType = model?.baseType === 'high' ? 'high' : 'low';
     const mountDesc = isFloating
         ? `wall-mounted floating 26 cm above the floor (cabinet body is ${heightCm} cm tall; top edge sits at ${topHeightFromFloorCm} cm from the floor) with a realistic soft shadow on the wall and floor beneath it`
-        : `standing on the floor on its recessed 4 cm plinth (total height ${heightCm} cm from the floor)`;
+        : `standing on a minimalist architectural 19 mm cutout slab-leg base matching the cabinet frame material (${baseType === 'high' ? 20 : 12} cm tall legs, total height ${heightCm} cm from the floor) with realistic shadows beneath it`;
 
     const stylingCue = [
         'Editorial Dutch interior styling on & inside the cabinet (all strictly to real-world scale):',
@@ -841,7 +842,7 @@ function buildAiInteriorPrompt(model, styleKey, hasCustomRoom) {
         `EXACT REAL-WORLD DIMENSIONS: ${widthCm} cm wide (${widthM} m) × ${heightCm} cm tall × ${depthCm} cm deep, ${mountDesc}.`,
         heightScaleCue,
         widthScaleCue,
-        'Scale reference details: each horizontal shelf is slim (1.8 cm thick), each circular finger hole is small and fingertip-sized (2.6 cm diameter), and any nearby vase, book, plant, or wall baseboard (7–8 cm high) must match this exact real-world centimeter scale.',
+        'Scale reference details: each horizontal shelf is slim (1.9 cm thick), each circular finger hole is small and fingertip-sized (2.6 cm diameter), and any nearby vase, book, plant, or wall baseboard (7–8 cm high) must match this exact real-world centimeter scale.',
         stylingCue,
         'CRITICAL: Preserve the exact cabinet from the first reference image — keep its exact silhouette, proportions, layer heights, horizontal shelves, sliding front panels, circular finger holes, and exact colors/materials completely faithful and unchanged.',
         'Shoot with a professional 35mm architectural interior lens, crisp focus, natural shadows, realistic material reflections, zero grain.'
@@ -1201,7 +1202,7 @@ function syncRadioButtonsVisibility() {
 }
 
 function updateFeaturedModel(model) {
-    import('/projects/tripledesign-system01/threeModel.js?v=20261215q')
+    import('/projects/tripledesign-system01/threeModel.js?v=20261217z17')
         .then((main) => {
             const viewer = document.getElementById('modelviewer');
             if (!mainModule) {
@@ -1281,17 +1282,17 @@ function updateControlPanel(model, selectedLayer, expandedLayer) {
     if (selectedLayer !== undefined) {
         controlPanel_updateLayer(selectedLayer, settings);
     } else {
-        controlPanel(settings, ALLMODELS, elem, expandedLayer || 'lagen');
+        controlPanel(settings, ALLMODELS, elem, expandedLayer === undefined ? 'lagen' : expandedLayer);
     }
 
     // Update summary texts in accordion headers
-    const systemText = document.getElementById('cabinetSystemText');
-    if (systemText) {
-        systemText.innerHTML = getCabinetSystem(model) === 'door_drawer' ? 'deuren en lades' : 'schuifpanelen';
-    }
     const mountText = document.getElementById('cabinetMountText');
     if (mountText) {
-        mountText.innerHTML = model.floating ? 'hangend' : 'staand';
+        if (model.floating) {
+            mountText.innerHTML = 'hangend';
+        } else {
+            mountText.innerHTML = model.baseType === 'high' ? 'hoog onderstel' : 'laag onderstel';
+        }
     }
     const totalH = getTotalCabinetHeightMm(model);
     const sizeText = document.getElementById('cabinetSizeText');
@@ -1304,8 +1305,8 @@ function updateControlPanel(model, selectedLayer, expandedLayer) {
     }
     const layersText = document.getElementById('layersSummaryText');
     if (layersText) {
-        const totalMods = (model.layers || []).reduce((s, l) => s + (l.modules?.length || 0), 0);
-        layersText.innerHTML = `${model.layers.length} ${model.layers.length === 1 ? 'laag' : 'lagen'} | ${totalMods} rompen`;
+        const bayCount = Math.max(2, Math.round((Number(model.width) || 1620) / BAY_WIDTH));
+        layersText.innerHTML = `${model.layers.length} ${model.layers.length === 1 ? 'laag' : 'lagen'} | ${bayCount} vakken`;
     }
     const modText = document.getElementById('selectedModuleText');
     if (modText) {
@@ -1344,17 +1345,6 @@ function bindControlEvents(model) {
         });
     }
 
-    // 0. System switch + mount switch
-    document.querySelectorAll('.cabinet-system-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const newSys = btn.dataset.system;
-            if (newSys && newSys !== getCabinetSystem(model)) {
-                switchCabinetSystem(model, newSys);
-                refreshAll(model, 'type');
-            }
-        });
-    });
-
     // 1. Cabinet width segmented toggle buttons
     document.querySelectorAll('.cabinet-width-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1389,6 +1379,17 @@ function bindControlEvents(model) {
                     model.layers = model.layers.slice(0, 3);
                     ensureValidSelection(model);
                 }
+                refreshAll(model, 'type');
+            }
+        });
+    });
+
+    document.querySelectorAll('.cabinet-base-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const bt = btn.dataset.base;
+            if (bt && (model.baseType || 'plinth') !== bt) {
+                model.baseType = bt;
+                model.floating = false;
                 refreshAll(model, 'type');
             }
         });
@@ -1571,7 +1572,7 @@ function bindControlEvents(model) {
                 deleteModBtn.addEventListener('click', () => {
                     if (deleteModuleInLayer(layer, SELECTED_MODULE.moduleIndex)) {
                         ensureValidSelection(model);
-                        refreshAll(model, 'lagen');
+                        refreshAll(model, 'romp');
                     }
                 });
             }
@@ -1579,8 +1580,9 @@ function bindControlEvents(model) {
             document.querySelectorAll('.front-material-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     const newMat = btn.dataset.material;
-                    if (newMat && newMat !== getActiveFrontMaterial(model)) {
-                        switchCabinetFrontMaterial(model, newMat);
+                    if (newMat && FRONT_MATERIAL_META[newMat]) {
+                        ACTIVE_FRONT_TAB = newMat;
+                        model.frontMaterial = newMat;
                         refreshAll(model, 'romp');
                     }
                 });
@@ -1644,18 +1646,25 @@ function bindControlEvents(model) {
     }
 }
 
-function showFeaturedModel(model) {
+function showFeaturedModel(model, initialExpanded = null) {
     enforceCabinetRules(model);
     SELECTED_MODULE = { layerIndex: 0, moduleIndex: 0 };
+    ACTIVE_FRONT_TAB = null;
+    LAST_SELECTED_KEY = '';
     ensureValidSelection(model);
     FEATUREDMODEL = model;
     window.FEATUREDMODEL = model;
-    updateControlPanel(model, undefined, 'lagen');
+    updateControlPanel(model, undefined, initialExpanded);
     updateFeaturedModel(model);
 }
 
 function showFeaturedModelByIndex(index) {
-    showFeaturedModel(JSON.parse(JSON.stringify(ALLMODELS[index])));
+    showFeaturedModel(JSON.parse(JSON.stringify(ALLMODELS[index])), null);
+}
+
+function getRandomPresetModel() {
+    const randIdx = ALLMODELS.length > 1 ? Math.floor(Math.random() * ALLMODELS.length) : 0;
+    return JSON.parse(JSON.stringify(ALLMODELS[randIdx]));
 }
 
 async function handleModelSelection() {
@@ -1666,21 +1675,21 @@ async function handleModelSelection() {
     if (urlParams.has('id')) {
         const modelId = urlParams.get('id');
         const idx = ALLMODELS.findIndex((item) => item.id == modelId);
-        showFeaturedModel(JSON.parse(JSON.stringify(ALLMODELS[idx >= 0 ? idx : 0])));
+        showFeaturedModel(idx >= 0 ? JSON.parse(JSON.stringify(ALLMODELS[idx])) : getRandomPresetModel(), null);
     } else if (urlParams.has('data')) {
         const model = JSON.parse(decodeURIComponent(urlParams.get('data')));
-        showFeaturedModel(model);
+        showFeaturedModel(model, null);
     } else if (urlParams.has('fsid')) {
         const modelFsid = urlParams.get('fsid');
         const docRef = doc(db, 'clientModels', modelFsid);
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
-            showFeaturedModel(docSnap.data().model);
+            showFeaturedModel(docSnap.data().model, null);
         } else {
-            showFeaturedModel(JSON.parse(JSON.stringify(ALLMODELS[0])));
+            showFeaturedModel(getRandomPresetModel(), null);
         }
     } else {
-        showFeaturedModel(JSON.parse(JSON.stringify(ALLMODELS[0])));
+        showFeaturedModel(getRandomPresetModel(), null);
     }
 }
 
@@ -1690,16 +1699,35 @@ function initSettings(model) {
     const activeSystem = getCabinetSystem(model);
 
     // 0. Type & afmeting — helemaal bovenaan
-    const cabinetWidthBtns = [900, 1200, 1500, 1800, 2100]
-        .map((w) => {
+    const cabinetWidthBtns = [
+        { w: 1080, label: '1080 (2 vakken)' },
+        { w: 1620, label: '1620 (3 vakken)' },
+        { w: 2160, label: '2160 (4 vakken)' }
+    ]
+        .map(({ w, label }) => {
             const active = Number(model.width) === w;
-            return `<button type="button" class="btn rounded-0 px-3 cabinet-width-btn ${active ? 'btn-dark' : 'btn-outline-dark'}" data-width="${w}">${w}</button>`;
+            return `<button type="button" class="btn rounded-0 px-3 cabinet-width-btn ${active ? 'btn-dark' : 'btn-outline-dark'}" data-width="${w}" title="${label}">${w}</button>`;
         })
         .join('');
 
+    const activeBase = model.baseType === 'high' ? 'high' : 'low';
+    const baseSelectorHtml = !model.floating ? /*html*/ `
+                <div class="mb-3">
+                    <div class="text-muted mb-1" style="font-size: 12px;">onderstel</div>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Onderstel">
+                        <button type="button"
+                            class="btn rounded-0 cabinet-base-btn ${activeBase === 'low' ? 'btn-dark' : 'btn-outline-dark'}"
+                            data-base="low" title="Laag onderstel in framemateriaal (120 mm)">laag</button>
+                        <button type="button"
+                            class="btn rounded-0 cabinet-base-btn ${activeBase === 'high' ? 'btn-dark' : 'btn-outline-dark'}"
+                            data-base="high" title="Hoog onderstel in framemateriaal (200 mm)">hoog</button>
+                    </div>
+                </div>
+    ` : '';
+
     accordions.type = {
         title: 'type & afmeting',
-        options: ['cabinetSystem', 'cabinetMount', 'cabinetSize'],
+        options: ['cabinetMount', 'cabinetSize'],
         display: 'd-block',
         displayTitle: false,
         code: /*html*/ `
@@ -1715,17 +1743,7 @@ function initSettings(model) {
                             data-mount="hangend">hangend</button>
                     </div>
                 </div>
-                <div class="mb-3">
-                    <div class="text-muted mb-1" style="font-size: 12px;">fronttype</div>
-                    <div class="btn-group btn-group-sm" role="group" aria-label="Fronttype">
-                        <button type="button"
-                            class="btn rounded-0 cabinet-system-btn ${activeSystem === 'sliding' ? 'btn-dark' : 'btn-outline-dark'}"
-                            data-system="sliding">schuifpanelen</button>
-                        <button type="button"
-                            class="btn rounded-0 cabinet-system-btn ${activeSystem === 'door_drawer' ? 'btn-dark' : 'btn-outline-dark'}"
-                            data-system="door_drawer">deuren en lades</button>
-                    </div>
-                </div>
+                ${baseSelectorHtml}
                 <div class="mb-3">
                     <div class="text-muted mb-1" style="font-size: 12px;">breedte</div>
                     <div class="btn-group btn-group-sm" role="group" aria-label="Kastbreedte in mm">
@@ -1773,7 +1791,7 @@ function initSettings(model) {
                             </div>
                         </div>
                         <div>
-                            <button type="button" class="btn btn-sm btn-danger rounded-0 px-3 layer-delete-btn" data-layer-index="${index}" ${model.layers.length <= 1 ? 'disabled' : ''} title="Verwijder laag">×</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger rounded-0 layer-delete-btn" data-layer-index="${index}" ${model.layers.length <= 1 ? 'disabled' : ''} title="Verwijder laag">verwijder</button>
                         </div>
                     </div>
                 </div>
@@ -1817,7 +1835,13 @@ function initSettings(model) {
                 return `<button type="button" class="btn rounded-0 px-3 mod-width-btn ${btnClass}" data-width="${w}"${disStyle} ${reachable ? '' : 'disabled'}${titleAttr}>${w}</button>`;
             }).join('');
 
-            const activeMat = getActiveFrontMaterial(model);
+            const selKey = `${SELECTED_MODULE.layerIndex}:${SELECTED_MODULE.moduleIndex}`;
+            if (selKey !== LAST_SELECTED_KEY) {
+                LAST_SELECTED_KEY = selKey;
+                const modMat = mod.frontColor?.material;
+                ACTIVE_FRONT_TAB = FRONT_MATERIAL_META[modMat] ? modMat : null;
+            }
+            const activeMat = ACTIVE_FRONT_TAB || (FRONT_MATERIAL_META[mod.frontColor?.material] ? mod.frontColor.material : getActiveFrontMaterial(model));
             const baseList = getBasePaletteList(activeMat);
             const specialsList = ALLCOLORS?.specials || [];
 
@@ -1859,16 +1883,21 @@ function initSettings(model) {
             const specialSwatches = specialsList.map(renderColorSwatch).join('');
             const hasActiveRemnants = [...baseList, ...specialsList].some((c) => Boolean(c.remnant));
 
+            const chosenMatKey = mod.frontColor?.material || activeMat;
+            const chosenMatLabel = chosenMatKey === 'special' ? 'special' : (FRONT_MATERIAL_META[chosenMatKey]?.label || chosenMatKey);
             const colorSection = /*html*/ `
                         <div class="mt-3">
-                            <div class="mb-3">
-                                <div class="text-muted mb-1" style="font-size: 12px;">materiaal</div>
-                                <div class="btn-group btn-group-sm" role="group" aria-label="Basismateriaal frontjes">
+                            <div class="mb-2">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="text-muted" style="font-size: 12px;">materiaal (vrij te mixen per front)</span>
+                                    <button type="button" class="btn btn-link p-0 text-dark text-decoration-underline" style="font-size: 12px;" data-bs-toggle="modal" data-bs-target="#materialsModal">info &amp; foto's</button>
+                                </div>
+                                <div class="btn-group btn-group-sm" role="group" aria-label="Materiaal frontjes">
                                     <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'fenix' ? 'btn-dark' : 'btn-outline-dark'}" data-material="fenix">fenix</button>
-                                    <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'forbo' ? 'btn-dark' : 'btn-outline-dark'}" data-material="forbo">forbo</button>
                                     <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'arpa' ? 'btn-dark' : 'btn-outline-dark'}" data-material="arpa">arpa</button>
                                     <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'pfleiderer' ? 'btn-dark' : 'btn-outline-dark'}" data-material="pfleiderer">pfleiderer</button>
                                 </div>
+                                <div class="text-muted mt-1" style="font-size: 11px;">${FRONT_MATERIAL_META[activeMat]?.desc || ''}</div>
                             </div>
 
                             <div class="d-flex flex-wrap gap-2 mb-3">
@@ -1883,7 +1912,7 @@ function initSettings(model) {
                             </div>
 
                             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                <span class="text-muted" style="font-size: 12px;">gekozen: <strong class="text-dark">${(mod.frontColor?.name || '').toLowerCase()}</strong>${isFrontColorInRemnantStock(mod.frontColor) ? ` <span class="badge rounded-0" style="background:#2e6b47;font-weight:500;">restpartij -€${REMNANT_DISCOUNT_PER_PANEL}</span>` : ''}</span>
+                                <span class="text-muted" style="font-size: 12px;">gekozen: <strong class="text-dark">${chosenMatLabel} · ${(mod.frontColor?.name || '').toLowerCase()}</strong>${isFrontColorInRemnantStock(mod.frontColor) ? ` <span class="badge rounded-0" style="background:#2e6b47;font-weight:500;">restpartij -€${REMNANT_DISCOUNT_PER_PANEL}</span>` : ''}</span>
                                 <div class="d-flex gap-1 flex-wrap">
                                     <button type="button" id="applyFrontColorAllBtn" class="btn btn-sm btn-outline-dark rounded-0">
                                         pas toe op alle frontjes
@@ -1901,56 +1930,19 @@ function initSettings(model) {
                         </div>
                     `;
 
-            const layerHNum = Number(layer.height) || 270;
-            let doorDrawerControls = '';
-            if (activeSystem === 'door_drawer') {
-                let drawerLayoutHtml = '';
-                if (mod.type === 'drawer' && layerHNum >= 270) {
-                    const layoutOpts = [
-                        { id: '1', label: '1 lade' },
-                        { id: '2-equal', label: '2 gelijke lades' }
-                    ];
-                    if (layerHNum >= 360) {
-                        layoutOpts.push(
-                            { id: '2-asym', label: '1 hoog + 1 laag' },
-                            { id: '3-equal', label: '3 gelijke lades' }
-                        );
-                    }
-                    const activeLayout = mod.drawerLayout || '1';
-                    drawerLayoutHtml = /*html*/ `
-                        <div class="mt-3">
-                            <div class="text-muted mb-1" style="font-size: 12px;">lade-indeling</div>
-                            <div class="btn-group btn-group-sm" role="group">
-                                ${layoutOpts.map((o) => `<button type="button" class="btn rounded-0 mod-drawer-layout-btn ${activeLayout === o.id ? 'btn-dark' : 'btn-outline-dark'}" data-layout="${o.id}">${o.label}</button>`).join('')}
-                            </div>
-                        </div>
-                    `;
-                }
-
-                doorDrawerControls = /*html*/ `
-                    <div class="mt-3">
-                        <div class="text-muted mb-1" style="font-size: 12px;">type</div>
-                        <div class="btn-group btn-group-sm" role="group">
-                            <button type="button" class="btn rounded-0 mod-type-btn ${mod.type === 'door' ? 'btn-dark' : 'btn-outline-dark'}" data-type="door">${Number(mod.width) >= 600 ? 'dubbele deur' : 'deur'}</button>
-                            <button type="button" class="btn rounded-0 mod-type-btn ${mod.type === 'drawer' ? 'btn-dark' : 'btn-outline-dark'}" data-type="drawer">lade</button>
-                        </div>
-                    </div>
-                    ${drawerLayoutHtml}
-                `;
-            }
-
             modCode = /*html*/ `
                 <div class="pb-3">
                     <div class="text-muted mb-3" style="font-size: 12px;">selecteer een front door in de 3d op een rondje te klikken</div>
 
                     <div>
                         <div class="text-muted mb-1" style="font-size: 12px;">breedte</div>
-                        <div class="btn-group btn-group-sm" role="group" aria-label="Breedte front">
-                            ${widthBtns}
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Breedte front">
+                                ${widthBtns}
+                            </div>
+                            ${canDeleteMod ? '<button type="button" id="modDeleteBtn" class="btn btn-sm btn-outline-danger rounded-0">verwijder</button>' : ''}
                         </div>
                     </div>
-
-                    ${doorDrawerControls}
 
                     ${colorSection}
                 </div>
@@ -1967,19 +1959,22 @@ function initSettings(model) {
     };
 
     // 4. Framekleur — helemaal onderaan
-    const shelfSwatchesHtml = (ALLCOLORS?.shelfColors || [])
-        .map((c) => {
-            const active = model.shelfColor?.id === c.id;
-            return /*html*/ `
-                <button type="button"
-                    class="btn p-0 border-0 shelf-color-btn"
-                    data-shelf-id="${c.id}"
-                    title="${c.name}"
-                    style="width: 34px; height: 34px; border-radius: 50%; background-color: #${c.hex}; border: ${active ? '3px solid #111' : '1px solid #bbb'} !important; box-shadow: ${active ? '0 0 0 2px #fff inset' : 'none'};">
-                </button>
-            `;
-        })
-        .join('');
+    const renderShelfSwatch = (c) => {
+        const active = model.shelfColor?.id === c.id;
+        const bgStyle = c.finish === '3ply'
+            ? `background: linear-gradient(180deg, #${c.hex} 0%, #${c.hex} 26%, #9b7e58 28%, #${c.hex} 31%, rgba(165,130,85,0.88) 50%, #${c.hex} 69%, #9b7e58 72%, #${c.hex} 74%, #${c.hex} 100%);`
+            : `background-color: #${c.hex};`;
+        return /*html*/ `
+            <button type="button"
+                class="btn p-0 border-0 shelf-color-btn"
+                data-shelf-id="${c.id}"
+                title="${c.name}"
+                style="width: 34px; height: 34px; border-radius: 50%; ${bgStyle} border: ${active ? '3px solid #111' : '1px solid #bbb'} !important; box-shadow: ${active ? '0 0 0 2px #fff inset' : 'none'};">
+            </button>
+        `;
+    };
+    const mdfSwatchesHtml = (ALLCOLORS?.shelfColors || []).filter((c) => c.finish !== '3ply').map(renderShelfSwatch).join('');
+    const plySwatchesHtml = (ALLCOLORS?.shelfColors || []).filter((c) => c.finish === '3ply').map(renderShelfSwatch).join('');
 
     accordions.kast = {
         title: 'framekleur',
@@ -1988,8 +1983,20 @@ function initSettings(model) {
         displayTitle: false,
         code: /*html*/ `
             <div class="pb-3">
-                <div class="d-flex flex-wrap gap-2 mb-2">
-                    ${shelfSwatchesHtml}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="text-muted" style="font-size: 12px;">gekleurd mdf (valchromat)</span>
+                        <button type="button" class="btn btn-link p-0 text-dark text-decoration-underline" style="font-size: 12px;" data-bs-toggle="modal" data-bs-target="#materialsModal">info &amp; foto's</button>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        ${mdfSwatchesHtml}
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="text-muted mb-2" style="font-size: 12px;">3-laags vuren</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        ${plySwatchesHtml}
+                    </div>
                 </div>
                 <div class="text-muted" style="font-size: 12px;">gekozen: <strong class="text-dark">${(model.shelfColor?.name || 'crèmewit').toLowerCase()}</strong></div>
             </div>

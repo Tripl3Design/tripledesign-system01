@@ -71,6 +71,13 @@
             "name": "oker",
             "hex": "C2994B",
             "roughness": 0.8
+        },
+        {
+            "id": "3ply-naturel",
+            "name": "3-laags vuren",
+            "hex": "E3CFA8",
+            "roughness": 0.72,
+            "finish": "3ply"
         }
     ],
     "fenix": [
@@ -147,81 +154,6 @@
             "colorNameNL": "blu fes",
             "colorHex": "2E4154",
             "material": "fenix"
-        }
-    ],
-    "forbo": [
-        {
-            "colorCode": "Forbo 4176",
-            "colorName": "mushroom",
-            "colorNameNL": "mushroom",
-            "colorHex": "C9BFA9",
-            "material": "forbo",
-            "remnant": false
-        },
-        {
-            "colorCode": "Forbo 4175",
-            "colorName": "pebble",
-            "colorNameNL": "pebble",
-            "colorHex": "BDB8AE",
-            "material": "forbo"
-        },
-        {
-            "colorCode": "Forbo 4166",
-            "colorName": "charcoal",
-            "colorNameNL": "charcoal",
-            "colorHex": "343638",
-            "material": "forbo",
-            "remnant": false
-        },
-        {
-            "colorCode": "Forbo 4174",
-            "colorName": "conifer",
-            "colorNameNL": "conifer",
-            "colorHex": "36493E",
-            "material": "forbo"
-        },
-        {
-            "colorCode": "Forbo 4184",
-            "colorName": "olive",
-            "colorNameNL": "olive",
-            "colorHex": "6E7454",
-            "material": "forbo",
-            "remnant": false
-        },
-        {
-            "colorCode": "Forbo 4183",
-            "colorName": "pistachio",
-            "colorNameNL": "pistachio",
-            "colorHex": "A5B298",
-            "material": "forbo"
-        },
-        {
-            "colorCode": "Forbo 4179",
-            "colorName": "smokey blue",
-            "colorNameNL": "smokey blue",
-            "colorHex": "5C7382",
-            "material": "forbo"
-        },
-        {
-            "colorCode": "Forbo 4181",
-            "colorName": "midnight blue",
-            "colorNameNL": "midnight blue",
-            "colorHex": "2B3B4E",
-            "material": "forbo"
-        },
-        {
-            "colorCode": "Forbo 4185",
-            "colorName": "powder",
-            "colorNameNL": "powder",
-            "colorHex": "C9A49B",
-            "material": "forbo"
-        },
-        {
-            "colorCode": "Forbo 4164",
-            "colorName": "salsa",
-            "colorNameNL": "salsa",
-            "colorHex": "7A3434",
-            "material": "forbo"
         }
     ],
     "arpa": [

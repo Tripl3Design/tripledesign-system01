@@ -93,8 +93,8 @@ export function initThree(containerElem) {
     camera.position.set(1.8, 1.3, 2.8);
     camera.updateProjectionMatrix();
 
-    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(containerElem.offsetWidth, containerElem.offsetHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -287,21 +287,279 @@ function getMultiplexEdgeTexture() {
     return texture;
 }
 
+const plyTextureCache = new Map();
+
+function get3PlyFaceTexture(hex) {
+    const key = `face:${hex}`;
+    if (plyTextureCache.has(key)) return plyTextureCache.get(key);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    const base = new THREE.Color('#' + hex);
+    const r = Math.round(base.r * 255);
+    const g = Math.round(base.g * 255);
+    const b = Math.round(base.b * 255);
+
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.fillRect(0, 0, 512, 256);
+
+    // Subtle laminated spruce stave bands (6 planks across height)
+    const staves = 6;
+    const staveH = 256 / staves;
+    for (let s = 0; s < staves; s++) {
+        const shade = ((s * 37) % 11) - 5;
+        ctx.fillStyle = `rgba(${shade > 0 ? 255 : 90}, ${shade > 0 ? 245 : 65}, ${shade > 0 ? 225 : 35}, ${Math.abs(shade) * 0.012})`;
+        ctx.fillRect(0, s * staveH, 512, staveH);
+        ctx.fillStyle = 'rgba(110, 82, 48, 0.08)';
+        ctx.fillRect(0, s * staveH, 512, 1);
+    }
+
+    // Soft fine spruce wood grain lines
+    for (let i = 0; i < 180; i++) {
+        const y = (i / 180) * 256 + Math.sin(i * 1.7) * 1.5;
+        const alpha = 0.025 + ((i * 29) % 10) * 0.006;
+        ctx.strokeStyle = i % 3 === 0 ? `rgba(115, 82, 44, ${alpha})` : `rgba(255, 248, 232, ${alpha * 0.7})`;
+        ctx.lineWidth = 0.8 + ((i * 13) % 3) * 0.4;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        const wave = Math.sin(i * 0.55) * 2.2;
+        ctx.bezierCurveTo(170, y + wave, 340, y - wave, 512, y);
+        ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 1);
+    plyTextureCache.set(key, tex);
+    return tex;
+}
+
+function get3PlyEdgeTexture(hex, vertical = false) {
+    const key = `edge:${hex}:${vertical ? 'v' : 'h'}`;
+    if (plyTextureCache.has(key)) return plyTextureCache.get(key);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = vertical ? 64 : 256;
+    canvas.height = vertical ? 256 : 64;
+    const ctx = canvas.getContext('2d');
+    const base = new THREE.Color('#' + hex);
+    const r = Math.round(base.r * 255);
+    const g = Math.round(base.g * 255);
+    const b = Math.round(base.b * 255);
+
+    const drawPlyBand = (startFrac, endFrac, tintR, tintG, tintB, endGrain) => {
+        if (vertical) {
+            const x = startFrac * 64;
+            const w = (endFrac - startFrac) * 64;
+            ctx.fillStyle = `rgb(${Math.min(255, Math.max(0, r + tintR))},${Math.min(255, Math.max(0, g + tintG))},${Math.min(255, Math.max(0, b + tintB))})`;
+            ctx.fillRect(x, 0, w, 256);
+            if (endGrain) {
+                for (let y = 0; y < 256; y += 3) {
+                    ctx.fillStyle = `rgba(95, 68, 36, ${0.06 + ((y * 17) % 7) * 0.015})`;
+                    ctx.fillRect(x, y, w, 1.4);
+                }
+            }
+        } else {
+            const y = startFrac * 64;
+            const h = (endFrac - startFrac) * 64;
+            ctx.fillStyle = `rgb(${Math.min(255, Math.max(0, r + tintR))},${Math.min(255, Math.max(0, g + tintG))},${Math.min(255, Math.max(0, b + tintB))})`;
+            ctx.fillRect(0, y, 256, h);
+            if (endGrain) {
+                for (let x = 0; x < 256; x += 3) {
+                    ctx.fillStyle = `rgba(95, 68, 36, ${0.06 + ((x * 17) % 7) * 0.015})`;
+                    ctx.fillRect(x, y, 1.4, h);
+                }
+            }
+        }
+    };
+
+    // Iconic 3-ply cross-laminated spruce profile: 28% outer / 44% darker end-grain core / 28% outer
+    drawPlyBand(0.0, 0.28, 4, 2, 0, false);
+    drawPlyBand(0.28, 0.305, -55, -50, -42, false); // Crisp thin glue line
+    drawPlyBand(0.305, 0.695, -20, -22, -22, true); // Cross-grain middle ply
+    drawPlyBand(0.695, 0.72, -55, -50, -42, false); // Crisp thin glue line
+    drawPlyBand(0.72, 1.0, 2, 0, -2, false);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    plyTextureCache.set(key, tex);
+    return tex;
+}
+
+let cached3PlyTextures = null;
+
+function get3PlyPbrMaterialSet() {
+    if (!cached3PlyTextures) {
+        const loader = new THREE.TextureLoader();
+        const baseUrl = '/projects/tripledesign-system01/img/textures/3ply-vuren/';
+        const maxAniso = renderer?.capabilities?.getMaxAnisotropy ? Math.min(16, renderer.capabilities.getMaxAnisotropy()) : 8;
+
+        const loadMap = (file, isSrgb = false) => {
+            let resolveLoad;
+            const loadPromise = new Promise((res) => { resolveLoad = res; });
+            const tex = loader.load(
+                baseUrl + file,
+                () => resolveLoad(tex),
+                undefined,
+                () => resolveLoad(tex)
+            );
+            tex.userData = { ...(tex.userData || {}), loadPromise };
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(1, 1); // Exact real-world scale is applied directly in board UVs
+            tex.anisotropy = maxAniso;
+            if (isSrgb) tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        };
+
+        const edgeHMap = loadMap('edge-h.jpg?v=3', true);
+        edgeHMap.wrapT = THREE.ClampToEdgeWrapping;
+        const edgeVMap = loadMap('edge-v.jpg?v=3', true);
+        edgeVMap.wrapS = THREE.ClampToEdgeWrapping;
+
+        cached3PlyTextures = {
+            colorMap: loadMap('color.jpg', true),
+            normalMap: loadMap('normal.jpg', false),
+            roughnessMap: loadMap('roughness.jpg', false),
+            edgeHMap,
+            edgeVMap
+        };
+    }
+
+    const { colorMap, normalMap, roughnessMap, edgeHMap, edgeVMap } = cached3PlyTextures;
+    const faceMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: colorMap,
+        normalMap: normalMap,
+        normalScale: new THREE.Vector2(0.45, 0.45),
+        roughnessMap: roughnessMap,
+        roughness: 1.0, // Multiplies roughnessMap (~0.75 matte natural spruce)
+        metalness: 0.0,
+        envMapIntensity: 0.42
+    });
+
+    // Real seamless 3-ply cross-laminated spruce end-grain edge textures (extracted from user's photo)
+    const edgeHMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: edgeHMap,
+        roughness: 0.86,
+        metalness: 0.0,
+        envMapIntensity: 0.35
+    });
+    const edgeVMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: edgeVMap,
+        roughness: 0.86,
+        metalness: 0.0,
+        envMapIntensity: 0.35
+    });
+
+    return {
+        is3Ply: true,
+        faceMat,
+        edgeHMat,
+        edgeVMat,
+        // BoxGeometry face order: [+x, -x, +y, -y, +z, -z]
+        horizontal: [edgeHMat, edgeHMat, faceMat, faceMat, edgeHMat, edgeHMat],
+        vertical: [faceMat, faceMat, edgeVMat, edgeVMat, edgeVMat, edgeVMat],
+        front: [edgeVMat, edgeVMat, edgeHMat, edgeHMat, faceMat, faceMat]
+    };
+}
+
+let cachedValchromatTextures = null;
+
+function getValchromatPbrTextures() {
+    if (!cachedValchromatTextures) {
+        const loader = new THREE.TextureLoader();
+        const baseUrl = '/projects/tripledesign-system01/img/textures/valchromat/';
+        const maxAniso = renderer?.capabilities?.getMaxAnisotropy ? Math.min(16, renderer.capabilities.getMaxAnisotropy()) : 8;
+        const loadMap = (file, isSrgb = false) => {
+            let resolveLoad;
+            const loadPromise = new Promise((res) => { resolveLoad = res; });
+            const tex = loader.load(
+                baseUrl + file,
+                () => resolveLoad(tex),
+                undefined,
+                () => resolveLoad(tex)
+            );
+            tex.userData = { ...(tex.userData || {}), loadPromise };
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(1, 1); // World-scale tiling is applied directly in geometry UVs
+            tex.anisotropy = maxAniso;
+            if (isSrgb) tex.colorSpace = THREE.SRGBColorSpace;
+            return tex;
+        };
+        cachedValchromatTextures = {
+            albedoMap: loadMap('albedo.jpg?v=1', true),
+            bumpMap: loadMap('bump.jpg?v=1', false),
+            roughnessMap: loadMap('roughness.jpg?v=1', false)
+        };
+    }
+    return cachedValchromatTextures;
+}
+
+function applyWorldScaleBoxUVs(geo, tileSize = 0.13) {
+    const pos = geo.attributes.position;
+    const norm = geo.attributes.normal;
+    let uv = geo.attributes.uv;
+    if (!uv) {
+        uv = new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2);
+        geo.setAttribute('uv', uv);
+    }
+    for (let i = 0; i < pos.count; i++) {
+        const px = pos.getX(i);
+        const py = pos.getY(i);
+        const pz = pos.getZ(i);
+        const nx = Math.abs(norm.getX(i));
+        const ny = Math.abs(norm.getY(i));
+        const nz = Math.abs(norm.getZ(i));
+        if (ny >= nx && ny >= nz) {
+            uv.setXY(i, px / tileSize, pz / tileSize);
+        } else if (nx >= ny && nx >= nz) {
+            uv.setXY(i, pz / tileSize, py / tileSize);
+        } else {
+            uv.setXY(i, px / tileSize, py / tileSize);
+        }
+    }
+    uv.needsUpdate = true;
+}
+
 function createShelfMaterial(shelfColor) {
     const hex = (shelfColor?.hex || 'EFEFED').replace('#', '');
+    if (shelfColor?.finish === '3ply') {
+        return get3PlyPbrMaterialSet(hex);
+    }
+
+    const valTex = getValchromatPbrTextures();
     const faceMat = new THREE.MeshStandardMaterial({
         color: new THREE.Color('#' + hex),
-        roughness: shelfColor?.roughness ?? 0.78,
-        metalness: 0.02
+        map: valTex.albedoMap,
+        bumpMap: valTex.bumpMap,
+        bumpScale: 0.0012,
+        roughnessMap: valTex.roughnessMap,
+        roughness: 0.98, // Multiplies roughnessMap (~0.78-0.82 matte pressed wood-fiber)
+        metalness: 0.02,
+        envMapIntensity: 0.45
     });
 
     if (shelfColor?.edgeHex && shelfColor.edgeHex.toUpperCase() !== hex.toUpperCase()) {
         const edgeMat = new THREE.MeshStandardMaterial({
             color: new THREE.Color('#' + shelfColor.edgeHex.replace('#', '')),
-            roughness: shelfColor?.edgeRoughness ?? 0.72,
-            metalness: shelfColor?.edgeMetalness ?? 0.04
+            map: valTex.albedoMap,
+            bumpMap: valTex.bumpMap,
+            bumpScale: 0.0012,
+            roughnessMap: valTex.roughnessMap,
+            roughness: 0.95,
+            metalness: shelfColor?.edgeMetalness ?? 0.04,
+            envMapIntensity: 0.45
         });
-        // BoxGeometry face order: [+x (right), -x (left), +y (top), -y (bottom), +z (front), -z (back)]
         return [edgeMat, edgeMat, faceMat, faceMat, edgeMat, edgeMat];
     }
 
@@ -589,7 +847,7 @@ function addBoxMesh(parent, w, h, d, x, y, z, material) {
     return mesh;
 }
 
-function createSlidingPanelWithHoleGeometry(w, h, depth, holeX, holeRadius) {
+function createSlidingPanelWithHoleGeometry(w, h, depth) {
     const hw = w / 2;
     const hh = h / 2;
     const r = 0.0015; // Subtle outer corner radius
@@ -605,10 +863,14 @@ function createSlidingPanelWithHoleGeometry(w, h, depth, holeX, holeRadius) {
     shape.lineTo(-hw, -hh + r);
     shape.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
 
-    // Real see-through circular finger hole (Ø 26mm)
-    const holePath = new THREE.Path();
-    holePath.absarc(holeX, 0, holeRadius, 0, Math.PI * 2, true);
-    shape.holes.push(holePath);
+    // Two symmetrical round CNC finger holes (Ø 25mm) — left & right, clear of the 20mm panel overlap & fully reversible
+    const holeR = 0.0125; // 25mm diameter
+    const edgeMargin = Math.min(0.056, hw * 0.42); // 56mm center-to-edge (~43.5mm solid margin, stays clear of 20mm overlap)
+    for (const side of [-1, 1]) {
+        const holePath = new THREE.Path();
+        holePath.absarc(side * (hw - edgeMargin), 0, holeR, 0, Math.PI * 2, true);
+        shape.holes.push(holePath);
+    }
 
     const bevel = 0.0012;
     const geo = new THREE.ExtrudeGeometry(shape, {
@@ -617,7 +879,7 @@ function createSlidingPanelWithHoleGeometry(w, h, depth, holeX, holeRadius) {
         bevelThickness: bevel,
         bevelSize: bevel,
         bevelSegments: 3,
-        curveSegments: 28
+        curveSegments: 48
     });
 
     // Center along Z so front/back faces match BoxGeometry positioning
@@ -654,7 +916,7 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
     const panelT = 0.018; // 18mm carcass wall thickness
     const backT = 0.008;  // 8mm back panel
     const frontT = 0.018; // 18mm hinged door / drawer front thickness
-    const railZoneD = 0.030; // 30mm front zone for 3 parallel sliding rails
+    const railZoneD = 0.036; // 36mm front zone for 3 parallel sliding rails (8mm panels)
     const isSliding = mod.type === 'sliding';
     const hasFront = mod.type === 'door' || mod.type === 'drawer' || isSliding;
 
@@ -668,29 +930,28 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
     moduleGroup.position.set(xCenter, yCenter, 0);
     moduleGroup.userData = { layerIndex, moduleIndex, type: mod.type };
 
-    // Carcass walls (white). For open modules, omit bottom/top panel where a horizontal shelf already sits directly against it.
-    const needBottomPanel = hasFront || !hasShelfBelow;
-    const needTopPanel = hasFront || !hasShelfAbove;
+    // Only build individual white carcass boxes for legacy door/drawer/open modules.
+    // Sliding cabinets use continuous frame-colored back panels & 18mm vertical dividers (tussenschotten) on the 540mm bay grid.
     const innerW = Math.max(0.01, w - panelT * 2);
-    const innerH = Math.max(0.01, h - (needBottomPanel ? panelT : 0) - (needTopPanel ? panelT : 0));
-    const backY = ((needBottomPanel ? panelT : 0) - (needTopPanel ? panelT : 0)) / 2;
+    if (!isSliding) {
+        const needBottomPanel = hasFront || !hasShelfBelow;
+        const needTopPanel = hasFront || !hasShelfAbove;
+        const innerH = Math.max(0.01, h - (needBottomPanel ? panelT : 0) - (needTopPanel ? panelT : 0));
+        const backY = ((needBottomPanel ? panelT : 0) - (needTopPanel ? panelT : 0)) / 2;
 
-    // Left & right walls: for open modules, always match the color & finish of the adjacent neighboring module
-    const leftWallMat = !hasFront && leftNeighborColor ? createFrontMaterial(leftNeighborColor) : carcassMat;
-    const rightWallMat = !hasFront && rightNeighborColor ? createFrontMaterial(rightNeighborColor) : carcassMat;
+        const leftWallMat = !hasFront && leftNeighborColor ? createFrontMaterial(leftNeighborColor) : carcassMat;
+        const rightWallMat = !hasFront && rightNeighborColor ? createFrontMaterial(rightNeighborColor) : carcassMat;
 
-    // Left wall
-    addBoxMesh(moduleGroup, panelT, h, carcassD, -w / 2 + panelT / 2, 0, carcassZ, leftWallMat);
-    // Right wall
-    addBoxMesh(moduleGroup, panelT, h, carcassD, w / 2 - panelT / 2, 0, carcassZ, rightWallMat);
-    if (needBottomPanel) {
-        addBoxMesh(moduleGroup, innerW, panelT, carcassD, 0, -h / 2 + panelT / 2, carcassZ, carcassMat);
+        addBoxMesh(moduleGroup, panelT, h, carcassD, -w / 2 + panelT / 2, 0, carcassZ, leftWallMat);
+        addBoxMesh(moduleGroup, panelT, h, carcassD, w / 2 - panelT / 2, 0, carcassZ, rightWallMat);
+        if (needBottomPanel) {
+            addBoxMesh(moduleGroup, innerW, panelT, carcassD, 0, -h / 2 + panelT / 2, carcassZ, carcassMat);
+        }
+        if (needTopPanel) {
+            addBoxMesh(moduleGroup, innerW, panelT, carcassD, 0, h / 2 - panelT / 2, carcassZ, carcassMat);
+        }
+        addBoxMesh(moduleGroup, innerW, innerH, backT, 0, backY, carcassZ - carcassD / 2 + backT / 2, carcassMat);
     }
-    if (needTopPanel) {
-        addBoxMesh(moduleGroup, innerW, panelT, carcassD, 0, h / 2 - panelT / 2, carcassZ, carcassMat);
-    }
-    // Back panel
-    addBoxMesh(moduleGroup, innerW, innerH, backT, 0, backY, carcassZ - carcassD / 2 + backT / 2, carcassMat);
 
     // Invisible click target for open modules so clicking them selects them in UI
     if (mod.type === 'open') {
@@ -832,11 +1093,11 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
     } else if (isSliding) {
         // Slim 6mm sliding panel sitting in one of the 3 front rails (rail 0 = back, 1 = mid, 2 = front)
         const railIdx = mod.rail !== undefined ? (Number(mod.rail) % 3) : (moduleIndex % 3);
-        const slidingT = 0.006; // 6mm licht schuifpaneel (HPL / alu / stof / ribbel)
+        const slidingT = 0.008; // 8mm schuifpaneel (6mm MDF + 2× 0,8mm HPL of 8mm plaat; 6mm past met glijprofiel)
         const railZs = [
-            d / 2 - 0.025, // Spoor 1 (achterste rail)
-            d / 2 - 0.015, // Spoor 2 (middelste rail)
-            d / 2 - 0.005  // Spoor 3 (voorste rail)
+            d / 2 - 0.030, // Spoor 1 (achterste rail)
+            d / 2 - 0.018, // Spoor 2 (middelste rail)
+            d / 2 - 0.006  // Spoor 3 (voorste rail)
         ];
         const panelZ = railZs[railIdx] ?? railZs[1];
         // Eén vaste productiemaat per rompbreedte (+20mm -> 320 / 470 / 620mm) voor 100% uitwisselbaarheid (links, midden en rechts identiek).
@@ -851,11 +1112,6 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
                 ? -extraW / 2
                 : 0;
         const panelH = h + 0.006; // Steekt 3mm in boven- en ondergroef
-
-        // Subtle white interior shelf on tall 360mm sliding carcasses for extra realism when opened
-        if (layerHeightMm >= 360) {
-            addBoxMesh(moduleGroup, innerW, 0.014, carcassD - 0.02, 0, 0, carcassZ - 0.005, carcassMat);
-        }
 
         const slideGroup = new THREE.Group();
 
@@ -936,7 +1192,7 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
         // Place overlays flush against the actual front surface (accounting for rail depth on sliding panels)
         const slidingRailIdx = isSliding ? (mod.rail !== undefined ? (Number(mod.rail) % 3) : (moduleIndex % 3)) : 2;
         const overlayBaseZ = isSliding
-            ? [d / 2 - 0.025 + 0.003, d / 2 - 0.015 + 0.003, d / 2 - 0.005 + 0.003][slidingRailIdx]
+            ? [d / 2 - 0.030 + 0.004, d / 2 - 0.018 + 0.004, d / 2 - 0.006 + 0.004][slidingRailIdx]
             : d / 2;
 
         // Radio button in top-right corner
@@ -1334,26 +1590,90 @@ function addCabinetStylingProps(group, widthM, depthM, topY, interiorSlots) {
     group.add(propsGroup);
 }
 
+function createCutoutSlabLegGeometry(depth, height, thickness, is3Ply = true) {
+    // 19mm CNC slab leg with a sleek centered rounded pill/arch cutout so the base feels light & airy while staying rigid
+    const hd = depth / 2;
+    const hh = height / 2;
+    const rOuter = 0.002;
+
+    const shape = new THREE.Shape();
+    shape.moveTo(-hd + rOuter, -hh);
+    shape.lineTo(hd - rOuter, -hh);
+    shape.quadraticCurveTo(hd, -hh, hd, -hh + rOuter);
+    shape.lineTo(hd, hh - rOuter);
+    shape.quadraticCurveTo(hd, hh, hd - rOuter, hh);
+    shape.lineTo(-hd + rOuter, hh);
+    shape.quadraticCurveTo(-hd, hh, -hd, hh - rOuter);
+    shape.lineTo(-hd, -hh + rOuter);
+    shape.quadraticCurveTo(-hd, -hh, -hd + rOuter, -hh);
+
+    // Centered perfect circular cutout — playful architectural nod to the Ø 25mm finger holes in the sliding panels
+    const holeR = Math.min(height * 0.28, depth * 0.22);
+    const hole = new THREE.Path();
+    hole.absarc(0, 0, holeR, 0, Math.PI * 2, true);
+    shape.holes.push(hole);
+
+    const bevel = 0.0012;
+    const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: Math.max(0.004, thickness - bevel * 2),
+        bevelEnabled: true,
+        bevelThickness: bevel,
+        bevelSize: bevel,
+        bevelSegments: 2,
+        curveSegments: 24
+    });
+    // Center along Z, then compute clean normalized UVs for both spruce face caps & 3-ply extruded edges/circle wall
+    geo.translate(0, 0, -(thickness - bevel * 2) / 2);
+    geo.computeVertexNormals();
+    if (is3Ply) {
+        const pos = geo.attributes.position;
+        const norm = geo.attributes.normal;
+        const uv = geo.attributes.uv;
+        for (let i = 0; i < pos.count; i++) {
+            const px = pos.getX(i);
+            const py = pos.getY(i);
+            const pz = pos.getZ(i);
+            const nz = Math.abs(norm.getZ(i));
+            if (nz > 0.6) {
+                // Flat face cap: rotated 90° so grain runs vertically matching the side panels at exact same real-world scale
+                uv.setXY(i, (py + hh) / 0.90, (px + hd) / 0.56);
+            } else {
+                // Extruded edge & inner circle wall: v spans 0..1 across exact 19mm thickness for crisp 3-ply stripes
+                uv.setXY(i, (px + py) * 3.0, (pz + thickness / 2) / thickness);
+            }
+        }
+        uv.needsUpdate = true;
+    } else {
+        // Isotropic real-world box UVs for Valchromat pressed wood-fiber structure
+        applyWorldScaleBoxUVs(geo, 0.13);
+    }
+
+    // Rotate 90° around Y so thickness lies along X and depth lies along Z
+    geo.rotateY(Math.PI / 2);
+    return geo;
+}
+
 function buildCabinet(model, includeHighlight = true) {
     const group = new THREE.Group();
     const interiorSlots = [];
 
     const widthMm = Number(model.width) || 1500;
     const depthMm = Number(model.depth) || 385;
-    const shelfTmm = Number(model.shelfThickness) || 18;
+    const shelfTmm = Number(model.shelfThickness) || 19;
     const overhangMm = 0; // Strak gelijk met de buitenrand; bovenblad & schijven lopen door over de 18mm zijkanten heen
     const isFloating = !!model.floating;
-    const plinthHmm = isFloating ? 0 : (Number(model.plinthHeight) ?? 40);
+    const baseType = model.baseType === 'high' ? 'high' : 'low';
+    const plinthHmm = isFloating ? 0 : (baseType === 'high' ? 200 : 120);
     const floatOffsetM = isFloating ? 0.26 : 0; // 26cm boven de vloer bij zwevende wandmontage
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const hasAnySliding = layers.some((l) => (l.modules || []).some((m) => m.type === 'sliding'));
     const railGrooveMat = new THREE.MeshStandardMaterial({ color: 0x1d1e20, roughness: 0.9, metalness: 0.1 });
 
     const addShelfRails = (ySurface, isTopFace) => {
-        const railZs = [depthM / 2 - 0.025, depthM / 2 - 0.015, depthM / 2 - 0.005];
+        const railZs = [depthM / 2 - 0.030, depthM / 2 - 0.018, depthM / 2 - 0.006];
         const yPos = isTopFace ? ySurface + 0.0004 : ySurface - 0.0004;
         for (const rz of railZs) {
-            const groove = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0012, 0.0032), railGrooveMat);
+            const groove = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0012, 0.0045), railGrooveMat);
             groove.position.set(0, yPos, rz);
             group.add(groove);
         }
@@ -1362,7 +1682,7 @@ function buildCabinet(model, includeHighlight = true) {
     const widthM = widthMm / 1000;
     const depthM = depthMm / 1000;
     const shelfTM = shelfTmm / 1000;
-    const sidePanelT = 0.018; // 18mm zij-afdekplaten (in frontkleur bij 'horizontaal', of in framekleur bij 'rondom')
+    const sidePanelT = 0.019; // 19mm zij-afdekplaten (standaard Valchromat & 3-laags vuren)
     const outerWidthM = widthM + sidePanelT * 2;
     const overhangM = overhangMm / 1000;
     // Exact dezelfde plaatafmeting voor horizontale schijven in alle varianten (+2cm links en rechts, voorkant blijft strak gelijk)
@@ -1371,25 +1691,125 @@ function buildCabinet(model, includeHighlight = true) {
     const shelfZ = 0;
     const plinthHM = plinthHmm / 1000;
 
-    const shelfMat = createShelfMaterial(model.shelfColor);
+    const shelfMatRaw = createShelfMaterial(model.shelfColor);
+    const is3Ply = Boolean(shelfMatRaw?.is3Ply);
+    const shelfMat = is3Ply ? shelfMatRaw.faceMat : shelfMatRaw;
+    // Constant real-world tile size for seamless 3-ply spruce PBR texture (no stretching across different board sizes)
+    const PLY_TILE_W = 0.90;
+    const PLY_TILE_H = 0.56;
+    const applyWorldScale3PlyUVs = (geo, w, h, d, orientation) => {
+        const pos = geo.attributes.position;
+        const norm = geo.attributes.normal;
+        const uv = geo.attributes.uv;
+        for (let i = 0; i < pos.count; i++) {
+            const px = pos.getX(i);
+            const py = pos.getY(i);
+            const pz = pos.getZ(i);
+            const nx = Math.abs(norm.getX(i));
+            const ny = Math.abs(norm.getY(i));
+            const nz = Math.abs(norm.getZ(i));
+            if (orientation === 'horizontal') {
+                if (ny > 0.5) {
+                    // Grain runs horizontally along X
+                    uv.setXY(i, (px + w / 2) / PLY_TILE_W, (pz + d / 2) / PLY_TILE_H);
+                } else {
+                    const along = nx > 0.5 ? (pz + d / 2) : (px + w / 2);
+                    uv.setXY(i, along / 0.18, (py + h / 2) / h);
+                }
+            } else if (orientation === 'vertical') {
+                if (nx > 0.5) {
+                    // Rotated 90°: grain runs vertically along Y at identical real-world scale
+                    uv.setXY(i, (py + h / 2) / PLY_TILE_W, (pz + d / 2) / PLY_TILE_H);
+                } else if (ny > 0.5) {
+                    uv.setXY(i, (px + w / 2) / w, (pz + d / 2) / 0.18);
+                } else {
+                    uv.setXY(i, (px + w / 2) / w, (py + h / 2) / 0.18);
+                }
+            } else {
+                // 'front' stability rails: face on ±Z, grain runs horizontally along X
+                if (nz > 0.5) {
+                    uv.setXY(i, (px + w / 2) / PLY_TILE_W, (py + h / 2) / PLY_TILE_H);
+                } else if (ny > 0.5) {
+                    uv.setXY(i, (px + w / 2) / 0.18, (pz + d / 2) / d);
+                } else {
+                    uv.setXY(i, (pz + d / 2) / d, (py + h / 2) / 0.18);
+                }
+            }
+        }
+        uv.needsUpdate = true;
+    };
+
+    const addFrameBoard = (w, h, d, x, y, z, orientation = 'horizontal') => {
+        if (is3Ply) {
+            const mats = orientation === 'vertical'
+                ? shelfMatRaw.vertical
+                : orientation === 'front'
+                    ? shelfMatRaw.front
+                    : shelfMatRaw.horizontal;
+            const geo = new THREE.BoxGeometry(w, h, d);
+            applyWorldScale3PlyUVs(geo, w, h, d, orientation);
+            const mesh = new THREE.Mesh(geo, mats);
+            mesh.position.set(x, y, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            group.add(mesh);
+            return mesh;
+        }
+        const mesh = addRoundedBoxMesh(group, w, h, d, x, y, z, shelfMat, 0.0014, 2);
+        applyWorldScaleBoxUVs(mesh.geometry, 0.13);
+        return mesh;
+    };
     const carcassMat = createCarcassMaterial(model.carcassColor);
     const footMat = createFootMaterial();
 
-    // 1. Terugliggende plint (recessed plinth) — weggelaten bij zwevende wandmontage
+    // 1. CNC schot-onderstel in hetzelfde 19mm framemateriaal (120mm laag of 200mm hoog) met luchtige afgeronde uitsnede
     if (!isFloating && plinthHM > 0) {
-        const insetSide = 0.04;  // 40mm terugliggend aan linker- en rechterzijde
-        const insetFront = 0.04; // 40mm terugliggend aan de voorzijde
-        const insetBack = 0.01;  // 10mm terugliggend aan de achterzijde
-        const plinthW = Math.max(0.1, outerWidthM - insetSide * 2);
-        const plinthD = Math.max(0.1, depthM - insetFront - insetBack);
-        const plinthZ = -(insetFront - insetBack) / 2;
+        const legT = shelfTM; // 19mm Valchromat of 3-laags vuren
+        const footH = 0.004;
+        const insetX = 0.085; // 8,5cm architectonisch terugliggend vanaf de zijkanten
+        const insetZ = 0.028; // Iets terugliggend vanaf voor- en achterrand
+        const spanW = Math.max(0.2, outerWidthM - insetX * 2);
+        const legD = Math.max(0.16, depthM - insetZ * 2);
+        const legH = Math.max(0.06, plinthHM - footH);
+        const legY = footH + legH / 2;
 
-        addBoxMesh(group, plinthW, plinthHM, plinthD, 0, plinthHM / 2, plinthZ, shelfMat);
+        // Steunschotten: links & rechts, plus extra middensteun bij 1620 / 2160mm (tegen doorzakken)
+        const legXs = widthMm >= 1620
+            ? [-spanW / 2 + legT / 2, 0, spanW / 2 - legT / 2]
+            : [-spanW / 2 + legT / 2, spanW / 2 - legT / 2];
+
+        const legGeo = createCutoutSlabLegGeometry(legD, legH, legT, is3Ply);
+        const footMat = new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.7, metalness: 0.1 });
+        const footGeo = new THREE.CylinderGeometry(0.008, 0.009, footH, 12);
+
+        const legMat = is3Ply ? [shelfMatRaw.faceMat, shelfMatRaw.edgeHMat] : shelfMat;
+        for (const lx of legXs) {
+            const legMesh = new THREE.Mesh(legGeo, legMat);
+            legMesh.position.set(lx, legY, 0);
+            legMesh.castShadow = true;
+            legMesh.receiveShadow = true;
+            group.add(legMesh);
+
+            // Subtiele zwarte steldopjes voor & achter onder elke poot
+            for (const lz of [legD / 2 - 0.03, -legD / 2 + 0.03]) {
+                const foot = new THREE.Mesh(footGeo, footMat);
+                foot.position.set(lx, footH / 2, lz);
+                group.add(foot);
+            }
+        }
+
+        // Twee staande 19mm CNC stabiliteitsregels (voor & achter, hoog direct onder de kast zodat het gat volledig open blijft)
+        const railH = Math.min(0.044, legH * 0.28);
+        const railY = plinthHM - railH / 2;
+        const railZOffset = Math.max(0.05, legD * 0.30);
+        const innerSpanW = Math.max(0.1, spanW - legT * 2);
+        addFrameBoard(innerSpanW, railH, legT, 0, railY, railZOffset, 'front');
+        addFrameBoard(innerSpanW, railH, legT, 0, railY, -railZOffset, 'front');
     }
 
-    // 2. Bottom horizontal shelf (18mm, flush or with 2cm overhang on front/left/right)
+    // 2. Bottom horizontal shelf (18mm)
     let currentY = isFloating ? floatOffsetM : plinthHM;
-    addRoundedBoxMesh(group, shelfWidthM, shelfTM, shelfDepthM, 0, currentY + shelfTM / 2, shelfZ, shelfMat, 0.0014, 2);
+    addFrameBoard(shelfWidthM, shelfTM, shelfDepthM, 0, currentY + shelfTM / 2, shelfZ, 'horizontal');
     currentY += shelfTM;
     if (hasAnySliding && (layers[0]?.modules || []).some((m) => m.type === 'sliding')) {
         addShelfRails(currentY, true);
@@ -1424,9 +1844,64 @@ function buildCabinet(model, includeHighlight = true) {
         const hasShelfBelow = isFirstLayer || hasDividers;
         const hasShelfAbove = isLastLayer || hasDividers;
 
+        const layerIsSliding = modules.some((m) => m.type === 'sliding');
+        const panelY = currentY + layerHM / 2;
+
+        // Open-frame construction: 18mm vertical dividers running ALL the way to the rear edge,
+        // with recessed 8mm warm-white back panels seated in grooves per 540mm bay.
+        if (layerIsSliding) {
+            const backT = 0.008;
+            const backInset = 0.012; // 12mm terugliggend vanaf de achterrand (ruimte voor wand/ophanging/kabels)
+            const grooveDepth = 0.004; // 4mm groefdiepte in zijwanden & tussenschotten
+            const railZoneD = 0.036;
+            const dividerT = 0.019;
+            const dividerD = Math.max(0.05, depthM - railZoneD); // Loopt helemaal door tot aan de achterrand
+            const dividerZ = -depthM / 2 + dividerD / 2;
+            const backZ = -depthM / 2 + backInset + backT / 2;
+            const usableInnerD = Math.max(0.05, depthM - railZoneD - backInset - backT);
+            const usableInnerZ = -depthM / 2 + backInset + backT + usableInnerD / 2;
+            const warmWhiteBackMat = new THREE.MeshStandardMaterial({
+                color: 0xf2efe9,
+                roughness: 0.78,
+                metalness: 0.0
+            });
+
+            // Vertical 18mm dividers on 540mm bay boundaries (2, 3, or 4 bays -> 1, 2, or 3 dividers) running flush to the back
+            const bayWidthMm = 540;
+            const bayCount = Math.max(1, Math.round(widthMm / bayWidthMm));
+            const actualBayW = widthM / bayCount;
+            for (let b = 1; b < bayCount; b++) {
+                const divX = -widthM / 2 + b * actualBayW;
+                const divMesh = addFrameBoard(dividerT, layerHM, dividerD, divX, panelY, dividerZ, 'vertical');
+                divMesh.userData.isCabinetInterior = true;
+            }
+
+            // Per-bay recessed 8mm warm-white back panel (in groove) + optional 14mm shelf on 360mm layers + styling slots
+            for (let b = 0; b < bayCount; b++) {
+                const leftEdge = -widthM / 2 + b * actualBayW + (b > 0 ? dividerT / 2 : 0);
+                const rightEdge = -widthM / 2 + (b + 1) * actualBayW - (b < bayCount - 1 ? dividerT / 2 : 0);
+                const bayInnerW = rightEdge - leftEdge;
+                const bayCenterX = (leftEdge + rightEdge) / 2;
+
+                const backMesh = addBoxMesh(group, bayInnerW + grooveDepth * 2, layerHM + grooveDepth * 2, backT, bayCenterX, panelY, backZ, warmWhiteBackMat);
+                backMesh.userData.isCabinetInterior = true;
+                backMesh.userData.isBackPanel = true;
+
+                if (layerH >= 360) {
+                    const midShelf = addFrameBoard(bayInnerW, 0.014, usableInnerD - 0.012, bayCenterX, panelY, usableInnerZ - 0.004, 'horizontal');
+                    midShelf.userData.isCabinetInterior = true;
+                    const halfUsableH = (layerHM / 2) - 0.007;
+                    interiorSlots.push({ xCenter: bayCenterX, yFloor: currentY, w: bayInnerW, usableH: halfUsableH });
+                    interiorSlots.push({ xCenter: bayCenterX, yFloor: currentY + layerHM / 2 + 0.007, w: bayInnerW, usableH: halfUsableH });
+                } else {
+                    interiorSlots.push({ xCenter: bayCenterX, yFloor: currentY, w: bayInnerW, usableH: layerHM });
+                }
+            }
+        }
+
         let cursorX = -widthM / 2;
         modules.forEach((mod, moduleIndex) => {
-            const modW = Number(mod.width) || 400;
+            const modW = Number(mod.width) || 405;
             // Only render if it fits within cabinet width
             if (cursorX + modW / 1000 <= widthM / 2 + 0.001) {
                 const leftNeighbor = modules[moduleIndex - 1];
@@ -1452,39 +1927,14 @@ function buildCabinet(model, includeHighlight = true) {
                 );
                 group.add(modGroup);
                 renderedMods.push(mod);
-                const xCenterM = cursorX + (modW / 1000) / 2;
-                if (mod.type === 'sliding' && layerH >= 360) {
-                    // Tall 360mm sliding carcasses have a 14mm interior shelf centered at layerHM / 2
-                    const halfUsableH = (layerHM / 2) - 0.007 - 0.018;
-                    interiorSlots.push({
-                        xCenter: xCenterM,
-                        yFloor: currentY + 0.018,
-                        w: modW / 1000,
-                        usableH: halfUsableH
-                    });
-                    interiorSlots.push({
-                        xCenter: xCenterM,
-                        yFloor: currentY + layerHM / 2 + 0.007,
-                        w: modW / 1000,
-                        usableH: halfUsableH
-                    });
-                } else if (mod.type === 'sliding' || mod.type === 'door') {
-                    interiorSlots.push({
-                        xCenter: xCenterM,
-                        yFloor: currentY + 0.018,
-                        w: modW / 1000,
-                        usableH: layerHM - 0.036
-                    });
-                }
                 cursorX += modW / 1000;
             }
         });
 
         // 18mm zij-afdekplaten links & rechts per laag, standaard in de frame-/schijfkleur (frame rondom)
         if (renderedMods.length > 0) {
-            const panelY = currentY + layerHM / 2;
-            addRoundedBoxMesh(group, sidePanelT, layerHM, depthM, -widthM / 2 - sidePanelT / 2, panelY, 0, shelfMat, 0.0014, 2);
-            addRoundedBoxMesh(group, sidePanelT, layerHM, depthM, cursorX + sidePanelT / 2, panelY, 0, shelfMat, 0.0014, 2);
+            addFrameBoard(sidePanelT, layerHM, depthM, -widthM / 2 - sidePanelT / 2, panelY, 0, 'vertical');
+            addFrameBoard(sidePanelT, layerHM, depthM, widthM / 2 + sidePanelT / 2, panelY, 0, 'vertical');
         }
 
         currentY += layerHM;
@@ -1496,7 +1946,7 @@ function buildCabinet(model, includeHighlight = true) {
             if (layerHasSliding) {
                 addShelfRails(currentY, false);
             }
-            addRoundedBoxMesh(group, shelfWidthM, shelfTM, shelfDepthM, 0, currentY + shelfTM / 2, shelfZ, shelfMat, 0.0014, 2);
+            addFrameBoard(shelfWidthM, shelfTM, shelfDepthM, 0, currentY + shelfTM / 2, shelfZ, 'horizontal');
             currentY += shelfTM;
             if (nextLayerHasSliding) {
                 addShelfRails(currentY, true);
@@ -1675,7 +2125,7 @@ function onPointerUp(event) {
             return;
         }
 
-        if (layerIndex !== undefined && moduleIndex !== undefined) {
+        if (showRadioButtons && layerIndex !== undefined && moduleIndex !== undefined) {
             selectedModuleRef = { layerIndex, moduleIndex };
             updateSelectionHighlight();
             if (typeof window.onModuleSelectedFrom3D === 'function') {
@@ -1908,6 +2358,9 @@ export function stopPhotorealisticRender() {
     activePathTracerSession = null;
 
     if (s.rafId) cancelAnimationFrame(s.rafId);
+    if (s.ptTextures) {
+        s.ptTextures.forEach((t) => t.dispose());
+    }
     if (s.ptScene) {
         s.ptScene.traverse((obj) => {
             if (obj.geometry) obj.geometry.dispose();
@@ -2005,7 +2458,7 @@ function denoiseRenderCanvas(sourceCanvas) {
             const avgG = (src[iL + 1] + src[iR + 1] + src[iU + 1] + src[iD + 1]) * 0.25;
             const avgB = (src[iL + 2] + src[iR + 2] + src[iU + 2] + src[iD + 2]) * 0.25;
             const lAvg = avgR * 0.299 + avgG * 0.587 + avgB * 0.114;
-            if (lC - lAvg > 42) {
+            if (Math.abs(lC - lAvg) > 28) {
                 dst[idx] = avgR;
                 dst[idx + 1] = avgG;
                 dst[idx + 2] = avgB;
@@ -2014,11 +2467,11 @@ function denoiseRenderCanvas(sourceCanvas) {
     }
     let tmp = src; src = dst; dst = tmp;
 
-    // 2. Two-pass edge-preserving À-Trous bilateral filter (preserves crisp seams & finger holes)
+    // 2. Balanced two-pass edge-preserving bilateral filter (smooths shadow/matte grain while keeping seams & wood grain crisp)
     const kernel1D = [0.0625, 0.25, 0.375, 0.25, 0.0625];
     const passes = [
-        { step: 1, sigmaC: 24 },
-        { step: 2, sigmaC: 16 }
+        { step: 1, sigmaC: 16 },
+        { step: 2, sigmaC: 10 }
     ];
 
     for (const pass of passes) {
@@ -2114,25 +2567,25 @@ function createStudioPlasterTexture(baseHex, variation = 0.03) {
     return tex;
 }
 
-export async function startPhotorealisticRender(containerElem, onProgress, onError) {
+export async function startPhotorealisticRender(containerElem, onProgress, onError, options = {}) {
     stopPhotorealisticRender();
 
-    const model = window.FEATUREDMODEL;
+    const model = options.model || window.FEATUREDMODEL;
     if (!model || !containerElem) return;
 
     try {
         const isMobile =
             window.innerHeight > window.innerWidth ||
             /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-        const width = isMobile ? 640 : 1024;
-        const height = isMobile ? 540 : 720;
-        const targetSamples = isMobile ? 96 : 200;
+        const width = options.width || (isMobile ? 640 : 1600);
+        const height = options.height || (isMobile ? 540 : 1120);
+        const targetSamples = options.targetSamples || (isMobile ? 96 : 600);
 
         onProgress?.(0, targetSamples, 'Studio path tracer laden...');
         const ptModule = await import('three-gpu-pathtracer');
         const { WebGLPathTracer, ShapedAreaLight } = ptModule;
 
-        const ptRenderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+        const ptRenderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
         ptRenderer.setPixelRatio(1);
         ptRenderer.setSize(width, height);
         ptRenderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -2219,40 +2672,145 @@ export async function startPhotorealisticRender(containerElem, onProgress, onErr
         }
 
         const { group } = buildCabinet(model, false);
-        // Prevent tiny 26mm finger holes from rendering pitch-black in path tracing by giving interior white carcasses subtle indirect bounce
-        const carcassHex = (model.carcassColor || 'F7F7F5').replace('#', '').toLowerCase();
+
+        // 1. Only add subtle emissive bounce to warm-white back panels (never to Valchromat dividers/shelves, which would shift their color)
+        const interiorMatCache = new Map();
         group.traverse((obj) => {
-            if (obj.isMesh && obj.material && !Array.isArray(obj.material) && obj.material.color) {
-                if (obj.material.color.getHexString().toLowerCase() === carcassHex && !obj.material.map) {
-                    obj.material.emissive = new THREE.Color(0xd8d6d0);
-                    obj.material.emissiveIntensity = 0.22;
+            if (obj.isMesh && obj.userData?.isBackPanel && obj.material && !Array.isArray(obj.material)) {
+                const uuid = obj.material.uuid;
+                if (!interiorMatCache.has(uuid)) {
+                    const cloned = obj.material.clone();
+                    cloned.emissive = new THREE.Color(0xc8c6c0);
+                    cloned.emissiveIntensity = 0.16;
+                    interiorMatCache.set(uuid, cloned);
+                }
+                obj.material = interiorMatCache.get(uuid);
+            }
+        });
+
+        // 2. Split any multi-material meshes into single-material meshes so three-gpu-pathtracer never scrambles group material indices
+        const multiMeshes = [];
+        group.traverse((obj) => {
+            if (obj.isMesh && Array.isArray(obj.material) && obj.geometry?.groups?.length) {
+                multiMeshes.push(obj);
+            }
+        });
+        for (const mesh of multiMeshes) {
+            const parent = mesh.parent;
+            if (!parent) continue;
+            const srcGeo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
+            const posAttr = srcGeo.attributes.position;
+            const normAttr = srcGeo.attributes.normal;
+            const uvAttr = srcGeo.attributes.uv;
+            for (const grp of srcGeo.groups) {
+                const mat = mesh.material[grp.materialIndex];
+                if (!mat || grp.count <= 0) continue;
+                const subGeo = new THREE.BufferGeometry();
+                const start = grp.start;
+                const end = start + grp.count;
+                subGeo.setAttribute('position', new THREE.BufferAttribute(posAttr.array.slice(start * 3, end * 3), 3));
+                if (normAttr) subGeo.setAttribute('normal', new THREE.BufferAttribute(normAttr.array.slice(start * 3, end * 3), 3));
+                if (uvAttr) subGeo.setAttribute('uv', new THREE.BufferAttribute(uvAttr.array.slice(start * 2, end * 2), 2));
+                const subMesh = new THREE.Mesh(subGeo, mat);
+                subMesh.position.copy(mesh.position);
+                subMesh.rotation.copy(mesh.rotation);
+                subMesh.scale.copy(mesh.scale);
+                parent.add(subMesh);
+            }
+            parent.remove(mesh);
+            if (srcGeo !== mesh.geometry) srcGeo.dispose();
+            mesh.geometry.dispose();
+        }
+
+        // 3. Wait for all image textures to finish loading, then clone textures into this isolated WebGL context
+        const texSlots = ['map', 'normalMap', 'bumpMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
+        const waitPromises = [];
+        const seenSrcTex = new Set();
+        const collectTex = (mat) => {
+            if (!mat) return;
+            for (const slot of texSlots) {
+                const t = mat[slot];
+                if (!t || seenSrcTex.has(t)) continue;
+                seenSrcTex.add(t);
+                if (t.userData?.loadPromise) {
+                    waitPromises.push(t.userData.loadPromise);
+                } else {
+                    const img = t.image;
+                    if (img && img instanceof HTMLImageElement && !img.complete) {
+                        waitPromises.push(new Promise((res) => {
+                            img.addEventListener('load', res, { once: true });
+                            img.addEventListener('error', res, { once: true });
+                        }));
+                    }
+                }
+            }
+        };
+        group.traverse((obj) => {
+            if (!obj.isMesh || !obj.material) return;
+            if (Array.isArray(obj.material)) obj.material.forEach(collectTex);
+            else collectTex(obj.material);
+        });
+        if (waitPromises.length > 0) {
+            onProgress?.(0, targetSamples, 'Texturen laden...');
+            await Promise.all(waitPromises);
+        }
+
+        const ptTexMap = new Map();
+        const ptTextures = [floorTex, wallTex];
+        const cloneTexForPt = (t) => {
+            if (!t || !t.image) return t || null;
+            if (ptTexMap.has(t)) return ptTexMap.get(t);
+            const c = t.clone();
+            c.image = t.image;
+            c.needsUpdate = true;
+            ptTexMap.set(t, c);
+            ptTextures.push(c);
+            return c;
+        };
+        const seenPtMats = new Set();
+        group.traverse((obj) => {
+            if (!obj.isMesh || !obj.material) return;
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const m of mats) {
+                if (!m || seenPtMats.has(m)) continue;
+                seenPtMats.add(m);
+                for (const slot of texSlots) {
+                    if (m[slot]) m[slot] = cloneTexForPt(m[slot]);
                 }
             }
         });
+
         ptScene.add(group);
         ptScene.updateMatrixWorld(true);
 
-        // Clone the user's exact live camera view
-        const ptCamera = new THREE.PerspectiveCamera(camera.fov, width / height, 0.05, 100);
-        ptCamera.position.copy(camera.position);
-        if (controls) {
-            ptCamera.lookAt(controls.target);
+        // Clone the user's exact live camera view (or use explicit camera overrides for thumbnail generation)
+        const ptCamera = new THREE.PerspectiveCamera(options.fov || camera?.fov || 34, width / height, 0.05, 100);
+        if (options.cameraPos) {
+            ptCamera.position.set(options.cameraPos[0], options.cameraPos[1], options.cameraPos[2]);
+            const tgt = options.cameraTarget || [0, 0.45, 0];
+            ptCamera.lookAt(tgt[0], tgt[1], tgt[2]);
         } else {
-            ptCamera.quaternion.copy(camera.quaternion);
+            ptCamera.position.copy(camera.position);
+            if (controls) {
+                ptCamera.lookAt(controls.target);
+            } else {
+                ptCamera.quaternion.copy(camera.quaternion);
+            }
         }
         ptCamera.updateMatrixWorld(true);
 
         onProgress?.(0, targetSamples, 'Studio-geometrie opbouwen...');
         const pathTracer = new WebGLPathTracer(ptRenderer);
         pathTracer.bounces = isMobile ? 3 : 4;
-        pathTracer.filterGlossyFactor = 0.85;
+        pathTracer.filterGlossyFactor = 0.7;
         pathTracer.renderScale = 1;
-        pathTracer.tiles.set(isMobile ? 3 : 2, isMobile ? 3 : 2);
+        pathTracer.tiles.set(isMobile ? 3 : 1, isMobile ? 3 : 1);
         pathTracer.setScene(ptScene, ptCamera);
 
         const session = {
             ptRenderer,
             ptScene,
+            ptTextures,
             pathTracer,
             denoisedCanvas: null,
             rafId: null
@@ -2262,7 +2820,13 @@ export async function startPhotorealisticRender(containerElem, onProgress, onErr
         const step = () => {
             if (activePathTracerSession !== session) return;
 
-            pathTracer.renderSample();
+            const frameStart = performance.now();
+            const maxPerFrame = isMobile ? 1 : 4;
+            for (let s = 0; s < maxPerFrame; s++) {
+                pathTracer.renderSample();
+                if (Math.floor(pathTracer.samples || 0) >= targetSamples) break;
+                if (performance.now() - frameStart > 12) break;
+            }
             const samples = Math.floor(pathTracer.samples || 0);
             const done = samples >= targetSamples;
 
@@ -2282,6 +2846,7 @@ export async function startPhotorealisticRender(containerElem, onProgress, onErr
                     containerElem.innerHTML = '';
                     containerElem.appendChild(denoised);
                     onProgress?.(targetSamples, targetSamples, 'Studio render gereed!');
+                    options.onDone?.(denoised);
                 });
             }
         };

@@ -1,641 +1,241 @@
 [
   {
     "id": 1,
-    "name": "Terracotta & Zand (Arpa)",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-1.jpg?v=2",
-    "background": {
-      "original": "d4d4d4"
-    },
-    "width": 2100,
+    "name": "vuren & salie",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-1.jpg?v=4",
+    "background": { "original": "d4d4d4" },
+    "width": 1620,
     "depth": 385,
-    "shelfThickness": 18,
+    "shelfThickness": 19,
     "verticalShelves": false,
-    "floating": true,
-    "plinthHeight": 40,
-    "frontMaterial": "arpa",
+    "floating": false,
+    "baseType": "high",
+    "frontMaterial": "fenix",
     "shelfColor": {
-      "id": "beige-luxor",
-      "name": "beige luxor",
-      "hex": "CFC5B6",
-      "roughness": 0.78
+      "id": "3ply-naturel",
+      "name": "3-laags vuren",
+      "hex": "E3CFA8",
+      "roughness": 0.72,
+      "finish": "3ply"
     },
     "carcassColor": "F7F7F5",
     "layers": [
       {
-        "height": 270,
+        "height": 360,
         "modules": [
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "sabbia (zand)",
-              "hex": "CBBBA4",
-              "material": "arpa"
-            }
-          },
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 1,
-            "frontColor": {
-              "name": "crema",
-              "hex": "E5DCCB",
-              "material": "arpa"
-            }
-          },
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 2,
-            "frontColor": {
-              "name": "terracotta",
-              "hex": "B4654A",
-              "material": "arpa"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "sabbia (zand)",
-              "hex": "CBBBA4",
-              "material": "arpa"
-            }
-          }
+          { "width": 540, "type": "sliding", "rail": 0, "frontColor": { "name": "bianco kos", "hex": "EFEFED", "material": "fenix" } },
+          { "width": 540, "type": "sliding", "rail": 1, "frontColor": { "name": "salvia (saliegroen)", "hex": "8A9A87", "material": "arpa" } },
+          { "width": 540, "type": "sliding", "rail": 2, "frontColor": { "name": "beige luxor", "hex": "CFC5B6", "material": "fenix" } }
         ]
       },
       {
-        "height": 180,
+        "height": 270,
         "modules": [
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "crema",
-              "hex": "E5DCCB",
-              "material": "arpa"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 1,
-            "frontColor": {
-              "name": "kvadrat steelcut sand",
-              "hex": "D2C6B2",
-              "material": "special",
-              "finish": "kvadrat"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 2,
-            "frontColor": {
-              "name": "tortora (taupe)",
-              "hex": "9A8F82",
-              "material": "arpa"
-            }
-          },
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "crema",
-              "hex": "E5DCCB",
-              "material": "arpa"
-            }
-          }
+          { "width": 405, "type": "sliding", "rail": 1, "frontColor": { "name": "beige luxor", "hex": "CFC5B6", "material": "fenix" } },
+          { "width": 405, "type": "sliding", "rail": 0, "frontColor": { "name": "kvadrat steelcut sand", "hex": "D2C6B2", "material": "special", "finish": "kvadrat" } },
+          { "width": 405, "type": "sliding", "rail": 2, "frontColor": { "name": "crema", "hex": "E5DCCB", "material": "arpa" } },
+          { "width": 405, "type": "sliding", "rail": 1, "frontColor": { "name": "salvia (saliegroen)", "hex": "8A9A87", "material": "arpa" } }
         ]
       }
     ]
   },
   {
     "id": 2,
-    "name": "Kaschmir & Eukalyptus (Pfleiderer)",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-2.jpg?v=2",
-    "background": {
-      "original": "d4d4d4"
-    },
-    "width": 1800,
+    "name": "terracotta & zand",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-2.jpg?v=4",
+    "background": { "original": "d4d4d4" },
+    "width": 2160,
     "depth": 385,
-    "shelfThickness": 18,
+    "shelfThickness": 19,
     "verticalShelves": false,
-    "floating": false,
-    "plinthHeight": 40,
-    "frontMaterial": "pfleiderer",
+    "floating": true,
+    "baseType": "low",
+    "frontMaterial": "arpa",
     "shelfColor": {
-      "id": "bianco-kos",
-      "name": "bianco kos",
-      "hex": "EFEFED",
-      "roughness": 0.78
+      "id": "beige-luxor",
+      "name": "zand",
+      "hex": "CFC5B6",
+      "roughness": 0.8
     },
     "carcassColor": "F7F7F5",
     "layers": [
       {
-        "height": 360,
-        "modules": [
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "kaschmir",
-              "hex": "D5CBBF",
-              "material": "pfleiderer"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 1,
-            "frontColor": {
-              "name": "geribbeld eiken",
-              "hex": "C4A478",
-              "material": "special",
-              "finish": "fluted"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 2,
-            "frontColor": {
-              "name": "sandgrau",
-              "hex": "BEB5A7",
-              "material": "pfleiderer"
-            }
-          }
-        ]
-      },
-      {
         "height": 270,
         "modules": [
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "kristallweiß",
-              "hex": "F3F3EF",
-              "material": "pfleiderer"
-            }
-          },
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 1,
-            "frontColor": {
-              "name": "eukalyptus",
-              "hex": "7C9182",
-              "material": "pfleiderer"
-            }
-          },
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 2,
-            "frontColor": {
-              "name": "kaschmir",
-              "hex": "D5CBBF",
-              "material": "pfleiderer"
-            }
-          },
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "kristallweiß",
-              "hex": "F3F3EF",
-              "material": "pfleiderer"
-            }
-          }
+          { "width": 540, "type": "sliding", "rail": 0, "frontColor": { "name": "sabbia (zand)", "hex": "CBBBA4", "material": "arpa" } },
+          { "width": 540, "type": "sliding", "rail": 1, "frontColor": { "name": "terracotta", "hex": "B4654A", "material": "arpa" } },
+          { "width": 540, "type": "sliding", "rail": 2, "frontColor": { "name": "beige luxor", "hex": "CFC5B6", "material": "fenix" } },
+          { "width": 540, "type": "sliding", "rail": 0, "frontColor": { "name": "crema", "hex": "E5DCCB", "material": "arpa" } }
         ]
       },
       {
         "height": 180,
         "modules": [
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "sandgrau",
-              "hex": "BEB5A7",
-              "material": "pfleiderer"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 1,
-            "frontColor": {
-              "name": "kaschmir",
-              "hex": "D5CBBF",
-              "material": "pfleiderer"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 2,
-            "frontColor": {
-              "name": "eukalyptus",
-              "hex": "7C9182",
-              "material": "pfleiderer"
-            }
-          }
+          { "width": 270, "type": "sliding", "rail": 2, "frontColor": { "name": "rosso jaipur", "hex": "9E4B3E", "material": "fenix" } },
+          { "width": 540, "type": "sliding", "rail": 0, "frontColor": { "name": "bianco kos", "hex": "EFEFED", "material": "fenix" } },
+          { "width": 540, "type": "sliding", "rail": 1, "frontColor": { "name": "geribbeld eiken", "hex": "C4A478", "material": "special", "finish": "fluted" } },
+          { "width": 540, "type": "sliding", "rail": 2, "frontColor": { "name": "sabbia (zand)", "hex": "CBBBA4", "material": "arpa" } },
+          { "width": 270, "type": "sliding", "rail": 1, "frontColor": { "name": "castoro ottawa", "hex": "8F8478", "material": "fenix" } }
         ]
       }
     ]
   },
   {
     "id": 3,
-    "name": "Nachtblau & Curcuma (Pfleiderer)",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-3.jpg?v=2",
-    "background": {
-      "original": "d4d4d4"
-    },
-    "width": 2100,
+    "name": "vuren & nachtblauw",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-3.jpg?v=4",
+    "background": { "original": "d4d4d4" },
+    "width": 2160,
     "depth": 385,
-    "shelfThickness": 18,
-    "verticalShelves": true,
+    "shelfThickness": 19,
+    "verticalShelves": false,
     "floating": false,
-    "plinthHeight": 40,
+    "baseType": "low",
     "frontMaterial": "pfleiderer",
     "shelfColor": {
-      "id": "nero-ingo",
-      "name": "nero ingo",
-      "hex": "232426",
-      "roughness": 0.8
+      "id": "3ply-naturel",
+      "name": "3-laags vuren",
+      "hex": "E3CFA8",
+      "roughness": 0.72,
+      "finish": "3ply"
     },
     "carcassColor": "F7F7F5",
     "layers": [
       {
-        "height": 360,
+        "height": 270,
         "modules": [
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "graphitgrau",
-              "hex": "444649",
-              "material": "pfleiderer"
-            }
-          },
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 1,
-            "frontColor": {
-              "name": "nachtblau",
-              "hex": "293B52",
-              "material": "pfleiderer"
-            }
-          },
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 2,
-            "frontColor": {
-              "name": "curcuma (warm oker)",
-              "hex": "C89B49",
-              "material": "pfleiderer"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "graphitgrau",
-              "hex": "444649",
-              "material": "pfleiderer"
-            }
-          }
+          { "width": 540, "type": "sliding", "rail": 0, "frontColor": { "name": "nachtblau", "hex": "293B52", "material": "pfleiderer" } },
+          { "width": 540, "type": "sliding", "rail": 1, "frontColor": { "name": "kaschmir", "hex": "D5CBBF", "material": "pfleiderer" } },
+          { "width": 540, "type": "sliding", "rail": 2, "frontColor": { "name": "nachtblau", "hex": "293B52", "material": "pfleiderer" } },
+          { "width": 540, "type": "sliding", "rail": 0, "frontColor": { "name": "ocra (okergeel)", "hex": "C4984B", "material": "arpa" } }
         ]
       },
       {
         "height": 270,
         "modules": [
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "vulkanschwarz",
-              "hex": "222325",
-              "material": "pfleiderer"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 1,
-            "frontColor": {
-              "name": "geborsteld brons",
-              "hex": "9B7E58",
-              "material": "special",
-              "finish": "brushed"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 2,
-            "frontColor": {
-              "name": "steingrau",
-              "hex": "7A7C79",
-              "material": "pfleiderer"
-            }
-          },
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "nachtblau",
-              "hex": "293B52",
-              "material": "pfleiderer"
-            }
-          }
+          { "width": 540, "type": "sliding", "rail": 2, "frontColor": { "name": "kaschmir", "hex": "D5CBBF", "material": "pfleiderer" } },
+          { "width": 540, "type": "sliding", "rail": 0, "frontColor": { "name": "geborsteld aluminium", "hex": "C6C9CC", "material": "special", "finish": "brushed" } },
+          { "width": 540, "type": "sliding", "rail": 1, "frontColor": { "name": "sandgrau", "hex": "BEB5A7", "material": "pfleiderer" } },
+          { "width": 540, "type": "sliding", "rail": 2, "frontColor": { "name": "nachtblau", "hex": "293B52", "material": "pfleiderer" } }
         ]
       }
     ]
   },
   {
     "id": 4,
-    "name": "Salvia & Petrolio (Arpa Hoog)",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-4.jpg?v=2",
-    "background": {
-      "original": "d4d4d4"
-    },
-    "width": 1200,
+    "name": "antraciet & brons",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-4.jpg?v=4",
+    "background": { "original": "d4d4d4" },
+    "width": 1080,
     "depth": 385,
-    "shelfThickness": 18,
+    "shelfThickness": 19,
     "verticalShelves": false,
     "floating": false,
-    "plinthHeight": 40,
-    "frontMaterial": "arpa",
+    "baseType": "high",
+    "frontMaterial": "fenix",
     "shelfColor": {
-      "id": "grigio-efeso",
-      "name": "grigio efeso",
-      "hex": "B8B8B3",
-      "roughness": 0.78
+      "id": "grigio-bromo",
+      "name": "antraciet",
+      "hex": "454749",
+      "roughness": 0.82
     },
     "carcassColor": "F7F7F5",
     "layers": [
       {
         "height": 360,
         "modules": [
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "grigio chiaro",
-              "hex": "C2C3BE",
-              "material": "arpa"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 1,
-            "frontColor": {
-              "name": "salvia (saliegroen)",
-              "hex": "8A9A87",
-              "material": "arpa"
-            }
-          }
+          { "width": 540, "type": "sliding", "rail": 0, "frontColor": { "name": "grigio bromo", "hex": "454749", "material": "fenix" } },
+          { "width": 540, "type": "sliding", "rail": 1, "frontColor": { "name": "geribbeld walnoot", "hex": "6B4D38", "material": "special", "finish": "fluted" } }
         ]
       },
       {
         "height": 360,
         "modules": [
-          {
-            "width": 300,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "bianco",
-              "hex": "F4F4F0",
-              "material": "arpa"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 1,
-            "frontColor": {
-              "name": "blu petrolio",
-              "hex": "335260",
-              "material": "arpa"
-            }
-          },
-          {
-            "width": 300,
-            "type": "sliding",
-            "rail": 2,
-            "frontColor": {
-              "name": "bianco",
-              "hex": "F4F4F0",
-              "material": "arpa"
-            }
-          }
+          { "width": 270, "type": "sliding", "rail": 2, "frontColor": { "name": "nero ingo", "hex": "232426", "material": "fenix" } },
+          { "width": 540, "type": "sliding", "rail": 0, "frontColor": { "name": "kieselgrau", "hex": "A8A6A0", "material": "pfleiderer" } },
+          { "width": 270, "type": "sliding", "rail": 1, "frontColor": { "name": "geborsteld brons", "hex": "9B7E58", "material": "special", "finish": "brushed" } }
         ]
       },
       {
         "height": 270,
         "modules": [
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "salvia (saliegroen)",
-              "hex": "8A9A87",
-              "material": "arpa"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 1,
-            "frontColor": {
-              "name": "grigio chiaro",
-              "hex": "C2C3BE",
-              "material": "arpa"
-            }
-          }
+          { "width": 540, "type": "sliding", "rail": 1, "frontColor": { "name": "graphitgrau", "hex": "444649", "material": "pfleiderer" } },
+          { "width": 540, "type": "sliding", "rail": 2, "frontColor": { "name": "grigio londra", "hex": "6F6F6B", "material": "fenix" } }
         ]
       },
       {
         "height": 180,
         "modules": [
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "bianco",
-              "hex": "F4F4F0",
-              "material": "arpa"
-            }
-          },
-          {
-            "width": 300,
-            "type": "sliding",
-            "rail": 1,
-            "frontColor": {
-              "name": "sabbia (zand)",
-              "hex": "CBBBA4",
-              "material": "arpa"
-            }
-          },
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 2,
-            "frontColor": {
-              "name": "bianco",
-              "hex": "F4F4F0",
-              "material": "arpa"
-            }
-          }
+          { "width": 270, "type": "sliding", "rail": 0, "frontColor": { "name": "grigio efeso", "hex": "B8B8B3", "material": "fenix" } },
+          { "width": 540, "type": "sliding", "rail": 1, "frontColor": { "name": "grigio bromo", "hex": "454749", "material": "fenix" } },
+          { "width": 270, "type": "sliding", "rail": 2, "frontColor": { "name": "rosso jaipur", "hex": "9E4B3E", "material": "fenix" } }
         ]
       }
     ]
   },
   {
     "id": 5,
-    "name": "Botanical Forbo & Walnoot",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-5.jpg?v=2",
-    "background": {
-      "original": "d4d4d4"
-    },
-    "width": 1800,
+    "name": "bosgroen & walnoot",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-5.jpg?v=4",
+    "background": { "original": "d4d4d4" },
+    "width": 1620,
     "depth": 385,
-    "shelfThickness": 18,
+    "shelfThickness": 19,
     "verticalShelves": false,
     "floating": false,
-    "plinthHeight": 40,
-    "frontMaterial": "forbo",
+    "baseType": "low",
+    "frontMaterial": "pfleiderer",
     "shelfColor": {
-      "id": "castoro-ottawa",
-      "name": "castoro ottawa",
-      "hex": "8F8478",
-      "roughness": 0.78
+      "id": "bosgroen",
+      "name": "bosgroen",
+      "hex": "3B5245",
+      "roughness": 0.82
     },
     "carcassColor": "F7F7F5",
     "layers": [
       {
         "height": 360,
         "modules": [
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "mushroom",
-              "hex": "C9BFA9",
-              "material": "forbo"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 1,
-            "frontColor": {
-              "name": "olive",
-              "hex": "6E7454",
-              "material": "forbo"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 2,
-            "frontColor": {
-              "name": "geribbeld walnoot",
-              "hex": "6B4D38",
-              "material": "special",
-              "finish": "fluted"
-            }
-          }
+          { "width": 540, "type": "sliding", "rail": 0, "frontColor": { "name": "verde comodoro", "hex": "4E6155", "material": "fenix" } },
+          { "width": 540, "type": "sliding", "rail": 1, "frontColor": { "name": "geribbeld walnoot", "hex": "6B4D38", "material": "special", "finish": "fluted" } },
+          { "width": 540, "type": "sliding", "rail": 2, "frontColor": { "name": "tannengrün", "hex": "384E42", "material": "pfleiderer" } }
         ]
       },
       {
         "height": 270,
         "modules": [
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "pebble",
-              "hex": "BDB8AE",
-              "material": "forbo"
-            }
-          },
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 1,
-            "frontColor": {
-              "name": "powder",
-              "hex": "C9A49B",
-              "material": "forbo"
-            }
-          },
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 2,
-            "frontColor": {
-              "name": "mushroom",
-              "hex": "C9BFA9",
-              "material": "forbo"
-            }
-          },
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "conifer",
-              "hex": "36493E",
-              "material": "forbo"
-            }
-          }
+          { "width": 405, "type": "sliding", "rail": 2, "frontColor": { "name": "kaschmir", "hex": "D5CBBF", "material": "pfleiderer" } },
+          { "width": 405, "type": "sliding", "rail": 0, "frontColor": { "name": "kvadrat remix moss", "hex": "697861", "material": "special", "finish": "kvadrat" } },
+          { "width": 405, "type": "sliding", "rail": 1, "frontColor": { "name": "verde comodoro", "hex": "4E6155", "material": "fenix" } },
+          { "width": 405, "type": "sliding", "rail": 2, "frontColor": { "name": "curcuma (warm oker)", "hex": "C89B49", "material": "pfleiderer" } }
+        ]
+      },
+      {
+        "height": 180,
+        "modules": [
+          { "width": 540, "type": "sliding", "rail": 1, "frontColor": { "name": "eukalyptus", "hex": "7C9182", "material": "pfleiderer" } },
+          { "width": 540, "type": "sliding", "rail": 2, "frontColor": { "name": "beige luxor", "hex": "CFC5B6", "material": "fenix" } },
+          { "width": 540, "type": "sliding", "rail": 0, "frontColor": { "name": "verde comodoro", "hex": "4E6155", "material": "fenix" } }
         ]
       }
     ]
   },
   {
     "id": 6,
-    "name": "Gallery Monochroom & Rosso (FENIX)",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-6.jpg?v=2",
-    "background": {
-      "original": "d4d4d4"
-    },
-    "width": 2100,
+    "name": "crèmewit & bordeaux",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-6.jpg?v=4",
+    "background": { "original": "d4d4d4" },
+    "width": 1620,
     "depth": 385,
-    "shelfThickness": 18,
+    "shelfThickness": 19,
     "verticalShelves": false,
     "floating": true,
-    "plinthHeight": 40,
-    "frontMaterial": "fenix",
+    "baseType": "low",
+    "frontMaterial": "arpa",
     "shelfColor": {
-      "id": "grigio-bromo",
-      "name": "grigio bromo",
-      "hex": "454749",
+      "id": "bianco-kos",
+      "name": "crèmewit",
+      "hex": "EFEFED",
       "roughness": 0.8
     },
     "carcassColor": "F7F7F5",
@@ -643,92 +243,26 @@
       {
         "height": 270,
         "modules": [
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "bianco kos",
-              "hex": "EFEFED",
-              "material": "fenix"
-            }
-          },
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 1,
-            "frontColor": {
-              "name": "grigio efeso",
-              "hex": "B8B8B3",
-              "material": "fenix"
-            }
-          },
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 2,
-            "frontColor": {
-              "name": "rosso jaipur",
-              "hex": "9E4B3E",
-              "material": "fenix"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "grigio londra",
-              "hex": "6F6F6B",
-              "material": "fenix"
-            }
-          }
+          { "width": 540, "type": "sliding", "rail": 0, "frontColor": { "name": "bianco", "hex": "F4F4F0", "material": "arpa" } },
+          { "width": 540, "type": "sliding", "rail": 1, "frontColor": { "name": "bordeaux", "hex": "693136", "material": "arpa" } },
+          { "width": 540, "type": "sliding", "rail": 2, "frontColor": { "name": "grigio efeso", "hex": "B8B8B3", "material": "fenix" } }
         ]
       },
       {
         "height": 270,
         "modules": [
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "grigio bromo",
-              "hex": "454749",
-              "material": "fenix"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 1,
-            "frontColor": {
-              "name": "geborsteld aluminium",
-              "hex": "C6C9CC",
-              "material": "special",
-              "finish": "brushed"
-            }
-          },
-          {
-            "width": 450,
-            "type": "sliding",
-            "rail": 2,
-            "frontColor": {
-              "name": "bianco kos",
-              "hex": "EFEFED",
-              "material": "fenix"
-            }
-          },
-          {
-            "width": 600,
-            "type": "sliding",
-            "rail": 0,
-            "frontColor": {
-              "name": "grigio bromo",
-              "hex": "454749",
-              "material": "fenix"
-            }
-          }
+          { "width": 270, "type": "sliding", "rail": 1, "frontColor": { "name": "kvadrat divina terracotta", "hex": "A85B49", "material": "special", "finish": "kvadrat" } },
+          { "width": 540, "type": "sliding", "rail": 0, "frontColor": { "name": "bianco kos", "hex": "EFEFED", "material": "fenix" } },
+          { "width": 540, "type": "sliding", "rail": 2, "frontColor": { "name": "grigio chiaro", "hex": "C2C3BE", "material": "arpa" } },
+          { "width": 270, "type": "sliding", "rail": 1, "frontColor": { "name": "tortora (taupe)", "hex": "9A8F82", "material": "arpa" } }
+        ]
+      },
+      {
+        "height": 180,
+        "modules": [
+          { "width": 540, "type": "sliding", "rail": 2, "frontColor": { "name": "bianco kos", "hex": "EFEFED", "material": "fenix" } },
+          { "width": 540, "type": "sliding", "rail": 0, "frontColor": { "name": "blu petrolio", "hex": "335260", "material": "arpa" } },
+          { "width": 540, "type": "sliding", "rail": 1, "frontColor": { "name": "bianco", "hex": "F4F4F0", "material": "arpa" } }
         ]
       }
     ]

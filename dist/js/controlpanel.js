@@ -274,7 +274,7 @@ function controlPanel(settings, allModels, containerElem, expandedLayer) {
         let imageNumber = i + 1;
         html.push( /*html*/ `
                                         <div class="col-3">
-                                            <img id="${allModels[i].id}" src="${allModels[i].image}" class="btn rounded-0 img-fluid m-0 p-0 w-100 border" style="aspect-ratio: 1 / 1; object-fit: cover;" alt="${allModels[i].name}" title="${allModels[i].name}" onclick="showFeaturedModelByIndex(${i}); setCarouselActive('slide-${slideNumber}'); showSelected(false);">
+                                            <img id="${allModels[i].id}" src="${allModels[i].image}" class="btn rounded-0 img-fluid m-0 p-0 w-100 border-0 shadow-none" style="aspect-ratio: 1 / 1; object-fit: cover; cursor: pointer;" alt="${allModels[i].name}" title="${allModels[i].name}" onclick="showFeaturedModelByIndex(${i}); setCarouselActive('slide-${slideNumber}'); showSelected(false);">
                                         </div>
                                     `);
         if (imageNumber % 4 == 0 && i < allModels.length - 1) {

@@ -3,12 +3,12 @@ let currentModel = {};
 let currentTotalPrice = "0";
 
 function getSystem01HeightMm(model) {
-    const plinth = model.floating ? 0 : Number(model.plinthHeight ?? 40);
-    const shelfT = Number(model.shelfThickness ?? 18);
+    const baseH = model.floating ? 0 : (model.baseType === 'high' ? 200 : 120);
+    const shelfT = Number(model.shelfThickness ?? 19);
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const layersH = layers.reduce((sum, l) => sum + (Number(l.height) || 270), 0);
     const shelfCount = layers.length + 1;
-    return plinth + shelfCount * shelfT + layersH;
+    return baseH + shelfCount * shelfT + layersH;
 }
 
 function pricing(model) {
@@ -17,16 +17,16 @@ function pricing(model) {
     const widthMm = Number(model.width) || 1500;
     const layers = Array.isArray(model.layers) ? model.layers : [];
 
-    // Onderstel / pootjes basisprijs
-    totalPrice += 60;
+    // Onderstel / wandmontage basisprijs (100% CNC uit hetzelfde 19mm framemateriaal)
+    totalPrice += model.floating ? 60 : (model.baseType === 'high' ? 95 : 85);
 
     // Horizontale 12mm schijven (met of zonder tussenschijven): €45 per strekkende meter
     const shelfCount = layers.length + 1;
     totalPrice += shelfCount * (widthMm / 1000) * 45;
 
-    // Rompen per laag (180 / 270 / 360 mm hoog × 300 / 450 / 600 mm breed)
+    // Vakken (540 mm h.o.h.) & schuifpanelen (270 / 405 / 540 mm breed × 180 / 270 / 360 mm hoog)
     const heightFactorMap = { 180: 0.8, 270: 1.0, 360: 1.25 };
-    const widthBaseMap = { 300: 95, 450: 120, 600: 145 };
+    const widthBaseMap = { 270: 85, 405: 105, 540: 125 };
     const typeSurchargeMap = { open: 0, sliding: 25, door: 45, drawer: 75 };
 
     for (const layer of layers) {
@@ -123,15 +123,24 @@ function flattenConfigForOrder(model) {
     const flatConfig = {};
     const totalH = getSystem01HeightMm(model);
 
-    flatConfig['Systeem'] = model.cabinetSystem === 'door_drawer' ? 'Deuren & lades' : 'Schuifpanelen (3-rail)';
+    flatConfig['Systeem'] = 'Schuifpanelen (3-rail)';
     flatConfig['Breedte'] = `${model.width} mm`;
     flatConfig['Hoogte'] = `${totalH} mm`;
     flatConfig['Diepte'] = `${model.depth} mm`;
     const shelfCount = (model.layers?.length || 0) + 1;
-    flatConfig['Frame (18 mm)'] = `Rondom (${shelfCount} schijven + zijpanelen) · ${model.shelfColor?.name || 'Crèmewit'}`;
-    flatConfig['Onderstel'] = model.floating ? 'Zwevend (wandmontage)' : 'Terugliggende plint (40 mm)';
-    const matLabels = { fenix: 'FENIX NTM', forbo: 'Forbo Linoleum', arpa: 'Arpa HPL', pfleiderer: 'Pfleiderer XTreme Matt' };
-    flatConfig['Basismateriaal frontjes'] = matLabels[model.frontMaterial] || 'FENIX NTM';
+    const bayCount = Math.max(2, Math.round((Number(model.width) || 1620) / 540));
+    flatConfig['Frame (19 mm)'] = `Rondom incl. ${bayCount - 1} tussenschot(ten) per laag · ${model.shelfColor?.name || 'crèmewit'}`;
+    flatConfig['Onderstel'] = model.floating
+        ? 'Hangend (wandmontage)'
+        : model.baseType === 'high'
+            ? 'Hoog onderstel in framemateriaal (200 mm)'
+            : 'Laag onderstel in framemateriaal (120 mm)';
+    const matLabels = { fenix: 'FENIX NTM', arpa: 'Arpa HPL', pfleiderer: 'Pfleiderer XTreme Matt', special: 'Special' };
+    const usedMats = new Set();
+    (model.layers || []).forEach((l) => (l.modules || []).forEach((m) => {
+        if (m.type !== 'open') usedMats.add(matLabels[m.frontColor?.material] || matLabels[model.frontMaterial] || 'FENIX NTM');
+    }));
+    flatConfig['Materialen frontjes'] = usedMats.size ? Array.from(usedMats).join(', ') : (matLabels[model.frontMaterial] || 'FENIX NTM');
     const rStats = typeof window.getCabinetRemnantStats === 'function' ? window.getCabinetRemnantStats(model) : null;
     if (rStats && rStats.remnantPanels > 0) {
         flatConfig['Circulair (restpartij)'] = `${rStats.remnantPanels}/${rStats.totalPanels} frontjes uit restpartij (-€ ${rStats.discount},-)`;
@@ -141,7 +150,8 @@ function flattenConfigForOrder(model) {
     (model.layers || []).forEach((layer, idx) => {
         const modsText = (layer.modules || [])
             .map((m) => {
-                const colorNl = m.frontColor?.name ? ` (${m.frontColor.name})` : '';
+                const matPrefix = m.frontColor?.material ? `${m.frontColor.material} · ` : '';
+                const colorNl = m.frontColor?.name ? ` (${matPrefix}${m.frontColor.name})` : '';
                 const typeNl =
                     m.type === 'door'
                         ? (Number(m.width) >= 600 ? 'Dubbele deur' : 'Deur')

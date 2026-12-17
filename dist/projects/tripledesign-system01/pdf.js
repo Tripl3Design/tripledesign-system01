@@ -3,8 +3,8 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
     const configuratorUrl = `${baseUrl}?brand=${brand}&product=${product}&fsid=${fsid}`;
     const price = document.querySelector('.productInfoPrice')?.textContent || '';
 
-    const plinth = model.floating ? 0 : Number(model.plinthHeight ?? 40);
-    const shelfT = Number(model.shelfThickness ?? 18);
+    const plinth = model.floating ? 0 : (model.baseType === 'high' ? 200 : 120);
+    const shelfT = Number(model.shelfThickness ?? 19);
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const shelfCount = layers.length + 1;
     const totalH = plinth + shelfCount * shelfT + layers.reduce((s, l) => s + (Number(l.height) || 270), 0);
@@ -60,9 +60,9 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
                         [{ text: 'Breedte', fontSize: 10, bold: true }, { text: `${model.width} mm`, fontSize: 10 }],
                         [{ text: 'Totale hoogte', fontSize: 10, bold: true }, { text: `${totalH} mm`, fontSize: 10 }],
                         [{ text: 'Diepte', fontSize: 10, bold: true }, { text: `${model.depth} mm`, fontSize: 10 }],
-                        [{ text: 'Frame', fontSize: 10, bold: true }, { text: `Rondom (${shelfT} mm, ${shelfCount} schijven + zijpanelen) · ${model.shelfColor?.name || 'Crèmewit'}`, fontSize: 10 }],
-                        [{ text: 'Onderstel', fontSize: 10, bold: true }, { text: model.floating ? 'Zwevend aan de wand' : 'Terugliggende plint (40 mm)', fontSize: 10 }],
-                        [{ text: 'Rompen', fontSize: 10, bold: true }, { text: 'Standaard wit', fontSize: 10 }],
+                        [{ text: 'Frame', fontSize: 10, bold: true }, { text: `Rondom (${shelfT} mm, ${shelfCount} schijven + tussenschotten op 540 mm) · ${model.shelfColor?.name || 'crèmewit'}`, fontSize: 10 }],
+                        [{ text: 'Onderstel', fontSize: 10, bold: true }, { text: model.floating ? 'Hangend (wandmontage)' : model.baseType === 'high' ? 'Onderstel in framemateriaal (200 mm)' : 'Onderstel in framemateriaal (120 mm)', fontSize: 10 }],
+                        [{ text: 'Achterwand', fontSize: 10, bold: true }, { text: '8 mm warmwit (in groef)', fontSize: 10 }],
                         ...(() => {
                             const rs = typeof window.getCabinetRemnantStats === 'function' ? window.getCabinetRemnantStats(model) : null;
                             return rs && rs.remnantPanels > 0
