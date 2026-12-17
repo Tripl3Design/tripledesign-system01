@@ -114,23 +114,18 @@
 
                              <div style="position: fixed; bottom: 100px;" class="col-12 w-100 text-center">
                               <div class="btn-group btn-group-lg m-0 p-0" role="group" aria-label="buttongroup" style="gap: 10px;">
-                                
-                                <button type="button" class="d-flex btn rounded-pill btn-sm btn-dark m-0" title="Fotorealistische render" onclick="openPhotorealisticRender()">
-                                  <span class="material-symbols-outlined m-0 p-1">photo_camera</span>
-                                </button>
-
-                                <button type="button" class="d-flex btn rounded-pill btn-sm btn-dark m-0" onclick="shareWithWhatsApp()">
-                                  <span class="material-symbols-outlined m-0 p-1">share</span>
-                                </button>
-
                                 ${showArButton ? `
-                                <button id="arButton" type="button" class="d-flex btn rounded-pill btn-sm btn-dark m-0 ">
+                                <button id="arButton" type="button" class="d-flex btn rounded-pill btn-sm btn-dark m-0 " title="Bekijk in de ruimte">
                                     <span class="material-symbols-outlined m-0 p-1">view_in_ar</span>
                                     <span style="font-size: .75rem; margin-top: 6px;">&nbsp;&nbsp;bekijk in de ruimte&nbsp;&nbsp;</span>
                                 </button>
                                 ` : ''}
 
-                                <button type="button" class="d-flex btn rounded-pill btn-sm btn-dark m-0 " onclick="downloadPdf()">
+                                <button type="button" class="d-flex btn rounded-pill btn-sm btn-dark m-0" title="Deel ontwerp" onclick="shareWithWhatsApp()">
+                                  <span class="material-symbols-outlined m-0 p-1">share</span>
+                                </button>
+
+                                <button type="button" class="d-flex btn rounded-pill btn-sm btn-dark m-0 " title="Download offerte (PDF)" onclick="downloadPdf()">
                                     <span class="material-symbols-outlined m-0 p-1">picture_as_pdf</span><span style="font-size: .75rem; margin-top: 6px;">&nbsp;&nbsp;offerte&nbsp;&nbsp;</span>
                                 </button>
                               </div>
@@ -163,13 +158,13 @@
 
           if (isMobileOrTablet && !isIOS) {
             htmlContent += `
-              <button id="arButton" type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1"">
+              <button id="arButton" type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" title="Bekijk in de ruimte">
                 <span class="material-symbols-outlined m-0 p-1">view_in_ar</span>AR
               </button>
             `;
           } else if (!isMobileOrTablet) {
             htmlContent += `
-              <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" onclick="shareTroughQr()">
+              <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" title="Bekijk in de ruimte" onclick="shareTroughQr()">
                 <span class="material-symbols-outlined m-0 p-1">view_in_ar</span>
               </button>
             `;
@@ -177,20 +172,11 @@
 
           // **Voeg de overige knoppen toe**
           htmlContent += `
-            <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" title="Fotorealistische render" onclick="openPhotorealisticRender()">
-              <span class="material-symbols-outlined m-0 p-1">photo_camera</span>
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" onclick="shareWithWhatsApp()">
+            <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" title="Deel ontwerp" onclick="shareWithWhatsApp()">
               <span class="material-symbols-outlined m-0 p-1">share</span>
             </button>
-            <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" onclick="downloadPdf()">
+            <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" title="Download offerte (PDF)" onclick="downloadPdf()">
               <span class="material-symbols-outlined m-0 p-1">picture_as_pdf</span>
-            </button>
-            <button id="downloadModel" type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1">
-              <span class="material-symbols-outlined m-0 p-1">download</span>
-            </button>
-            <button id="fullscreen" type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1">
-              <span class="material-symbols-outlined m-0 p-1">open_in_full</span>
             </button>
           </div>
         </div>
