@@ -1152,58 +1152,105 @@ async function downloadPdf() {
 }
 window.downloadPdf = downloadPdf;
 
+async function buildShareableUrl(model) {
+    const baseUrl = window.location.origin + window.location.pathname;
+    const cleanModel = JSON.parse(JSON.stringify(model));
+    try {
+        if (window.addDoc && window.collection && window.db && window.serverTimestamp) {
+            const savePromise = window.addDoc(window.collection(window.db, 'clientModels'), {
+                brand: brand,
+                product: product,
+                from: document.referrer || '',
+                model: cleanModel,
+                timestamp: window.serverTimestamp()
+            });
+            const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error('Firestore timeout')), 2500));
+            const docRef = await Promise.race([savePromise, timeoutPromise]);
+            return `${baseUrl}?brand=${encodeURIComponent(brand)}&product=${encodeURIComponent(product)}&fsid=${encodeURIComponent(docRef.id)}`;
+        }
+    } catch (dbErr) {
+        console.warn('Firestore save skipped during share, using inline link:', dbErr);
+    }
+    return `${baseUrl}?brand=${encodeURIComponent(brand)}&product=${encodeURIComponent(product)}&data=${encodeURIComponent(JSON.stringify(cleanModel))}`;
+}
+
 async function shareWithWhatsApp() {
     try {
-        const { blob } = mainModule.captureScreenshot();
-        const storageRef = ref(storage, `screenshots/${Date.now()}_screenshot.png`);
-        await uploadBytes(storageRef, blob);
-        const imageUrl = await getDownloadURL(storageRef);
+        if (!FEATUREDMODEL) return;
+        const url = await buildShareableUrl(FEATUREDMODEL);
+        const shareText = `Bekijk mijn System01 kastontwerp: ${url}`;
 
-        const docRef = await addDoc(collection(db, 'clientModels'), {
-            brand: brand,
-            product: product,
-            from: document.referrer,
-            model: FEATUREDMODEL,
-            imageUrl: imageUrl,
-            timestamp: serverTimestamp()
-        });
+        // Use native share sheet on mobile/tablet when supported
+        const isTouch = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+        if (isTouch && typeof navigator.share === 'function') {
+            try {
+                await navigator.share({ title: 'System01 kastontwerp', text: 'Bekijk mijn System01 kastontwerp!', url });
+                return;
+            } catch (shareErr) {
+                if (shareErr?.name === 'AbortError') return;
+            }
+        }
 
-        const baseUrl = document.referrer || window.location.origin + window.location.pathname;
-        const configuratorUrl = `${baseUrl}?brand=${brand}&product=${product}&fsid=${docRef.id}`;
-        const message = `Bekijk mijn System01 kastontwerp!\nKlik hier: ${configuratorUrl}`;
-        window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank');
+        const modalEl = document.getElementById('shareModal');
+        const inputEl = document.getElementById('shareLinkInput');
+        const copyBtn = document.getElementById('shareCopyBtn');
+        const waLink = document.getElementById('shareWhatsappLink');
+        const mailLink = document.getElementById('shareEmailLink');
+
+        if (modalEl && inputEl && copyBtn && waLink && mailLink) {
+            inputEl.value = url;
+            copyBtn.textContent = 'kopieer link';
+            copyBtn.onclick = async () => {
+                try {
+                    await navigator.clipboard.writeText(url);
+                } catch {
+                    inputEl.select();
+                    document.execCommand('copy');
+                }
+                copyBtn.textContent = 'gekopieerd!';
+                setTimeout(() => { copyBtn.textContent = 'kopieer link'; }, 2000);
+            };
+            waLink.href = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
+            mailLink.href = `mailto:?subject=${encodeURIComponent('Mijn System01 kastontwerp')}&body=${encodeURIComponent(shareText)}`;
+            new bootstrap.Modal(modalEl).show();
+        } else {
+            await navigator.clipboard?.writeText(url);
+            alert('Deellink gekopieerd: ' + url);
+        }
     } catch (e) {
-        console.error('Error sharing via WhatsApp:', e);
+        console.error('Error sharing design:', e);
+        alert('Delen mislukt: ' + (e?.message || e));
     }
 }
+window.shareWithWhatsApp = shareWithWhatsApp;
 
 async function shareTroughQr() {
     try {
-        const docRef = await addDoc(collection(db, 'clientModels'), {
-            brand: brand,
-            product: product,
-            from: document.referrer,
-            model: FEATUREDMODEL,
-            timestamp: serverTimestamp()
-        });
-
-        const baseUrl = document.referrer || window.location.origin + window.location.pathname;
-        const configuratorUrl = `${baseUrl}?brand=${brand}&product=${product}&fsid=${docRef.id}`;
+        if (!FEATUREDMODEL) return;
+        const configuratorUrl = await buildShareableUrl(FEATUREDMODEL);
 
         const qrCanvas = document.getElementById('qrCanvas');
+        if (!qrCanvas) return;
         qrCanvas.innerHTML = '';
-        new QRCode(qrCanvas, {
-            text: configuratorUrl,
-            width: 200,
-            height: 200
-        });
+        if (configuratorUrl.length > 2200) {
+            qrCanvas.innerHTML = '<div class="text-muted small">Ontwerp is te groot voor een QR-code zonder cloud-opslag.</div>';
+        } else {
+            new QRCode(qrCanvas, {
+                text: configuratorUrl,
+                width: 200,
+                height: 200,
+                correctLevel: QRCode.CorrectLevel.L
+            });
+        }
 
         const qrModal = new bootstrap.Modal(document.getElementById('qrModal'));
         qrModal.show();
     } catch (e) {
         console.error('Error generating QR:', e);
+        alert('QR-code aanmaken mislukt: ' + (e?.message || e));
     }
 }
+window.shareTroughQr = shareTroughQr;
 
 function syncRadioButtonsVisibility() {
     if (!mainModule || typeof mainModule.setRadioButtonsVisible !== 'function') return;

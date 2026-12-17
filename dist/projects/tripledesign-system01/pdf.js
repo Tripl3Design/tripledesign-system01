@@ -1,5 +1,5 @@
 function getPdfDocDefinition(model, mainImage, title, fsid) {
-    const baseUrl = document.referrer || window.location.origin + window.location.pathname;
+    const baseUrl = window.location.origin + window.location.pathname;
     const configuratorUrl = `${baseUrl}?brand=${brand}&product=${product}&fsid=${fsid}`;
     const price = document.querySelector('.productInfoPrice')?.textContent || '';
 
