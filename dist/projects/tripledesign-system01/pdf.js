@@ -12,7 +12,8 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
     const layerRows = layers.map((layer, idx) => {
         const modsDesc = (layer.modules || [])
             .map((m) => {
-                const colorNl = m.frontColor?.name ? ` (${m.frontColor.name})` : '';
+                const matPrefix = m.frontColor?.material ? `${m.frontColor.material} · ` : '';
+                const colorNl = m.frontColor?.name ? ` (${matPrefix}${m.frontColor.name})` : '';
                 return `Schuifpaneel ${m.width} mm${colorNl}`;
             })
             .join('  |  ');
@@ -27,13 +28,13 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
         pageOrientation: 'portrait',
         pageMargins: [30, 30, 30, 30],
         defaultStyle: {
-            font: 'RobotoDefault',
+            font: 'Roboto',
         },
 
         content: [
             { image: mainImage, width: 210, absolutePosition: { x: 356, y: 30 } },
-            { text: 'System01', font: 'RobotoDefault', fontSize: 24, characterSpacing: 1.5, bold: true, color: '#292929', absolutePosition: { x: 28, y: 30 } },
-            { text: 'Offerte', font: 'RobotoDefault', fontSize: 26, characterSpacing: 1.5, bold: true, color: '#dfdeda', absolutePosition: { x: 28, y: 60 } },
+            { text: 'System01', font: 'Roboto', fontSize: 24, characterSpacing: 1.5, bold: true, color: '#292929', absolutePosition: { x: 28, y: 30 } },
+            { text: 'Offerte', font: 'Roboto', fontSize: 26, characterSpacing: 1.5, bold: true, color: '#dfdeda', absolutePosition: { x: 28, y: 60 } },
             {
                 text: [
                     { text: 'Scan QR of ' },
@@ -131,31 +132,47 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
     };
 }
 
+function configurePdfMakeFonts() {
+    if (typeof pdfMake === 'undefined') {
+        throw new Error('pdfMake library is niet geladen.');
+    }
+    const origin = window.location.origin;
+    const hasVfs = Boolean(pdfMake.vfs && Object.keys(pdfMake.vfs).length > 0);
+    if (hasVfs && pdfMake.vfs['Roboto-Regular.ttf']) {
+        pdfMake.fonts = {
+            Roboto: {
+                normal: 'Roboto-Regular.ttf',
+                bold: 'Roboto-Medium.ttf',
+                italics: 'Roboto-Italic.ttf',
+                bolditalics: 'Roboto-MediumItalic.ttf'
+            }
+        };
+    } else {
+        pdfMake.fonts = {
+            Roboto: {
+                normal: `${origin}/fonts/Roboto-Light.ttf`,
+                bold: `${origin}/fonts/Roboto-Medium.ttf`,
+                italics: `${origin}/fonts/Roboto-LightItalic.ttf`,
+                bolditalics: `${origin}/fonts/Roboto-MediumItalic.ttf`
+            }
+        };
+    }
+}
+
 function createPdf(model, mainImage, title, fsid) {
+    configurePdfMakeFonts();
     const docDefinition = getPdfDocDefinition(model, mainImage, title, fsid);
 
     const now = new Date();
     const padToTwoDigits = (number) => (number < 10 ? '0' + number : number);
     const dateString = `${padToTwoDigits(now.getDate())}-${padToTwoDigits(now.getMonth() + 1)}-${now.getFullYear()}_${padToTwoDigits(now.getHours())}-${padToTwoDigits(now.getMinutes())}`;
 
-    pdfMake.fonts = {
-        RobotoDefault: {
-            normal: 'https://tripledesign-system01.web.app/fonts/Roboto-Light.ttf',
-            bold: 'https://tripledesign-system01.web.app/fonts/Roboto-Medium.ttf'
-        },
-    };
-    pdfMake.createPdf(docDefinition).download(`System01_${dateString}`);
+    pdfMake.createPdf(docDefinition).download(`System01_${dateString}.pdf`);
 }
 
 async function generatePdfDataUrl(model, mainImage, title, fsid) {
+    configurePdfMakeFonts();
     const docDefinition = getPdfDocDefinition(model, mainImage, title, fsid);
-
-    pdfMake.fonts = {
-        RobotoDefault: {
-            normal: 'https://tripledesign-system01.web.app/fonts/Roboto-Light.ttf',
-            bold: 'https://tripledesign-system01.web.app/fonts/Roboto-Medium.ttf'
-        },
-    };
 
     return new Promise((resolve) => {
         pdfMake.createPdf(docDefinition).getDataUrl((dataUrl) => {

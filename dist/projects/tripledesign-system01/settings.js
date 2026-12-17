@@ -1121,25 +1121,36 @@ window.openPhotorealisticRender = function () {
 
 async function downloadPdf() {
     try {
+        if (!FEATUREDMODEL || !mainModule?.captureScreenshot) {
+            alert('De 3D-kast is nog aan het laden. Probeer het over een moment nog eens.');
+            return;
+        }
         const { dataURL } = mainModule.captureScreenshot();
         let fsid = 'preview';
         try {
-            const docRef = await addDoc(collection(db, 'clientModels'), {
-                brand: brand,
-                product: product,
-                from: document.referrer,
-                model: FEATUREDMODEL,
-                timestamp: serverTimestamp()
-            });
-            fsid = docRef.id;
+            if (window.addDoc && window.collection && window.db && window.serverTimestamp) {
+                const cleanModel = JSON.parse(JSON.stringify(FEATUREDMODEL));
+                const savePromise = window.addDoc(window.collection(window.db, 'clientModels'), {
+                    brand: brand,
+                    product: product,
+                    from: document.referrer || '',
+                    model: cleanModel,
+                    timestamp: window.serverTimestamp()
+                });
+                const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error('Firestore timeout')), 2500));
+                const docRef = await Promise.race([savePromise, timeoutPromise]);
+                fsid = docRef.id;
+            }
         } catch (dbErr) {
             console.warn('Firestore save skipped during PDF:', dbErr);
         }
         createPdf(FEATUREDMODEL, dataURL, title, fsid);
     } catch (e) {
         console.error('Error creating PDF:', e);
+        alert('PDF aanmaken mislukt: ' + (e?.message || e));
     }
 }
+window.downloadPdf = downloadPdf;
 
 async function shareWithWhatsApp() {
     try {
