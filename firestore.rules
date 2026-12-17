@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /clientModels/{docId} {
+      // Anyone with the exact shared link/code can open it; cannot list all designs
+      allow get: if true;
+      allow list: if false;
+      // Anyone can save a new cabinet configuration snapshot (immutable once created)
+      allow create: if request.resource.data.keys().hasAll(['brand', 'product', 'model'])
+                    && request.resource.data.model is map;
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

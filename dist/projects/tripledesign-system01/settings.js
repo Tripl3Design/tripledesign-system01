@@ -1137,7 +1137,7 @@ async function downloadPdf() {
                     model: cleanModel,
                     timestamp: window.serverTimestamp()
                 });
-                const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error('Firestore timeout')), 2500));
+                const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error('Firestore timeout')), 6000));
                 const docRef = await Promise.race([savePromise, timeoutPromise]);
                 fsid = docRef.id;
             }
@@ -1164,9 +1164,9 @@ async function buildShareableUrl(model) {
                 model: cleanModel,
                 timestamp: window.serverTimestamp()
             });
-            const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error('Firestore timeout')), 2500));
+            const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error('Firestore timeout')), 6000));
             const docRef = await Promise.race([savePromise, timeoutPromise]);
-            return `${baseUrl}?brand=${encodeURIComponent(brand)}&product=${encodeURIComponent(product)}&fsid=${encodeURIComponent(docRef.id)}`;
+            return `${baseUrl}?fsid=${encodeURIComponent(docRef.id)}`;
         }
     } catch (dbErr) {
         console.warn('Firestore save skipped during share, using inline link:', dbErr);
