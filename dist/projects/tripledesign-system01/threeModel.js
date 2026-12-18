@@ -1775,9 +1775,9 @@ function buildCabinet(model, includeHighlight = true) {
     if (!isFloating && plinthHM > 0) {
         const legT = shelfTM; // 19mm Valchromat of 3-laags vuren
         const footH = 0.004;
-        const rearWallInset = 0.022; // 22mm terugliggend aan de achterkant zodat de kast strak over de muurplint tegen de wand schuift
-        const legD = depthM - rearWallInset;
-        const legZ = rearWallInset / 2; // Voorkant blijft 100% gelijk met de kastvoorrand
+        const wallInset = 0.022; // 22mm symmetrisch terugliggend aan zowel voor- als achterkant (omkeerbaar, schaduwrand voor & muurplint-ruimte achter)
+        const legD = depthM - wallInset * 2;
+        const legZ = 0;
         const legH = Math.max(0.04, plinthHM - footH);
         const legY = footH + legH / 2;
 
