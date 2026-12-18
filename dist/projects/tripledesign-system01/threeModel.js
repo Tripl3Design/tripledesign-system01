@@ -1775,7 +1775,9 @@ function buildCabinet(model, includeHighlight = true) {
     if (!isFloating && plinthHM > 0) {
         const legT = shelfTM; // 19mm Valchromat of 3-laags vuren
         const footH = 0.004;
-        const legD = depthM; // Volle kastdiepte (385mm), strak gelijk met voor- en achterrand
+        const rearWallInset = 0.022; // 22mm terugliggend aan de achterkant zodat de kast strak over de muurplint tegen de wand schuift
+        const legD = depthM - rearWallInset;
+        const legZ = rearWallInset / 2; // Voorkant blijft 100% gelijk met de kastvoorrand
         const legH = Math.max(0.04, plinthHM - footH);
         const legY = footH + legH / 2;
 
@@ -1795,10 +1797,10 @@ function buildCabinet(model, includeHighlight = true) {
 
         for (const lx of legXs) {
             if (isLowPlinth) {
-                addFrameBoard(legT, legH, legD, lx, legY, 0, 'vertical');
+                addFrameBoard(legT, legH, legD, lx, legY, legZ, 'vertical');
             } else {
                 const legMesh = new THREE.Mesh(legGeo, legMat);
-                legMesh.position.set(lx, legY, 0);
+                legMesh.position.set(lx, legY, legZ);
                 legMesh.castShadow = true;
                 legMesh.receiveShadow = true;
                 group.add(legMesh);
@@ -1806,25 +1808,26 @@ function buildCabinet(model, includeHighlight = true) {
 
             // Subtiele zwarte steldopjes onder elke steun (voor & achter)
             const footZOff = isLowPlinth ? (legD / 2 - 0.03) : (legD / 2 - 0.022);
-            for (const lz of [footZOff, -footZOff]) {
+            for (const lz of [legZ + footZOff, legZ - footZOff]) {
                 const foot = new THREE.Mesh(footGeo, footMat);
                 foot.position.set(lx, footH / 2, lz);
                 group.add(foot);
             }
         }
 
-        // Voor- en achterregel tussen de schotjes (bij plint volledige hoogte, bij poten 48mm bovenbrug)
+        // Voor- en achterregel tussen de schotjes (voorkant strak gelijk met kast, achterkant 22mm terugliggend voor muurplint)
         const railH = isLowPlinth ? legH : 0.048;
         const railY = plinthHM - railH / 2;
-        const railZOffset = legD / 2 - legT / 2;
+        const railFrontZ = legZ + legD / 2 - legT / 2;
+        const railBackZ = legZ - legD / 2 + legT / 2;
         for (let i = 0; i < legXs.length - 1; i++) {
             const leftFace = legXs[i] + legT / 2;
             const rightFace = legXs[i + 1] - legT / 2;
             const spanW = rightFace - leftFace;
             if (spanW > 0.02) {
                 const midX = (leftFace + rightFace) / 2;
-                addFrameBoard(spanW, railH, legT, midX, railY, railZOffset, 'front');
-                addFrameBoard(spanW, railH, legT, midX, railY, -railZOffset, 'front');
+                addFrameBoard(spanW, railH, legT, midX, railY, railFrontZ, 'front');
+                addFrameBoard(spanW, railH, legT, midX, railY, railBackZ, 'front');
             }
         }
     }
