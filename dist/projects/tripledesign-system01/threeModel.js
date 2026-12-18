@@ -7,6 +7,8 @@ import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
 
 let scene, camera, renderer, hdrloader, controls;
 let ground;
+let liveRoomWallGroup = null;
+let liveRoomWallZ = -0.1945;
 let cabinetGroup = null;
 let raycaster, mouse;
 let interactables = [];
@@ -187,14 +189,69 @@ function setupLightsAndGround() {
     rimLight.position.set(-1.2, 3.2, -3.5);
     scene.add(rimLight);
 
-    // Shadow-catching studio floor
-    const groundGeometry = new THREE.PlaneGeometry(20, 20);
-    const groundMaterial = new THREE.ShadowMaterial({ opacity: 0.24 });
+    // Minimalist architectural gallery floor (warm pale microcement catching real shadows)
+    scene.fog = new THREE.Fog(0xe5e1d9, 8.5, 19);
+    const floorTex = createStudioPlasterTexture('#dcd8d0', 0.022);
+    floorTex.repeat.set(6, 6);
+    const groundGeometry = new THREE.PlaneGeometry(28, 28);
+    const groundMaterial = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: floorTex,
+        roughness: 0.68,
+        metalness: 0.02,
+        envMapIntensity: 0.35
+    });
     ground = new THREE.Mesh(groundGeometry, groundMaterial);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = 0;
     ground.receiveShadow = true;
     scene.add(ground);
+
+    // Architectural back wall with 54×15mm baseboard (auto-hides when orbiting behind the cabinet)
+    liveRoomWallGroup = new THREE.Group();
+    const wallTex = createStudioPlasterTexture('#ebe7e0', 0.024);
+    wallTex.repeat.set(5, 2.5);
+    const wallMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(28, 12),
+        new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: wallTex,
+            roughness: 0.94,
+            metalness: 0.0,
+            envMapIntensity: 0.25
+        })
+    );
+    wallMesh.position.set(0, 6, 0);
+    wallMesh.receiveShadow = true;
+    liveRoomWallGroup.add(wallMesh);
+
+    // Sleek 54mm tall × 15mm thick painted baseboard — slides right inside the cabinet's 22mm rear base recess
+    const baseboardH = 0.054;
+    const baseboardT = 0.015;
+    const baseboardMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(28, baseboardH, baseboardT),
+        new THREE.MeshStandardMaterial({
+            color: 0xf6f4ef,
+            roughness: 0.52,
+            metalness: 0.01,
+            envMapIntensity: 0.35
+        })
+    );
+    baseboardMesh.position.set(0, baseboardH / 2, baseboardT / 2);
+    baseboardMesh.receiveShadow = true;
+    baseboardMesh.castShadow = true;
+    liveRoomWallGroup.add(baseboardMesh);
+
+    // Subtle crisp hairline seam along the top of the baseboard for architectural depth
+    const seamMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(28, 0.0018, 0.002),
+        new THREE.MeshBasicMaterial({ color: 0xc8c3b8 })
+    );
+    seamMesh.position.set(0, baseboardH + 0.0005, baseboardT - 0.001);
+    liveRoomWallGroup.add(seamMesh);
+
+    liveRoomWallGroup.position.z = liveRoomWallZ;
+    scene.add(liveRoomWallGroup);
 }
 
 // Desktop download button
@@ -2086,13 +2143,20 @@ export function setSelectedModule(layerIndex, moduleIndex, rebuild = true) {
 export function loadModelData(model) {
     if (!scene || !model) return;
 
-    scene.background = getStudioBackgroundTexture();
+    scene.background = new THREE.Color(0xe5e1d9);
 
     clearCabinet();
     const { group, totalHeightM } = buildCabinet(model, true);
     cabinetGroup = group;
     scene.add(cabinetGroup);
     updateSelectionHighlight();
+
+    // Position the room wall flush behind the cabinet so the 22mm recessed base clears the 15mm baseboard
+    const depthM = (Number(model.depth) || 385) / 1000;
+    liveRoomWallZ = -depthM / 2 - 0.002;
+    if (liveRoomWallGroup) {
+        liveRoomWallGroup.position.z = liveRoomWallZ;
+    }
 
     // Smoothly center OrbitControls target vertically on the cabinet
     if (controls) {
@@ -2278,6 +2342,10 @@ function render() {
     const now = performance.now();
     const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
     lastFrameTime = now;
+
+    if (liveRoomWallGroup && camera) {
+        liveRoomWallGroup.visible = camera.position.z > liveRoomWallZ + 0.04;
+    }
 
     // Smoothly animate doors, drawers & sliding panels with cubic ease-in-out
     let anyAnimating = false;
