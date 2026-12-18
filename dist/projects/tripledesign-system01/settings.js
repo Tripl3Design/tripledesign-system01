@@ -753,13 +753,24 @@ function deleteModuleInLayer(layer, deleteIndex) {
     return true;
 }
 
-function addModuleInLayer(layer, model) {
+function canAddModuleInLayer(layer, model) {
+    const mods = layer?.modules || [];
+    const maxCount = Math.floor((Number(model?.width) || 1620) / MIN_MODULE_WIDTH);
+    if (mods.length >= maxCount) return false;
+    if (mods.some((m) => m.width >= MAX_MODULE_WIDTH)) return true;
+    const shrinkable = mods.filter((m) => m.width >= MIN_MODULE_WIDTH + MODULE_STEP).length;
+    return shrinkable >= 2;
+}
+
+function addModuleInLayer(layer, model, preferredIndex = -1) {
     const mods = layer.modules || [];
     const maxCount = Math.floor((Number(model.width) || 1620) / MIN_MODULE_WIDTH);
     if (mods.length >= maxCount) return -1;
 
-    // Option 1: split a 540mm module into 270 + 270
-    const idxMax = mods.findIndex((m) => m.width >= MAX_MODULE_WIDTH);
+    // Option 1: split the selected 540mm module (or first 540mm module) into 270 + 270
+    const idxMax = (preferredIndex >= 0 && mods[preferredIndex]?.width >= MAX_MODULE_WIDTH)
+        ? preferredIndex
+        : mods.findIndex((m) => m.width >= MAX_MODULE_WIDTH);
     if (idxMax >= 0) {
         mods[idxMax].width -= MIN_MODULE_WIDTH;
         const insertIdx = idxMax + 1;
@@ -1659,6 +1670,17 @@ function bindControlEvents(model) {
                 });
             }
 
+            const addModBtn = document.getElementById('modAddBtn');
+            if (addModBtn) {
+                addModBtn.addEventListener('click', () => {
+                    const newModIdx = addModuleInLayer(layer, model, SELECTED_MODULE.moduleIndex);
+                    if (newModIdx >= 0) {
+                        SELECTED_MODULE.moduleIndex = newModIdx;
+                        refreshAll(model, 'romp');
+                    }
+                });
+            }
+
             const deleteModBtn = document.getElementById('modDeleteBtn');
             if (deleteModBtn) {
                 deleteModBtn.addEventListener('click', () => {
@@ -1913,6 +1935,7 @@ function initSettings(model) {
         const mod = layer?.modules?.[SELECTED_MODULE.moduleIndex];
         if (mod) {
             const canDeleteMod = canDeleteModuleInLayer(layer, SELECTED_MODULE.moduleIndex);
+            const canAddMod = canAddModuleInLayer(layer, model);
 
             const widthBtns = MODULE_WIDTHS.map((w) => {
                 const active = Number(mod.width) === w;
@@ -2031,6 +2054,7 @@ function initSettings(model) {
                             <div class="btn-group btn-group-sm" role="group" aria-label="Breedte front">
                                 ${widthBtns}
                             </div>
+                            ${canAddMod ? '<button type="button" id="modAddBtn" class="btn btn-sm btn-outline-dark rounded-0">voeg paneel toe</button>' : ''}
                             ${canDeleteMod ? '<button type="button" id="modDeleteBtn" class="btn btn-sm btn-outline-danger rounded-0">verwijder</button>' : ''}
                         </div>
                     </div>
