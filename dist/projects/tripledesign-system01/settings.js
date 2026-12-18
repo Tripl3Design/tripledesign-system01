@@ -137,9 +137,9 @@ function updateSustainabilityBadge(model) {
 }
 
 const FRONT_MATERIAL_META = {
-    fenix: { label: 'fenix', full: 'FENIX NTM', desc: 'ultra-mat, fluweelzacht, anti-fingerprint · 8 mm' },
-    arpa: { label: 'arpa', full: 'Arpa HPL', desc: 'zijdemat hogedruklaminaat, sterk & krasvast · 8 mm' },
-    pfleiderer: { label: 'pfleiderer', full: 'Pfleiderer XTreme Matt', desc: 'diepmat, anti-fingerprint, slijtvast · 8 mm' }
+    fenix: { label: 'ultra-mat', full: 'FENIX NTM', desc: 'fluweelzacht hpl, anti-fingerprint (fenix) · 8 mm' },
+    arpa: { label: 'zijdemat', full: 'Arpa HPL', desc: 'subtiele satijnglans hpl, sterk & krasvast (arpa) · 8 mm' },
+    pfleiderer: { label: 'diepmat', full: 'Pfleiderer XTreme Matt', desc: 'diepmat hpl, anti-fingerprint & slijtvast (pfleiderer) · 8 mm' }
 };
 
 let lastColorRecipeIdx = -1;
@@ -1981,10 +1981,15 @@ function initSettings(model) {
                         <div class="mt-3">
                             <div class="mb-2">
                                 <div class="text-muted mb-1" style="font-size: 12px;">materiaal (vrij te mixen per front)</div>
-                                <div class="btn-group btn-group-sm" role="group" aria-label="Materiaal frontjes">
-                                    <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'fenix' ? 'btn-dark' : 'btn-outline-dark'}" data-material="fenix">fenix</button>
-                                    <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'arpa' ? 'btn-dark' : 'btn-outline-dark'}" data-material="arpa">arpa</button>
-                                    <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'pfleiderer' ? 'btn-dark' : 'btn-outline-dark'}" data-material="pfleiderer">pfleiderer</button>
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Materiaal frontjes">
+                                        <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'fenix' ? 'btn-dark' : 'btn-outline-dark'}" data-material="fenix">ultra-mat</button>
+                                        <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'arpa' ? 'btn-dark' : 'btn-outline-dark'}" data-material="arpa">zijdemat</button>
+                                        <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'pfleiderer' ? 'btn-dark' : 'btn-outline-dark'}" data-material="pfleiderer">diepmat</button>
+                                    </div>
+                                    <button type="button" id="generateColorSchemeBtn" class="btn btn-sm btn-dark rounded-0">
+                                        genereer kleurstelling
+                                    </button>
                                 </div>
                                 <div class="text-muted mt-1" style="font-size: 11px;">${FRONT_MATERIAL_META[activeMat]?.desc || ''}</div>
                             </div>
@@ -1994,7 +1999,7 @@ function initSettings(model) {
                             </div>
 
                             <div class="mt-2">
-                                <div class="text-muted mb-2" style="font-size: 12px;">specials</div>
+                                <div class="text-muted mb-2" style="font-size: 12px;">specials · textiel, hout &amp; metaal</div>
                                 <div class="d-flex flex-wrap gap-2 mb-3">
                                     ${specialSwatches}
                                 </div>
@@ -2005,9 +2010,6 @@ function initSettings(model) {
                                 <div class="d-flex gap-1 flex-wrap">
                                     <button type="button" id="applyFrontColorAllBtn" class="btn btn-sm btn-outline-dark rounded-0">
                                         pas toe op alle frontjes
-                                    </button>
-                                    <button type="button" id="generateColorSchemeBtn" class="btn btn-sm btn-dark rounded-0">
-                                        genereer kleurstelling
                                     </button>
                                     ${hasActiveRemnants ? `
                                     <button type="button" id="fillRemnantMixBtn" class="btn btn-sm rounded-0" style="border: 1px solid #2e6b47; color: #2e6b47; background: #f2f8f4;" title="Vul alle schuifpanelen met beschikbare reststukken voor maximale korting">
