@@ -1591,11 +1591,11 @@ function createCutoutSlabLegGeometry(depth, height, thickness, is3Ply = true) {
     const hd = depth / 2;
     const hh = height / 2;
     const r = 0.002;
-    const topRailH = Math.min(0.050, height * 0.285); // ~50mm horizontal bridge right under cabinet bottom
+    const topRailH = Math.min(0.048, height * 0.27); // ~48mm crisp horizontal bridge right under cabinet bottom
     const archY = hh - topRailH;
-    const footW = Math.min(0.044, depth * 0.13);      // ~44mm tapered foot touching the floor
-    const archH = archY - (-hh);
-    const curveRun = Math.min(0.095, (depth - footW * 2) * 0.36);
+    const footW = Math.min(0.040, depth * 0.12);     // ~40mm sleek foot touching the floor
+    const topLegW = Math.min(0.062, depth * 0.175);  // ~62mm leg width at the bridge (~10° clean taper)
+    const fillet = 0.022;                            // ~22mm tight architectural inner corner radius
 
     const shape = new THREE.Shape();
     // Top-left -> top-right -> down right outer edge
@@ -1604,21 +1604,15 @@ function createCutoutSlabLegGeometry(depth, height, thickness, is3Ply = true) {
     shape.quadraticCurveTo(hd, hh, hd, hh - r);
     shape.lineTo(hd, -hh + r);
     shape.quadraticCurveTo(hd, -hh, hd - r, -hh);
-    // Right foot bottom -> concave tapered sweep up into horizontal bridge
+    // Right foot bottom -> crisp straight tapered edge -> tight fillet into horizontal bridge
     shape.lineTo(hd - footW + r, -hh);
-    shape.quadraticCurveTo(hd - footW, -hh, hd - footW - 0.001, -hh + 0.003);
-    shape.bezierCurveTo(
-        hd - footW - curveRun * 0.26, -hh + archH * 0.62,
-        hd - footW - curveRun * 0.56, archY,
-        hd - footW - curveRun, archY
-    );
-    // Horizontal bridge bottom -> concave tapered sweep down into left foot
-    shape.lineTo(-hd + footW + curveRun, archY);
-    shape.bezierCurveTo(
-        -hd + footW + curveRun * 0.56, archY,
-        -hd + footW + curveRun * 0.26, -hh + archH * 0.62,
-        -hd + footW + 0.001, -hh + 0.003
-    );
+    shape.quadraticCurveTo(hd - footW, -hh, hd - footW - 0.0008, -hh + 0.0025);
+    shape.lineTo(hd - topLegW + 0.004, archY - fillet);
+    shape.quadraticCurveTo(hd - topLegW, archY, hd - topLegW - fillet, archY);
+    // Horizontal bridge bottom -> tight fillet -> crisp straight tapered edge down into left foot
+    shape.lineTo(-hd + topLegW + fillet, archY);
+    shape.quadraticCurveTo(-hd + topLegW, archY, -hd + topLegW - 0.004, archY - fillet);
+    shape.lineTo(-hd + footW + 0.0008, -hh + 0.0025);
     shape.quadraticCurveTo(-hd + footW, -hh, -hd + footW - r, -hh);
     // Left foot bottom -> up left outer edge
     shape.lineTo(-hd + r, -hh);
@@ -1813,7 +1807,7 @@ function buildCabinet(model, includeHighlight = true) {
         }
 
         // Hoge 19mm stabiliteitsregels tussen de boogpoten (strak gelijk met de voor- en achterrand en de ~50mm bovenbrug)
-        const railH = 0.050;
+        const railH = 0.048;
         const railY = plinthHM - railH / 2;
         const railZOffset = legD / 2 - legT / 2;
         for (let i = 0; i < legXs.length - 1; i++) {
