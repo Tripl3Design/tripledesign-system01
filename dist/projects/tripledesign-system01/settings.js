@@ -1980,10 +1980,7 @@ function initSettings(model) {
             const colorSection = /*html*/ `
                         <div class="mt-3">
                             <div class="mb-2">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span class="text-muted" style="font-size: 12px;">materiaal (vrij te mixen per front)</span>
-                                    <button type="button" class="btn btn-link p-0 text-dark text-decoration-underline" style="font-size: 12px;" data-bs-toggle="modal" data-bs-target="#materialsModal">info &amp; foto's</button>
-                                </div>
+                                <div class="text-muted mb-1" style="font-size: 12px;">materiaal (vrij te mixen per front)</div>
                                 <div class="btn-group btn-group-sm" role="group" aria-label="Materiaal frontjes">
                                     <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'fenix' ? 'btn-dark' : 'btn-outline-dark'}" data-material="fenix">fenix</button>
                                     <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'arpa' ? 'btn-dark' : 'btn-outline-dark'}" data-material="arpa">arpa</button>
@@ -2076,10 +2073,7 @@ function initSettings(model) {
         code: /*html*/ `
             <div class="pb-3">
                 <div class="mb-3">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="text-muted" style="font-size: 12px;">gekleurd mdf (valchromat)</span>
-                        <button type="button" class="btn btn-link p-0 text-dark text-decoration-underline" style="font-size: 12px;" data-bs-toggle="modal" data-bs-target="#materialsModal">info &amp; foto's</button>
-                    </div>
+                    <div class="text-muted mb-2" style="font-size: 12px;">gekleurd mdf (valchromat)</div>
                     <div class="d-flex flex-wrap gap-2">
                         ${mdfSwatchesHtml}
                     </div>
