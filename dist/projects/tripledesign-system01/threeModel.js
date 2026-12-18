@@ -2011,14 +2011,23 @@ function clearCabinet() {
     hoveredModuleKey = null;
 }
 
-export function setRadioButtonsVisible(visible) {
-    showRadioButtons = !!visible;
+function isAnyAnimationActive() {
+    return animations.some((a) => a.isOpen || a.progress > 0.005);
+}
+
+function applyRadioButtonsVisibility() {
+    const visible = showRadioButtons && !isAnyAnimationActive();
     radioButtonsMap.forEach((mesh) => {
-        mesh.visible = showRadioButtons;
+        mesh.visible = visible;
     });
     ecoBadges.forEach((mesh) => {
-        mesh.visible = showRadioButtons;
+        mesh.visible = visible;
     });
+}
+
+export function setRadioButtonsVisible(visible) {
+    showRadioButtons = !!visible;
+    applyRadioButtonsVisibility();
 }
 
 export function setSelectedModule(layerIndex, moduleIndex, rebuild = true) {
@@ -2059,6 +2068,7 @@ function updatePlayButtonsVisibility() {
             entry.mesh.visible = true;
         }
     });
+    applyRadioButtonsVisibility();
 }
 
 function onPointerMove(event) {
@@ -2125,7 +2135,7 @@ function onPointerUp(event) {
             return;
         }
 
-        if (showRadioButtons && layerIndex !== undefined && moduleIndex !== undefined) {
+        if (showRadioButtons && !isAnyAnimationActive() && layerIndex !== undefined && moduleIndex !== undefined) {
             selectedModuleRef = { layerIndex, moduleIndex };
             updateSelectionHighlight();
             if (typeof window.onModuleSelectedFrom3D === 'function') {
