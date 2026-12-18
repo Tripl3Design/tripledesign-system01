@@ -1758,38 +1758,45 @@ function buildCabinet(model, includeHighlight = true) {
     const carcassMat = createCarcassMaterial(model.carcassColor);
     const footMat = createFootMaterial();
 
-    // 1. Houten onderstel van 40×40 mm vierkante latten precies op de 4 buitenhoeken (120mm laag of 200mm hoog)
+    // 1. Houten onderstel van 40×40 mm vierkante latten precies op de 4 buitenhoeken (120mm laag of 200mm hoog, naturel vuren of zwart)
     if (!isFloating && plinthHM > 0) {
         const post = 0.040; // 40×40 mm massieve lat / poot
         const footH = 0.004;
         const legH = Math.max(0.06, plinthHM - footH);
         const legY = footH + legH / 2;
-        const baseMat = is3Ply ? shelfMatRaw.faceMat : shelfMat;
+        const isBlackBase = model.baseColor === 'zwart';
+        const spruceSet = is3Ply ? shelfMatRaw : get3PlyPbrMaterialSet();
+        const baseMat = isBlackBase
+            ? new THREE.MeshStandardMaterial({
+                color: 0x1e2022,
+                normalMap: spruceSet.faceMat?.normalMap || null,
+                normalScale: new THREE.Vector2(0.25, 0.25),
+                roughness: 0.72,
+                metalness: 0.04,
+                envMapIntensity: 0.4
+            })
+            : spruceSet.faceMat;
 
         const addBaseTimber = (w, h, d, x, y, z, axis) => {
             const mesh = addRoundedBoxMesh(group, w, h, d, x, y, z, baseMat, 0.0018, 2);
-            if (is3Ply) {
-                const pos = mesh.geometry.attributes.position;
-                const norm = mesh.geometry.attributes.normal;
-                const uv = mesh.geometry.attributes.uv;
-                for (let i = 0; i < pos.count; i++) {
-                    const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
-                    const nx = Math.abs(norm.getX(i)), ny = Math.abs(norm.getY(i));
-                    if (axis === 'y') {
-                        const across = nx > 0.5 ? pz : px;
-                        uv.setXY(i, (py + h / 2) / PLY_TILE_W, (across + 0.02) / PLY_TILE_H);
-                    } else if (axis === 'x') {
-                        const across = ny > 0.5 ? pz : py;
-                        uv.setXY(i, (px + w / 2) / PLY_TILE_W, (across + 0.02) / PLY_TILE_H);
-                    } else {
-                        const across = ny > 0.5 ? px : py;
-                        uv.setXY(i, (pz + d / 2) / PLY_TILE_W, (across + 0.02) / PLY_TILE_H);
-                    }
+            const pos = mesh.geometry.attributes.position;
+            const norm = mesh.geometry.attributes.normal;
+            const uv = mesh.geometry.attributes.uv;
+            for (let i = 0; i < pos.count; i++) {
+                const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
+                const nx = Math.abs(norm.getX(i)), ny = Math.abs(norm.getY(i));
+                if (axis === 'y') {
+                    const across = nx > 0.5 ? pz : px;
+                    uv.setXY(i, (py + h / 2) / PLY_TILE_W, (across + 0.02) / PLY_TILE_H);
+                } else if (axis === 'x') {
+                    const across = ny > 0.5 ? pz : py;
+                    uv.setXY(i, (px + w / 2) / PLY_TILE_W, (across + 0.02) / PLY_TILE_H);
+                } else {
+                    const across = ny > 0.5 ? px : py;
+                    uv.setXY(i, (pz + d / 2) / PLY_TILE_W, (across + 0.02) / PLY_TILE_H);
                 }
-                uv.needsUpdate = true;
-            } else {
-                applyWorldScaleBoxUVs(mesh.geometry, 0.13);
             }
+            uv.needsUpdate = true;
             return mesh;
         };
 

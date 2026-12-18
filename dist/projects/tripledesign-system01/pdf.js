@@ -62,7 +62,7 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
                         [{ text: 'Totale hoogte', fontSize: 10, bold: true }, { text: `${totalH} mm`, fontSize: 10 }],
                         [{ text: 'Diepte', fontSize: 10, bold: true }, { text: `${model.depth} mm`, fontSize: 10 }],
                         [{ text: 'Frame', fontSize: 10, bold: true }, { text: `Rondom (${shelfT} mm, ${shelfCount} schijven + tussenschotten op 540 mm) · ${model.shelfColor?.name || 'crèmewit'}`, fontSize: 10 }],
-                        [{ text: 'Onderstel', fontSize: 10, bold: true }, { text: model.floating ? 'Hangend (wandmontage)' : model.baseType === 'high' ? 'Onderstel in framemateriaal (200 mm)' : 'Onderstel in framemateriaal (120 mm)', fontSize: 10 }],
+                        [{ text: 'Onderstel', fontSize: 10, bold: true }, { text: model.floating ? 'Hangend (wandmontage)' : `40×40 mm houten frame, ${model.baseColor === 'zwart' ? 'zwart' : 'naturel vuren'} (${model.baseType === 'high' ? '200' : '120'} mm)`, fontSize: 10 }],
                         [{ text: 'Achterwand', fontSize: 10, bold: true }, { text: '8 mm warmwit (in groef)', fontSize: 10 }],
                         ...(() => {
                             const rs = typeof window.getCabinetRemnantStats === 'function' ? window.getCabinetRemnantStats(model) : null;
