@@ -135,7 +135,7 @@ function flattenConfigForOrder(model) {
         : model.baseType === 'low'
             ? 'Lage dichte plint in framemateriaal (60 mm)'
             : 'Open 180 mm onderstel met boogpoten (540 mm grid)';
-    const matLabels = { fenix: 'FENIX NTM', arpa: 'Arpa HPL', pfleiderer: 'Pfleiderer XTreme Matt', special: 'Special' };
+    const matLabels = { fenix: 'FENIX NTM', arpa: 'Arpa HPL', pfleiderer: 'Pfleiderer XTreme Matt', gloss: 'Hoogglans HPL', special: 'Special' };
     const usedMats = new Set();
     (model.layers || []).forEach((l) => (l.modules || []).forEach((m) => {
         if (m.type !== 'open') usedMats.add(matLabels[m.frontColor?.material] || matLabels[model.frontMaterial] || 'FENIX NTM');

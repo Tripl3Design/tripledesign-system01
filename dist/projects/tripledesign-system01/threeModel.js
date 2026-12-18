@@ -699,6 +699,18 @@ function createFrontMaterial(frontColor) {
         });
     }
 
+    if (finish === 'gloss') {
+        // Hoogglans HPL: spiegelgladde laklaag met hoge clearcoat-reflectie
+        return new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color('#' + hex),
+            roughness: 0.07,
+            metalness: 0.04,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.035,
+            reflectivity: 0.96,
+            envMapIntensity: 1.55
+        });
+    }
     if (finish === 'arpa') {
         // Arpa HPL: strak zijdemat HPL met subtiele satijnglans
         return new THREE.MeshStandardMaterial({

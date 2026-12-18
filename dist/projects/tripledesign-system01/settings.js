@@ -72,6 +72,7 @@ function isFrontColorInRemnantStock(frontColor) {
         ...(ALLCOLORS.fenix || []),
         ...(ALLCOLORS.arpa || []),
         ...(ALLCOLORS.pfleiderer || []),
+        ...(ALLCOLORS.gloss || []),
         ...(ALLCOLORS.specials || [])
     ];
     return pools.some(
@@ -139,7 +140,8 @@ function updateSustainabilityBadge(model) {
 const FRONT_MATERIAL_META = {
     fenix: { label: 'ultra-mat', full: 'FENIX NTM', desc: 'fluweelzacht hpl, anti-fingerprint (fenix) · 8 mm' },
     arpa: { label: 'zijdemat', full: 'Arpa HPL', desc: 'subtiele satijnglans hpl, sterk & krasvast (arpa) · 8 mm' },
-    pfleiderer: { label: 'diepmat', full: 'Pfleiderer XTreme Matt', desc: 'diepmat hpl, anti-fingerprint & slijtvast (pfleiderer) · 8 mm' }
+    pfleiderer: { label: 'diepmat', full: 'Pfleiderer XTreme Matt', desc: 'diepmat hpl, anti-fingerprint & slijtvast (pfleiderer) · 8 mm' },
+    gloss: { label: 'hoogglans', full: 'Hoogglans HPL', desc: 'spiegelglad hpl met diepe lakglans, makkelijk schoon te maken · 8 mm' }
 };
 
 let lastColorRecipeIdx = -1;
@@ -271,6 +273,7 @@ function getActiveFrontMaterial(model) {
 function getBasePaletteList(materialKey) {
     if (materialKey === 'arpa') return ALLCOLORS?.arpa || [];
     if (materialKey === 'pfleiderer') return ALLCOLORS?.pfleiderer || [];
+    if (materialKey === 'gloss') return ALLCOLORS?.gloss || [];
     return ALLCOLORS?.fenix || [];
 }
 
@@ -1305,7 +1308,7 @@ function syncRadioButtonsVisibility() {
 }
 
 function updateFeaturedModel(model) {
-    import('/projects/tripledesign-system01/threeModel.js?v=20261218o')
+    import('/projects/tripledesign-system01/threeModel.js?v=20261218p')
         .then((main) => {
             const viewer = document.getElementById('modelviewer');
             if (!mainModule) {
@@ -1974,6 +1977,8 @@ function initSettings(model) {
                     bgStyle = `background-color: #${c.colorHex}; background-image: radial-gradient(rgba(0,0,0,0.18) 1px, transparent 1px); background-size: 4px 4px;`;
                 } else if (c.finish === 'brushed') {
                     bgStyle = `background: linear-gradient(135deg, #${c.colorHex} 0%, #ffffff 48%, #${c.colorHex} 100%);`;
+                } else if (c.material === 'gloss') {
+                    bgStyle = `background: linear-gradient(135deg, rgba(255,255,255,0.68) 0%, rgba(255,255,255,0.18) 28%, rgba(255,255,255,0) 46%, rgba(0,0,0,0.14) 100%), #${c.colorHex};`;
                 }
 
                 const remnantDot = c.remnant
@@ -2009,6 +2014,7 @@ function initSettings(model) {
                                         <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'fenix' ? 'btn-dark' : 'btn-outline-dark'}" data-material="fenix">ultra-mat</button>
                                         <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'arpa' ? 'btn-dark' : 'btn-outline-dark'}" data-material="arpa">zijdemat</button>
                                         <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'pfleiderer' ? 'btn-dark' : 'btn-outline-dark'}" data-material="pfleiderer">diepmat</button>
+                                        <button type="button" class="btn rounded-0 front-material-btn ${activeMat === 'gloss' ? 'btn-dark' : 'btn-outline-dark'}" data-material="gloss">hoogglans</button>
                                     </div>
                                     <button type="button" id="generateColorSchemeBtn" class="btn btn-sm btn-dark rounded-0">
                                         genereer kleurstelling

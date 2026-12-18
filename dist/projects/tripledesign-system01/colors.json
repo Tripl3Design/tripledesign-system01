@@ -352,6 +352,18 @@
             "remnant": false
         }
     ],
+    "gloss": [
+        { "colorCode": "HPL HG 01", "colorName": "zuiver wit", "colorNameNL": "zuiver wit", "colorHex": "F5F5F2", "material": "gloss", "remnant": false },
+        { "colorCode": "HPL HG 02", "colorName": "ivoor", "colorNameNL": "ivoor", "colorHex": "EAE2D2", "material": "gloss", "remnant": false },
+        { "colorCode": "HPL HG 03", "colorName": "zandbeige", "colorNameNL": "zandbeige", "colorHex": "CFC2AE", "material": "gloss", "remnant": false },
+        { "colorCode": "HPL HG 04", "colorName": "steengrijs", "colorNameNL": "steengrijs", "colorHex": "7A7D7E", "material": "gloss", "remnant": false },
+        { "colorCode": "HPL HG 05", "colorName": "diepzwart", "colorNameNL": "diepzwart", "colorHex": "18191B", "material": "gloss", "remnant": false },
+        { "colorCode": "HPL HG 06", "colorName": "bordeaux", "colorNameNL": "bordeaux", "colorHex": "5E1F28", "material": "gloss", "remnant": false },
+        { "colorCode": "HPL HG 07", "colorName": "signaalrood", "colorNameNL": "signaalrood", "colorHex": "B83227", "material": "gloss", "remnant": false },
+        { "colorCode": "HPL HG 08", "colorName": "kobaltblauw", "colorNameNL": "kobaltblauw", "colorHex": "1F4478", "material": "gloss", "remnant": false },
+        { "colorCode": "HPL HG 09", "colorName": "olijfgroen", "colorNameNL": "olijfgroen", "colorHex": "4F5E3C", "material": "gloss", "remnant": false },
+        { "colorCode": "HPL HG 10", "colorName": "mosterdgeel", "colorNameNL": "mosterdgeel", "colorHex": "D19B2A", "material": "gloss", "remnant": false }
+    ],
     "specials": [
         {
             "colorCode": "Kvadrat",
