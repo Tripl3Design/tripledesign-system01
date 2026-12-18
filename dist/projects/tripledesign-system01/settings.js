@@ -19,7 +19,8 @@ const MIN_MODULE_WIDTH = 270;
 const MAX_MODULE_WIDTH = 540;
 
 function getBaseHeightMm(model) {
-    return model?.floating ? 0 : 180;
+    if (model?.floating) return 0;
+    return model?.baseType === 'low' ? 60 : 180;
 }
 
 function getTotalCabinetHeightMm(model) {
@@ -1304,7 +1305,7 @@ function syncRadioButtonsVisibility() {
 }
 
 function updateFeaturedModel(model) {
-    import('/projects/tripledesign-system01/threeModel.js?v=20261218l')
+    import('/projects/tripledesign-system01/threeModel.js?v=20261218m')
         .then((main) => {
             const viewer = document.getElementById('modelviewer');
             if (!mainModule) {
@@ -1393,7 +1394,7 @@ function updateControlPanel(model, selectedLayer, expandedLayer) {
         if (model.floating) {
             mountText.innerHTML = 'hangend';
         } else {
-            mountText.innerHTML = 'staand (180 mm)';
+            mountText.innerHTML = model.baseType === 'low' ? 'staand | plint' : 'staand | poten';
         }
     }
     const totalH = getTotalCabinetHeightMm(model);
@@ -1823,7 +1824,20 @@ function initSettings(model) {
         })
         .join('');
 
-    const baseSelectorHtml = '';
+    const activeBase = model.baseType === 'low' ? 'low' : 'high';
+    const baseSelectorHtml = !model.floating ? /*html*/ `
+                <div class="mb-3">
+                    <div class="text-muted mb-1" style="font-size: 12px;">onderstel</div>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Onderstel">
+                        <button type="button"
+                            class="btn rounded-0 cabinet-base-btn ${activeBase === 'low' ? 'btn-dark' : 'btn-outline-dark'}"
+                            data-base="low" title="Lage dichte plint in framemateriaal (60 mm)">plint</button>
+                        <button type="button"
+                            class="btn rounded-0 cabinet-base-btn ${activeBase === 'high' ? 'btn-dark' : 'btn-outline-dark'}"
+                            data-base="high" title="Open onderstel met boogpoten (180 mm)">poten</button>
+                    </div>
+                </div>
+    ` : '';
 
     accordions.type = {
         title: 'type & afmeting',

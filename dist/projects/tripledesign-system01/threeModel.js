@@ -1669,8 +1669,8 @@ function buildCabinet(model, includeHighlight = true) {
     const shelfTmm = Number(model.shelfThickness) || 19;
     const overhangMm = 0; // Strak gelijk met de buitenrand; bovenblad & schijven lopen door over de 18mm zijkanten heen
     const isFloating = !!model.floating;
-    const baseType = model.baseType === 'high' ? 'high' : 'low';
-    const plinthHmm = isFloating ? 0 : 180; // Open onderstellaag van 180mm op het vaste 540mm grid
+    const isLowPlinth = !isFloating && model.baseType === 'low';
+    const plinthHmm = isFloating ? 0 : (isLowPlinth ? 60 : 180);
     const floatOffsetM = isFloating ? 0.26 : 0; // 26cm boven de vloer bij zwevende wandmontage
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const hasAnySliding = layers.some((l) => (l.modules || []).some((m) => m.type === 'sliding'));
@@ -1769,12 +1769,14 @@ function buildCabinet(model, includeHighlight = true) {
     const carcassMat = createCarcassMaterial(model.carcassColor);
     const footMat = createFootMaterial();
 
-    // 1. Open 180mm onderstellaag in hetzelfde 19mm framemateriaal (exact op het 540mm grid, zonder frontjes/achterwand, met ronde gaten)
+    // 1. Onderstel in hetzelfde 19mm framemateriaal op het vaste 540mm grid:
+    //    - 'low' (plint): 60mm dichte vlakke plint in dezelfde buitenlijn (zonder inkeping)
+    //    - 'high' (poten): 180mm open onderstellaag met taps toelopende boogpoten
     if (!isFloating && plinthHM > 0) {
         const legT = shelfTM; // 19mm Valchromat of 3-laags vuren
         const footH = 0.004;
         const legD = depthM; // Volle kastdiepte (385mm), strak gelijk met voor- en achterrand
-        const legH = Math.max(0.06, plinthHM - footH);
+        const legH = Math.max(0.04, plinthHM - footH);
         const legY = footH + legH / 2;
 
         // Exact uitgelijnd onder de buitenste zijwanden en alle 540mm tussenschotten (1080=3, 1620=4, 2160=5)
@@ -1786,28 +1788,33 @@ function buildCabinet(model, includeHighlight = true) {
         }
         legXs.push(widthM / 2 + legT / 2);
 
-        const legGeo = createCutoutSlabLegGeometry(legD, legH, legT, is3Ply);
         const footMat = new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.7, metalness: 0.1 });
         const footGeo = new THREE.CylinderGeometry(0.008, 0.009, footH, 12);
-
+        const legGeo = isLowPlinth ? null : createCutoutSlabLegGeometry(legD, legH, legT, is3Ply);
         const legMat = is3Ply ? [shelfMatRaw.faceMat, shelfMatRaw.edgeHMat] : shelfMat;
-        for (const lx of legXs) {
-            const legMesh = new THREE.Mesh(legGeo, legMat);
-            legMesh.position.set(lx, legY, 0);
-            legMesh.castShadow = true;
-            legMesh.receiveShadow = true;
-            group.add(legMesh);
 
-            // Subtiele zwarte steldopjes exact onder elke 44mm taps toelopende voet (voor & achter)
-            for (const lz of [legD / 2 - 0.022, -legD / 2 + 0.022]) {
+        for (const lx of legXs) {
+            if (isLowPlinth) {
+                addFrameBoard(legT, legH, legD, lx, legY, 0, 'vertical');
+            } else {
+                const legMesh = new THREE.Mesh(legGeo, legMat);
+                legMesh.position.set(lx, legY, 0);
+                legMesh.castShadow = true;
+                legMesh.receiveShadow = true;
+                group.add(legMesh);
+            }
+
+            // Subtiele zwarte steldopjes onder elke steun (voor & achter)
+            const footZOff = isLowPlinth ? (legD / 2 - 0.03) : (legD / 2 - 0.022);
+            for (const lz of [footZOff, -footZOff]) {
                 const foot = new THREE.Mesh(footGeo, footMat);
                 foot.position.set(lx, footH / 2, lz);
                 group.add(foot);
             }
         }
 
-        // Hoge 19mm stabiliteitsregels tussen de boogpoten (strak gelijk met de voor- en achterrand en de ~50mm bovenbrug)
-        const railH = 0.048;
+        // Voor- en achterregel tussen de schotjes (bij plint volledige hoogte, bij poten 48mm bovenbrug)
+        const railH = isLowPlinth ? legH : 0.048;
         const railY = plinthHM - railH / 2;
         const railZOffset = legD / 2 - legT / 2;
         for (let i = 0; i < legXs.length - 1; i++) {

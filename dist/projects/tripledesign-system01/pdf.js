@@ -3,7 +3,7 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
     const configuratorUrl = `${baseUrl}?brand=${brand}&product=${product}&fsid=${fsid}`;
     const price = document.querySelector('.productInfoPrice')?.textContent || '';
 
-    const plinth = model.floating ? 0 : 180;
+    const plinth = model.floating ? 0 : (model.baseType === 'low' ? 60 : 180);
     const shelfT = Number(model.shelfThickness ?? 19);
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const shelfCount = layers.length + 1;
@@ -62,7 +62,7 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
                         [{ text: 'Totale hoogte', fontSize: 10, bold: true }, { text: `${totalH} mm`, fontSize: 10 }],
                         [{ text: 'Diepte', fontSize: 10, bold: true }, { text: `${model.depth} mm`, fontSize: 10 }],
                         [{ text: 'Frame', fontSize: 10, bold: true }, { text: `Rondom (${shelfT} mm, ${shelfCount} schijven + tussenschotten op 540 mm) · ${model.shelfColor?.name || 'crèmewit'}`, fontSize: 10 }],
-                        [{ text: 'Onderstel', fontSize: 10, bold: true }, { text: model.floating ? 'Hangend (wandmontage)' : 'Open 180 mm onderstellaag in framemateriaal (540 mm grid)', fontSize: 10 }],
+                        [{ text: 'Onderstel', fontSize: 10, bold: true }, { text: model.floating ? 'Hangend (wandmontage)' : model.baseType === 'low' ? 'Lage dichte plint in framemateriaal (60 mm)' : 'Open 180 mm onderstel met boogpoten (540 mm grid)', fontSize: 10 }],
                         [{ text: 'Achterwand', fontSize: 10, bold: true }, { text: '8 mm warmwit (in groef)', fontSize: 10 }],
                         ...(() => {
                             const rs = typeof window.getCabinetRemnantStats === 'function' ? window.getCabinetRemnantStats(model) : null;

@@ -132,7 +132,9 @@ function flattenConfigForOrder(model) {
     flatConfig['Frame (19 mm)'] = `Rondom incl. ${bayCount - 1} tussenschot(ten) per laag · ${model.shelfColor?.name || 'crèmewit'}`;
     flatConfig['Onderstel'] = model.floating
         ? 'Hangend (wandmontage)'
-        : 'Open 180 mm onderstellaag in framemateriaal (540 mm grid, taps boogpoot-profiel)';
+        : model.baseType === 'low'
+            ? 'Lage dichte plint in framemateriaal (60 mm)'
+            : 'Open 180 mm onderstel met boogpoten (540 mm grid)';
     const matLabels = { fenix: 'FENIX NTM', arpa: 'Arpa HPL', pfleiderer: 'Pfleiderer XTreme Matt', special: 'Special' };
     const usedMats = new Set();
     (model.layers || []).forEach((l) => (l.modules || []).forEach((m) => {
