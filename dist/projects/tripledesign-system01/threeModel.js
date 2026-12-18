@@ -1587,27 +1587,44 @@ function addCabinetStylingProps(group, widthM, depthM, topY, interiorSlots) {
 }
 
 function createCutoutSlabLegGeometry(depth, height, thickness, is3Ply = true) {
-    // 19mm CNC slab leg with a sleek centered rounded pill/arch cutout so the base feels light & airy while staying rigid
+    // 19mm CNC bridged slab leg with straight outer edges, slim horizontal top bridge & graceful tapered arched feet
     const hd = depth / 2;
     const hh = height / 2;
-    const rOuter = 0.002;
+    const r = 0.002;
+    const topRailH = Math.min(0.050, height * 0.285); // ~50mm horizontal bridge right under cabinet bottom
+    const archY = hh - topRailH;
+    const footW = Math.min(0.044, depth * 0.13);      // ~44mm tapered foot touching the floor
+    const archH = archY - (-hh);
+    const curveRun = Math.min(0.095, (depth - footW * 2) * 0.36);
 
     const shape = new THREE.Shape();
-    shape.moveTo(-hd + rOuter, -hh);
-    shape.lineTo(hd - rOuter, -hh);
-    shape.quadraticCurveTo(hd, -hh, hd, -hh + rOuter);
-    shape.lineTo(hd, hh - rOuter);
-    shape.quadraticCurveTo(hd, hh, hd - rOuter, hh);
-    shape.lineTo(-hd + rOuter, hh);
-    shape.quadraticCurveTo(-hd, hh, -hd, hh - rOuter);
-    shape.lineTo(-hd, -hh + rOuter);
-    shape.quadraticCurveTo(-hd, -hh, -hd + rOuter, -hh);
-
-    // Centered perfect circular cutout — playful architectural nod to the Ø 25mm finger holes in the sliding panels
-    const holeR = Math.min(height * 0.28, depth * 0.22);
-    const hole = new THREE.Path();
-    hole.absarc(0, 0, holeR, 0, Math.PI * 2, true);
-    shape.holes.push(hole);
+    // Top-left -> top-right -> down right outer edge
+    shape.moveTo(-hd + r, hh);
+    shape.lineTo(hd - r, hh);
+    shape.quadraticCurveTo(hd, hh, hd, hh - r);
+    shape.lineTo(hd, -hh + r);
+    shape.quadraticCurveTo(hd, -hh, hd - r, -hh);
+    // Right foot bottom -> concave tapered sweep up into horizontal bridge
+    shape.lineTo(hd - footW + r, -hh);
+    shape.quadraticCurveTo(hd - footW, -hh, hd - footW - 0.001, -hh + 0.003);
+    shape.bezierCurveTo(
+        hd - footW - curveRun * 0.26, -hh + archH * 0.62,
+        hd - footW - curveRun * 0.56, archY,
+        hd - footW - curveRun, archY
+    );
+    // Horizontal bridge bottom -> concave tapered sweep down into left foot
+    shape.lineTo(-hd + footW + curveRun, archY);
+    shape.bezierCurveTo(
+        -hd + footW + curveRun * 0.56, archY,
+        -hd + footW + curveRun * 0.26, -hh + archH * 0.62,
+        -hd + footW + 0.001, -hh + 0.003
+    );
+    shape.quadraticCurveTo(-hd + footW, -hh, -hd + footW - r, -hh);
+    // Left foot bottom -> up left outer edge
+    shape.lineTo(-hd + r, -hh);
+    shape.quadraticCurveTo(-hd, -hh, -hd, -hh + r);
+    shape.lineTo(-hd, hh - r);
+    shape.quadraticCurveTo(-hd, hh, -hd + r, hh);
 
     const bevel = 0.0012;
     const geo = new THREE.ExtrudeGeometry(shape, {
@@ -1616,7 +1633,7 @@ function createCutoutSlabLegGeometry(depth, height, thickness, is3Ply = true) {
         bevelThickness: bevel,
         bevelSize: bevel,
         bevelSegments: 2,
-        curveSegments: 24
+        curveSegments: 36
     });
     // Center along Z, then compute clean normalized UVs for both spruce face caps & 3-ply extruded edges/circle wall
     geo.translate(0, 0, -(thickness - bevel * 2) / 2);
@@ -1635,7 +1652,7 @@ function createCutoutSlabLegGeometry(depth, height, thickness, is3Ply = true) {
                 uv.setXY(i, (py + hh) / 0.90, (px + hd) / 0.56);
             } else {
                 // Extruded edge & inner circle wall: v spans 0..1 across exact 19mm thickness for crisp 3-ply stripes
-                uv.setXY(i, (px + py) * 3.0, (pz + thickness / 2) / thickness);
+                uv.setXY(i, (px + py) / 0.18, (pz + thickness / 2) / thickness);
             }
         }
         uv.needsUpdate = true;
@@ -1787,18 +1804,18 @@ function buildCabinet(model, includeHighlight = true) {
             legMesh.receiveShadow = true;
             group.add(legMesh);
 
-            // Subtiele zwarte steldopjes voor & achter onder elk pootschot
-            for (const lz of [legD / 2 - 0.03, -legD / 2 + 0.03]) {
+            // Subtiele zwarte steldopjes exact onder elke 44mm taps toelopende voet (voor & achter)
+            for (const lz of [legD / 2 - 0.022, -legD / 2 + 0.022]) {
                 const foot = new THREE.Mesh(footGeo, footMat);
                 foot.position.set(lx, footH / 2, lz);
                 group.add(foot);
             }
         }
 
-        // Hoge 19mm stabiliteitsregels tussen de schotjes (direct onder de kastbodem tegen scharen; ronde gat blijft 100% vrij)
-        const railH = 0.048;
+        // Hoge 19mm stabiliteitsregels tussen de boogpoten (strak gelijk met de voor- en achterrand en de ~50mm bovenbrug)
+        const railH = 0.050;
         const railY = plinthHM - railH / 2;
-        const railZOffset = Math.max(0.05, legD / 2 - 0.055);
+        const railZOffset = legD / 2 - legT / 2;
         for (let i = 0; i < legXs.length - 1; i++) {
             const leftFace = legXs[i] + legT / 2;
             const rightFace = legXs[i + 1] - legT / 2;
