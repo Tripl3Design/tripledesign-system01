@@ -884,7 +884,7 @@ function createSlidingPanelWithHoleGeometry(w, h, depth) {
         shape.holes.push(holePath);
     }
 
-    const bevel = 0.0012;
+    const bevel = 0.0006; // Strakke micro-velling zodat de dunne HPL-toplaag scherp overgaat in de naturel MDF-kern
     const geo = new THREE.ExtrudeGeometry(shape, {
         depth: Math.max(0.002, depth - bevel * 2),
         bevelEnabled: true,
@@ -1134,7 +1134,17 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
         const gripX = gripSide * (panelW / 2 - gripMarginX);
 
         const slideGeo = createSlidingPanelWithHoleGeometry(panelW, panelH, slidingT, gripX, holeRadius);
-        const slideMesh = new THREE.Mesh(slideGeo, frontMat);
+        const valTex = getValchromatPbrTextures();
+        const mdfCoreMat = new THREE.MeshStandardMaterial({
+            color: 0xc2a47a, // Warm naturel MDF-kern (zichtbaar in de vingergaten en langs de 8mm snijrand)
+            map: valTex.albedoMap,
+            bumpMap: valTex.bumpMap,
+            bumpScale: 0.0009,
+            roughness: 0.90,
+            metalness: 0.0,
+            envMapIntensity: 0.25
+        });
+        const slideMesh = new THREE.Mesh(slideGeo, [frontMat, mdfCoreMat]);
         slideMesh.position.set(panelOffsetX, 0, panelZ);
         slideMesh.castShadow = true;
         slideMesh.receiveShadow = true;
