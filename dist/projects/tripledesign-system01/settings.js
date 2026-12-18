@@ -841,7 +841,7 @@ function buildAiInteriorPrompt(model, styleKey, hasCustomRoom) {
     const baseType = model?.baseType === 'high' ? 'high' : 'low';
     const mountDesc = isFloating
         ? `wall-mounted floating 26 cm above the floor (cabinet body is ${heightCm} cm tall; top edge sits at ${topHeightFromFloorCm} cm from the floor) with a realistic soft shadow on the wall and floor beneath it`
-        : `standing on a minimalist 40×40 mm square solid ${model?.baseColor === 'zwart' ? 'matte black' : 'natural spruce'} wood corner-post frame base (${baseType === 'high' ? 20 : 12} cm tall, flush on the 4 outer corners, total height ${heightCm} cm from the floor) with realistic shadows beneath it`;
+        : `standing on a minimalist architectural 19 mm cutout slab-leg base matching the cabinet frame material (${baseType === 'high' ? 20 : 12} cm tall legs, total height ${heightCm} cm from the floor) with realistic shadows beneath it`;
 
     const stylingCue = [
         'Editorial Dutch interior styling on & inside the cabinet (all strictly to real-world scale):',
@@ -1305,7 +1305,7 @@ function syncRadioButtonsVisibility() {
 }
 
 function updateFeaturedModel(model) {
-    import('/projects/tripledesign-system01/threeModel.js?v=20261218h')
+    import('/projects/tripledesign-system01/threeModel.js?v=20261218i')
         .then((main) => {
             const viewer = document.getElementById('modelviewer');
             if (!mainModule) {
@@ -1394,8 +1394,7 @@ function updateControlPanel(model, selectedLayer, expandedLayer) {
         if (model.floating) {
             mountText.innerHTML = 'hangend';
         } else {
-            const bCol = model.baseColor === 'zwart' ? 'zwart' : 'naturel vuren';
-            mountText.innerHTML = `${model.baseType === 'high' ? 'hoog' : 'laag'} | ${bCol}`;
+            mountText.innerHTML = model.baseType === 'high' ? 'hoog onderstel' : 'laag onderstel';
         }
     }
     const totalH = getTotalCabinetHeightMm(model);
@@ -1494,16 +1493,6 @@ function bindControlEvents(model) {
             if (bt && (model.baseType || 'plinth') !== bt) {
                 model.baseType = bt;
                 model.floating = false;
-                refreshAll(model, 'type');
-            }
-        });
-    });
-
-    document.querySelectorAll('.cabinet-base-color-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const bc = btn.dataset.baseColor;
-            if (bc && (model.baseColor || 'vuren') !== bc) {
-                model.baseColor = bc;
                 refreshAll(model, 'type');
             }
         });
@@ -1836,27 +1825,16 @@ function initSettings(model) {
         .join('');
 
     const activeBase = model.baseType === 'high' ? 'high' : 'low';
-    const activeBaseColor = model.baseColor === 'zwart' ? 'zwart' : 'vuren';
     const baseSelectorHtml = !model.floating ? /*html*/ `
                 <div class="mb-3">
-                    <div class="text-muted mb-1" style="font-size: 12px;">onderstel (40×40 mm)</div>
-                    <div class="d-flex flex-wrap gap-2">
-                        <div class="btn-group btn-group-sm" role="group" aria-label="Hoogte onderstel">
-                            <button type="button"
-                                class="btn rounded-0 cabinet-base-btn ${activeBase === 'low' ? 'btn-dark' : 'btn-outline-dark'}"
-                                data-base="low" title="Laag onderstel (120 mm)">laag</button>
-                            <button type="button"
-                                class="btn rounded-0 cabinet-base-btn ${activeBase === 'high' ? 'btn-dark' : 'btn-outline-dark'}"
-                                data-base="high" title="Hoog onderstel (200 mm)">hoog</button>
-                        </div>
-                        <div class="btn-group btn-group-sm" role="group" aria-label="Kleur onderstel">
-                            <button type="button"
-                                class="btn rounded-0 cabinet-base-color-btn ${activeBaseColor === 'vuren' ? 'btn-dark' : 'btn-outline-dark'}"
-                                data-base-color="vuren">naturel vuren</button>
-                            <button type="button"
-                                class="btn rounded-0 cabinet-base-color-btn ${activeBaseColor === 'zwart' ? 'btn-dark' : 'btn-outline-dark'}"
-                                data-base-color="zwart">zwart</button>
-                        </div>
+                    <div class="text-muted mb-1" style="font-size: 12px;">onderstel</div>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Onderstel">
+                        <button type="button"
+                            class="btn rounded-0 cabinet-base-btn ${activeBase === 'low' ? 'btn-dark' : 'btn-outline-dark'}"
+                            data-base="low" title="Laag onderstel in framemateriaal (120 mm)">laag</button>
+                        <button type="button"
+                            class="btn rounded-0 cabinet-base-btn ${activeBase === 'high' ? 'btn-dark' : 'btn-outline-dark'}"
+                            data-base="high" title="Hoog onderstel in framemateriaal (200 mm)">hoog</button>
                     </div>
                 </div>
     ` : '';

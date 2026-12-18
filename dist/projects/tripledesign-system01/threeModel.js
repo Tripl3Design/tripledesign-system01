@@ -1758,86 +1758,49 @@ function buildCabinet(model, includeHighlight = true) {
     const carcassMat = createCarcassMaterial(model.carcassColor);
     const footMat = createFootMaterial();
 
-    // 1. Houten onderstel van 40×40 mm vierkante latten precies op de 4 buitenhoeken (120mm laag of 200mm hoog, naturel vuren of zwart)
+    // 1. CNC schot-onderstel in hetzelfde 19mm framemateriaal (120mm laag of 200mm hoog) met luchtige afgeronde uitsnede
     if (!isFloating && plinthHM > 0) {
-        const post = 0.040; // 40×40 mm massieve lat / poot
+        const legT = shelfTM; // 19mm Valchromat of 3-laags vuren
         const footH = 0.004;
+        const insetX = 0.085; // 8,5cm architectonisch terugliggend vanaf de zijkanten
+        const insetZ = 0.028; // Iets terugliggend vanaf voor- en achterrand
+        const spanW = Math.max(0.2, outerWidthM - insetX * 2);
+        const legD = Math.max(0.16, depthM - insetZ * 2);
         const legH = Math.max(0.06, plinthHM - footH);
         const legY = footH + legH / 2;
-        const isBlackBase = model.baseColor === 'zwart';
-        const spruceSet = is3Ply ? shelfMatRaw : get3PlyPbrMaterialSet();
-        const baseMat = isBlackBase
-            ? new THREE.MeshStandardMaterial({
-                color: 0x1e2022,
-                normalMap: spruceSet.faceMat?.normalMap || null,
-                normalScale: new THREE.Vector2(0.25, 0.25),
-                roughness: 0.72,
-                metalness: 0.04,
-                envMapIntensity: 0.4
-            })
-            : spruceSet.faceMat;
 
-        const addBaseTimber = (w, h, d, x, y, z, axis) => {
-            const mesh = addRoundedBoxMesh(group, w, h, d, x, y, z, baseMat, 0.0018, 2);
-            const pos = mesh.geometry.attributes.position;
-            const norm = mesh.geometry.attributes.normal;
-            const uv = mesh.geometry.attributes.uv;
-            for (let i = 0; i < pos.count; i++) {
-                const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
-                const nx = Math.abs(norm.getX(i)), ny = Math.abs(norm.getY(i));
-                if (axis === 'y') {
-                    const across = nx > 0.5 ? pz : px;
-                    uv.setXY(i, (py + h / 2) / PLY_TILE_W, (across + 0.02) / PLY_TILE_H);
-                } else if (axis === 'x') {
-                    const across = ny > 0.5 ? pz : py;
-                    uv.setXY(i, (px + w / 2) / PLY_TILE_W, (across + 0.02) / PLY_TILE_H);
-                } else {
-                    const across = ny > 0.5 ? px : py;
-                    uv.setXY(i, (pz + d / 2) / PLY_TILE_W, (across + 0.02) / PLY_TILE_H);
-                }
-            }
-            uv.needsUpdate = true;
-            return mesh;
-        };
+        // Steunschotten: links & rechts, plus extra middensteun bij 1620 / 2160mm (tegen doorzakken)
+        const legXs = widthMm >= 1620
+            ? [-spanW / 2 + legT / 2, 0, spanW / 2 - legT / 2]
+            : [-spanW / 2 + legT / 2, spanW / 2 - legT / 2];
 
+        const legGeo = createCutoutSlabLegGeometry(legD, legH, legT, is3Ply);
         const footMat = new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.7, metalness: 0.1 });
-        const footGeo = new THREE.CylinderGeometry(0.011, 0.012, footH, 12);
+        const footGeo = new THREE.CylinderGeometry(0.008, 0.009, footH, 12);
 
-        const cornerX = outerWidthM / 2 - post / 2;
-        const cornerZ = depthM / 2 - post / 2;
-        const legXs = widthMm >= 2160 ? [-cornerX, 0, cornerX] : [-cornerX, cornerX];
-
-        // Verticale 40×40 poten precies op de buitenhoeken (plus middenpaar bij 2160mm tegen doorzakken)
+        const legMat = is3Ply ? [shelfMatRaw.faceMat, shelfMatRaw.edgeHMat] : shelfMat;
         for (const lx of legXs) {
-            for (const lz of [cornerZ, -cornerZ]) {
-                addBaseTimber(post, legH, post, lx, legY, lz, 'y');
+            const legMesh = new THREE.Mesh(legGeo, legMat);
+            legMesh.position.set(lx, legY, 0);
+            legMesh.castShadow = true;
+            legMesh.receiveShadow = true;
+            group.add(legMesh);
+
+            // Subtiele zwarte steldopjes voor & achter onder elke poot
+            for (const lz of [legD / 2 - 0.03, -legD / 2 + 0.03]) {
                 const foot = new THREE.Mesh(footGeo, footMat);
                 foot.position.set(lx, footH / 2, lz);
                 group.add(foot);
             }
         }
 
-        // Bovenste 40×40 regelwerk (direct onder de kastbodem, strak gelijk met alle buitenranden)
-        const railY = plinthHM - post / 2;
-        const sideSpanD = Math.max(0.05, depthM - post * 2);
-        // Korte dwarsregels (links, rechts en optioneel midden bij >=1620mm)
-        const crossXs = widthMm >= 1620 ? [-cornerX, 0, cornerX] : [-cornerX, cornerX];
-        for (const cx of crossXs) {
-            addBaseTimber(post, post, sideSpanD, cx, railY, 0, 'z');
-        }
-        // Lange langsregels (voor & achter, tussen de poten)
-        if (widthMm >= 2160) {
-            const halfSpan = Math.max(0.05, cornerX - post);
-            for (const rz of [cornerZ, -cornerZ]) {
-                addBaseTimber(halfSpan, post, post, -cornerX / 2, railY, rz, 'x');
-                addBaseTimber(halfSpan, post, post, cornerX / 2, railY, rz, 'x');
-            }
-        } else {
-            const fullSpan = Math.max(0.1, outerWidthM - post * 2);
-            for (const rz of [cornerZ, -cornerZ]) {
-                addBaseTimber(fullSpan, post, post, 0, railY, rz, 'x');
-            }
-        }
+        // Twee staande 19mm CNC stabiliteitsregels (voor & achter, hoog direct onder de kast zodat het gat volledig open blijft)
+        const railH = Math.min(0.044, legH * 0.28);
+        const railY = plinthHM - railH / 2;
+        const railZOffset = Math.max(0.05, legD * 0.30);
+        const innerSpanW = Math.max(0.1, spanW - legT * 2);
+        addFrameBoard(innerSpanW, railH, legT, 0, railY, railZOffset, 'front');
+        addFrameBoard(innerSpanW, railH, legT, 0, railY, -railZOffset, 'front');
     }
 
     // 2. Bottom horizontal shelf (18mm)
