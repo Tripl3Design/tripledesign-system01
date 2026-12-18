@@ -478,7 +478,7 @@ function switchCabinetSystem(model, newSystem) {
             mods.forEach((mod, i) => {
                 mod.type = 'sliding';
                 delete mod.drawerLayout;
-                mod.rail = i % 3;
+                mod.rail = i % 2;
             });
             if (!isLayerFullyReachable(layer, totalW)) {
                 const palette = collectLayerColorPalette(layer, model);
@@ -517,7 +517,7 @@ function generateSalesReadyLayerModules(totalWidthMm, layerHeightMm, layerIndex,
         return {
             width: w,
             type: 'sliding',
-            rail: i % 3,
+            rail: i % 2,
             frontColor: { ...color }
         };
     });
@@ -550,7 +550,7 @@ function assignOptimalSlidingRails(layer) {
     mods.forEach((mod, i) => {
         mod.type = 'sliding';
         delete mod.drawerLayout;
-        mod.rail = i % 3;
+        mod.rail = i % 2;
     });
 }
 
@@ -1294,7 +1294,7 @@ function syncRadioButtonsVisibility() {
 }
 
 function updateFeaturedModel(model) {
-    import('/projects/tripledesign-system01/threeModel.js?v=20261217z17')
+    import('/projects/tripledesign-system01/threeModel.js?v=20261218c')
         .then((main) => {
             const viewer = document.getElementById('modelviewer');
             if (!mainModule) {

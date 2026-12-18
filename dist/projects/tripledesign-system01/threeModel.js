@@ -916,7 +916,7 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
     const panelT = 0.018; // 18mm carcass wall thickness
     const backT = 0.008;  // 8mm back panel
     const frontT = 0.018; // 18mm hinged door / drawer front thickness
-    const railZoneD = 0.036; // 36mm front zone for 3 parallel sliding rails (8mm panels)
+    const railZoneD = 0.028; // 28mm front zone for 2 parallel sliding rails (8mm panels, 4mm clearance)
     const isSliding = mod.type === 'sliding';
     const hasFront = mod.type === 'door' || mod.type === 'drawer' || isSliding;
 
@@ -1091,15 +1091,14 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
             interactables.push(frontMesh);
         });
     } else if (isSliding) {
-        // Slim 6mm sliding panel sitting in one of the 3 front rails (rail 0 = back, 1 = mid, 2 = front)
-        const railIdx = mod.rail !== undefined ? (Number(mod.rail) % 3) : (moduleIndex % 3);
-        const slidingT = 0.008; // 8mm schuifpaneel (6mm MDF + 2× 0,8mm HPL of 8mm plaat; 6mm past met glijprofiel)
+        // Slim 8mm sliding panel sitting in one of the 2 alternating front rails (rail 0 = back, 1 = front)
+        const railIdx = mod.rail !== undefined ? (Number(mod.rail) % 2) : (moduleIndex % 2);
+        const slidingT = 0.008; // 8mm schuifpaneel
         const railZs = [
-            d / 2 - 0.030, // Spoor 1 (achterste rail)
-            d / 2 - 0.018, // Spoor 2 (middelste rail)
-            d / 2 - 0.006  // Spoor 3 (voorste rail)
+            d / 2 - 0.020, // Spoor 1 (achterste rail)
+            d / 2 - 0.008  // Spoor 2 (voorste rail)
         ];
-        const panelZ = railZs[railIdx] ?? railZs[1];
+        const panelZ = railZs[railIdx] ?? railZs[0];
         // Eén vaste productiemaat per rompbreedte (+20mm -> 320 / 470 / 620mm) voor 100% uitwisselbaarheid (links, midden en rechts identiek).
         // Randpanelen liggen met hun buitenkant strak tegen het 18mm zijframe; binnenzijden overlappen elkaar 20–30mm vóór de 36mm tussenwand.
         const isLeftEdge = xStartM <= -cabinetWidthM / 2 + 0.002;
@@ -1150,32 +1149,29 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
 
         moduleGroup.add(slideGroup);
 
-        // Slide horizontally to the right if room allows inside cabinet, otherwise to the left.
-        // Stop 68mm short so the trailing finger pull always remains visible & grabbable (never hides behind a front rail).
         const gripKeepVisible = 0.068;
         const targetTravel = Math.max(0.14, mod.width / 1000 - gripKeepVisible);
-        const maxRightSlide = (cabinetWidthM / 2) - (xStartM + mod.width / 1000);
-        const maxLeftSlide = xStartM - (-cabinetWidthM / 2);
-        let slideDeltaX = 0;
-        if (maxRightSlide >= targetTravel) {
-            slideDeltaX = targetTravel;
-        } else if (maxLeftSlide >= targetTravel) {
-            slideDeltaX = -targetTravel;
-        } else if (maxRightSlide >= maxLeftSlide) {
-            slideDeltaX = Math.max(0.12, maxRightSlide);
-        } else {
-            slideDeltaX = -Math.max(0.12, maxLeftSlide);
-        }
+        const baseLeft = xCenter + panelOffsetX - panelW / 2;
 
         moduleAnimState = {
             kind: 'sliding',
+            isLive: includeOverlays,
+            layerIndex,
+            moduleIndex,
+            railIdx,
             group: slideGroup,
-            slideDeltaX,
+            baseLeft,
+            panelW,
+            cabinetHalfW: cabinetWidthM / 2,
+            targetTravel,
+            slideDeltaX: targetTravel, // Final direction & physical distance resolved against same-rail neighbors in resolveSlidingRailLimits()
             isOpen: false,
             progress: 0,
             autoCloseTimer: null
         };
-        animations.push(moduleAnimState);
+        if (includeOverlays) {
+            animations.push(moduleAnimState);
+        }
 
         slideMesh.userData = { layerIndex, moduleIndex, action: 'select' };
         interactables.push(slideMesh);
@@ -1189,10 +1185,10 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
             selectedModuleRef.layerIndex === layerIndex &&
             selectedModuleRef.moduleIndex === moduleIndex;
 
-        // Place overlays flush against the actual front surface (accounting for rail depth on sliding panels)
-        const slidingRailIdx = isSliding ? (mod.rail !== undefined ? (Number(mod.rail) % 3) : (moduleIndex % 3)) : 2;
+        // Place overlays flush against the actual front surface (accounting for 2-rail depth on sliding panels)
+        const slidingRailIdx = isSliding ? (mod.rail !== undefined ? (Number(mod.rail) % 2) : (moduleIndex % 2)) : 1;
         const overlayBaseZ = isSliding
-            ? [d / 2 - 0.030 + 0.004, d / 2 - 0.018 + 0.004, d / 2 - 0.006 + 0.004][slidingRailIdx]
+            ? [d / 2 - 0.020 + 0.004, d / 2 - 0.008 + 0.004][slidingRailIdx]
             : d / 2;
 
         // Radio button in top-right corner
@@ -1670,7 +1666,7 @@ function buildCabinet(model, includeHighlight = true) {
     const railGrooveMat = new THREE.MeshStandardMaterial({ color: 0x1d1e20, roughness: 0.9, metalness: 0.1 });
 
     const addShelfRails = (ySurface, isTopFace) => {
-        const railZs = [depthM / 2 - 0.030, depthM / 2 - 0.018, depthM / 2 - 0.006];
+        const railZs = [depthM / 2 - 0.020, depthM / 2 - 0.008];
         const yPos = isTopFace ? ySurface + 0.0004 : ySurface - 0.0004;
         for (const rz of railZs) {
             const groove = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0012, 0.0045), railGrooveMat);
@@ -1853,7 +1849,7 @@ function buildCabinet(model, includeHighlight = true) {
             const backT = 0.008;
             const backInset = 0.012; // 12mm terugliggend vanaf de achterrand (ruimte voor wand/ophanging/kabels)
             const grooveDepth = 0.004; // 4mm groefdiepte in zijwanden & tussenschotten
-            const railZoneD = 0.036;
+            const railZoneD = 0.028;
             const dividerT = 0.019;
             const dividerD = Math.max(0.05, depthM - railZoneD); // Loopt helemaal door tot aan de achterrand
             const dividerZ = -depthM / 2 + dividerD / 2;
@@ -1957,6 +1953,10 @@ function buildCabinet(model, includeHighlight = true) {
     // Minimalist 3D editorial styling (books, stoneware vases & organic branch on top + books inside carcasses)
     if (model.showStyling !== false) {
         addCabinetStylingProps(group, widthM, depthM, currentY, interiorSlots);
+    }
+
+    if (includeHighlight) {
+        resolveSlidingRailLimits();
     }
 
     // Soft ambient occlusion contact shadow on the floor (softer & wider when floating)
@@ -2135,6 +2135,81 @@ function onPointerUp(event) {
     }
 }
 
+const SLIDING_PANEL_GAP = 0.0015; // 1.5mm cushion between touching panels on the same rail
+
+function getSlidingRailGroups() {
+    const groups = new Map();
+    for (const anim of animations) {
+        if (anim.kind !== 'sliding' || !anim.isLive) continue;
+        const key = `${anim.layerIndex}:${anim.railIdx}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(anim);
+    }
+    for (const list of groups.values()) {
+        list.sort((a, b) => a.baseLeft - b.baseLeft);
+    }
+    return groups;
+}
+
+function resolveSlidingRailLimits() {
+    const groups = getSlidingRailGroups();
+    for (const list of groups.values()) {
+        for (let i = 0; i < list.length; i++) {
+            const p = list[i];
+            let rightBlocked = 0;
+            for (let j = i + 1; j < list.length; j++) rightBlocked += list[j].panelW + SLIDING_PANEL_GAP;
+            let leftBlocked = 0;
+            for (let j = 0; j < i; j++) leftBlocked += list[j].panelW + SLIDING_PANEL_GAP;
+
+            const maxRight = Math.max(0, (p.cabinetHalfW - rightBlocked) - (p.baseLeft + p.panelW));
+            const maxLeft = Math.max(0, p.baseLeft - (-p.cabinetHalfW + leftBlocked));
+            if (maxRight >= p.targetTravel) {
+                p.slideDeltaX = p.targetTravel;
+            } else if (maxLeft >= p.targetTravel) {
+                p.slideDeltaX = -p.targetTravel;
+            } else if (maxRight >= maxLeft) {
+                p.slideDeltaX = maxRight;
+            } else {
+                p.slideDeltaX = -maxLeft;
+            }
+        }
+    }
+}
+
+function applySlidingRailCollisions() {
+    const groups = getSlidingRailGroups();
+    for (const list of groups.values()) {
+        if (!list.length) continue;
+        const pos = list.map((p) => p.baseLeft + easeInOutCubic(p.progress) * p.slideDeltaX);
+        const halfW = list[0].cabinetHalfW;
+
+        // Left-to-right push when a sliding panel bumps its right neighbor on the same rail
+        for (let i = 1; i < list.length; i++) {
+            const minX = pos[i - 1] + list[i - 1].panelW + SLIDING_PANEL_GAP;
+            if (pos[i] < minX) pos[i] = minX;
+        }
+        // Clamp against right cabinet wall & push right-to-left
+        const last = list.length - 1;
+        if (pos[last] + list[last].panelW > halfW) {
+            pos[last] = halfW - list[last].panelW;
+        }
+        for (let i = last - 1; i >= 0; i--) {
+            const maxX = pos[i + 1] - list[i].panelW - SLIDING_PANEL_GAP;
+            if (pos[i] > maxX) pos[i] = maxX;
+        }
+        // Clamp against left cabinet wall & final left-to-right pass
+        if (pos[0] < -halfW) pos[0] = -halfW;
+        for (let i = 1; i < list.length; i++) {
+            const minX = pos[i - 1] + list[i - 1].panelW + SLIDING_PANEL_GAP;
+            if (pos[i] < minX) pos[i] = minX;
+        }
+
+        for (let i = 0; i < list.length; i++) {
+            list[i].group.position.x = pos[i] - list[i].baseLeft;
+        }
+    }
+}
+
 function render() {
     requestAnimationFrame(render);
 
@@ -2142,8 +2217,9 @@ function render() {
     const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
     lastFrameTime = now;
 
-    // Smoothly animate doors & drawers with cubic ease-in-out
+    // Smoothly animate doors, drawers & sliding panels with cubic ease-in-out
     let anyAnimating = false;
+    let anySlidingAnimating = false;
     for (const anim of animations) {
         const target = anim.isOpen ? 1 : 0;
         if (anim.progress !== target) {
@@ -2167,9 +2243,12 @@ function render() {
                     item.group.position.z = eased * item.maxPull;
                 }
             } else if (anim.kind === 'sliding') {
-                anim.group.position.x = eased * anim.slideDeltaX;
+                anySlidingAnimating = true;
             }
         }
+    }
+    if (anySlidingAnimating) {
+        applySlidingRailCollisions();
     }
     if (anyAnimating) {
         updatePlayButtonsVisibility();
