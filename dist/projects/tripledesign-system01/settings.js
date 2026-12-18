@@ -19,8 +19,7 @@ const MIN_MODULE_WIDTH = 270;
 const MAX_MODULE_WIDTH = 540;
 
 function getBaseHeightMm(model) {
-    if (model?.floating) return 0;
-    return model?.baseType === 'high' ? 200 : 120;
+    return model?.floating ? 0 : 180;
 }
 
 function getTotalCabinetHeightMm(model) {
@@ -1305,7 +1304,7 @@ function syncRadioButtonsVisibility() {
 }
 
 function updateFeaturedModel(model) {
-    import('/projects/tripledesign-system01/threeModel.js?v=20261218i')
+    import('/projects/tripledesign-system01/threeModel.js?v=20261218j')
         .then((main) => {
             const viewer = document.getElementById('modelviewer');
             if (!mainModule) {
@@ -1394,7 +1393,7 @@ function updateControlPanel(model, selectedLayer, expandedLayer) {
         if (model.floating) {
             mountText.innerHTML = 'hangend';
         } else {
-            mountText.innerHTML = model.baseType === 'high' ? 'hoog onderstel' : 'laag onderstel';
+            mountText.innerHTML = 'staand (180 mm)';
         }
     }
     const totalH = getTotalCabinetHeightMm(model);
@@ -1824,20 +1823,7 @@ function initSettings(model) {
         })
         .join('');
 
-    const activeBase = model.baseType === 'high' ? 'high' : 'low';
-    const baseSelectorHtml = !model.floating ? /*html*/ `
-                <div class="mb-3">
-                    <div class="text-muted mb-1" style="font-size: 12px;">onderstel</div>
-                    <div class="btn-group btn-group-sm" role="group" aria-label="Onderstel">
-                        <button type="button"
-                            class="btn rounded-0 cabinet-base-btn ${activeBase === 'low' ? 'btn-dark' : 'btn-outline-dark'}"
-                            data-base="low" title="Laag onderstel in framemateriaal (120 mm)">laag</button>
-                        <button type="button"
-                            class="btn rounded-0 cabinet-base-btn ${activeBase === 'high' ? 'btn-dark' : 'btn-outline-dark'}"
-                            data-base="high" title="Hoog onderstel in framemateriaal (200 mm)">hoog</button>
-                    </div>
-                </div>
-    ` : '';
+    const baseSelectorHtml = '';
 
     accordions.type = {
         title: 'type & afmeting',

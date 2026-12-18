@@ -1659,7 +1659,7 @@ function buildCabinet(model, includeHighlight = true) {
     const overhangMm = 0; // Strak gelijk met de buitenrand; bovenblad & schijven lopen door over de 18mm zijkanten heen
     const isFloating = !!model.floating;
     const baseType = model.baseType === 'high' ? 'high' : 'low';
-    const plinthHmm = isFloating ? 0 : (baseType === 'high' ? 200 : 120);
+    const plinthHmm = isFloating ? 0 : 180; // Open onderstellaag van 180mm op het vaste 540mm grid
     const floatOffsetM = isFloating ? 0.26 : 0; // 26cm boven de vloer bij zwevende wandmontage
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const hasAnySliding = layers.some((l) => (l.modules || []).some((m) => m.type === 'sliding'));
@@ -1758,21 +1758,22 @@ function buildCabinet(model, includeHighlight = true) {
     const carcassMat = createCarcassMaterial(model.carcassColor);
     const footMat = createFootMaterial();
 
-    // 1. CNC schot-onderstel in hetzelfde 19mm framemateriaal (120mm laag of 200mm hoog) met luchtige afgeronde uitsnede
+    // 1. Open 180mm onderstellaag in hetzelfde 19mm framemateriaal (exact op het 540mm grid, zonder frontjes/achterwand, met ronde gaten)
     if (!isFloating && plinthHM > 0) {
         const legT = shelfTM; // 19mm Valchromat of 3-laags vuren
         const footH = 0.004;
-        const insetX = 0.085; // 8,5cm architectonisch terugliggend vanaf de zijkanten
-        const insetZ = 0.028; // Iets terugliggend vanaf voor- en achterrand
-        const spanW = Math.max(0.2, outerWidthM - insetX * 2);
-        const legD = Math.max(0.16, depthM - insetZ * 2);
+        const legD = depthM; // Volle kastdiepte (385mm), strak gelijk met voor- en achterrand
         const legH = Math.max(0.06, plinthHM - footH);
         const legY = footH + legH / 2;
 
-        // Steunschotten: links & rechts, plus extra middensteun bij 1620 / 2160mm (tegen doorzakken)
-        const legXs = widthMm >= 1620
-            ? [-spanW / 2 + legT / 2, 0, spanW / 2 - legT / 2]
-            : [-spanW / 2 + legT / 2, spanW / 2 - legT / 2];
+        // Exact uitgelijnd onder de buitenste zijwanden en alle 540mm tussenschotten (1080=3, 1620=4, 2160=5)
+        const bayCount = Math.max(1, Math.round(widthMm / 540));
+        const actualBayW = widthM / bayCount;
+        const legXs = [-widthM / 2 - legT / 2];
+        for (let b = 1; b < bayCount; b++) {
+            legXs.push(-widthM / 2 + b * actualBayW);
+        }
+        legXs.push(widthM / 2 + legT / 2);
 
         const legGeo = createCutoutSlabLegGeometry(legD, legH, legT, is3Ply);
         const footMat = new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.7, metalness: 0.1 });
@@ -1786,7 +1787,7 @@ function buildCabinet(model, includeHighlight = true) {
             legMesh.receiveShadow = true;
             group.add(legMesh);
 
-            // Subtiele zwarte steldopjes voor & achter onder elke poot
+            // Subtiele zwarte steldopjes voor & achter onder elk pootschot
             for (const lz of [legD / 2 - 0.03, -legD / 2 + 0.03]) {
                 const foot = new THREE.Mesh(footGeo, footMat);
                 foot.position.set(lx, footH / 2, lz);
@@ -1794,13 +1795,20 @@ function buildCabinet(model, includeHighlight = true) {
             }
         }
 
-        // Twee staande 19mm CNC stabiliteitsregels (voor & achter, hoog direct onder de kast zodat het gat volledig open blijft)
-        const railH = Math.min(0.044, legH * 0.28);
+        // Hoge 19mm stabiliteitsregels tussen de schotjes (direct onder de kastbodem tegen scharen; ronde gat blijft 100% vrij)
+        const railH = 0.048;
         const railY = plinthHM - railH / 2;
-        const railZOffset = Math.max(0.05, legD * 0.30);
-        const innerSpanW = Math.max(0.1, spanW - legT * 2);
-        addFrameBoard(innerSpanW, railH, legT, 0, railY, railZOffset, 'front');
-        addFrameBoard(innerSpanW, railH, legT, 0, railY, -railZOffset, 'front');
+        const railZOffset = Math.max(0.05, legD / 2 - 0.055);
+        for (let i = 0; i < legXs.length - 1; i++) {
+            const leftFace = legXs[i] + legT / 2;
+            const rightFace = legXs[i + 1] - legT / 2;
+            const spanW = rightFace - leftFace;
+            if (spanW > 0.02) {
+                const midX = (leftFace + rightFace) / 2;
+                addFrameBoard(spanW, railH, legT, midX, railY, railZOffset, 'front');
+                addFrameBoard(spanW, railH, legT, midX, railY, -railZOffset, 'front');
+            }
+        }
     }
 
     // 2. Bottom horizontal shelf (18mm)
