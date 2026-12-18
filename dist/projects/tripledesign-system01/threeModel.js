@@ -2182,26 +2182,37 @@ function applySlidingRailCollisions() {
         if (!list.length) continue;
         const pos = list.map((p) => p.baseLeft + easeInOutCubic(p.progress) * p.slideDeltaX);
         const halfW = list[0].cabinetHalfW;
+        const last = list.length - 1;
 
-        // Left-to-right push when a sliding panel bumps its right neighbor on the same rail
+        // Propagate pushes in the actual direction of each moving/open panel (left-moving panels push left neighbors, right-moving push right neighbors)
+        for (let i = 0; i < list.length; i++) {
+            const p = list[i];
+            if (p.progress <= 0 || p.slideDeltaX === 0) continue;
+            if (p.slideDeltaX > 0) {
+                for (let j = i + 1; j < list.length; j++) {
+                    const minX = pos[j - 1] + list[j - 1].panelW + SLIDING_PANEL_GAP;
+                    if (pos[j] < minX) pos[j] = minX;
+                }
+            } else {
+                for (let j = i - 1; j >= 0; j--) {
+                    const maxX = pos[j + 1] - list[j].panelW - SLIDING_PANEL_GAP;
+                    if (pos[j] > maxX) pos[j] = maxX;
+                }
+            }
+        }
+
+        // Resolve any remaining overlap & clamp strictly inside both outer cabinet side walls
+        if (pos[0] < -halfW) pos[0] = -halfW;
         for (let i = 1; i < list.length; i++) {
             const minX = pos[i - 1] + list[i - 1].panelW + SLIDING_PANEL_GAP;
             if (pos[i] < minX) pos[i] = minX;
         }
-        // Clamp against right cabinet wall & push right-to-left
-        const last = list.length - 1;
         if (pos[last] + list[last].panelW > halfW) {
             pos[last] = halfW - list[last].panelW;
         }
         for (let i = last - 1; i >= 0; i--) {
             const maxX = pos[i + 1] - list[i].panelW - SLIDING_PANEL_GAP;
             if (pos[i] > maxX) pos[i] = maxX;
-        }
-        // Clamp against left cabinet wall & final left-to-right pass
-        if (pos[0] < -halfW) pos[0] = -halfW;
-        for (let i = 1; i < list.length; i++) {
-            const minX = pos[i - 1] + list[i - 1].panelW + SLIDING_PANEL_GAP;
-            if (pos[i] < minX) pos[i] = minX;
         }
 
         for (let i = 0; i < list.length; i++) {
