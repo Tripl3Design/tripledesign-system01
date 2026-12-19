@@ -37,7 +37,7 @@
         "headers": [
           {
             "key": "Content-Security-Policy",
-            "value": "frame-ancestors https://www.tripledesign.nl https://tripledesign.nl https://www.system01.nl https://system01.nl http://127.0.0.1:5000 https://iom-develop.nl"
+            "value": "frame-ancestors https://www.tripledesign.nl https://tripledesign.nl https://www.system01.nl https://system01.nl https://furnitisemain.web.app http://127.0.0.1:5000 https://iom-develop.nl"
           },
           {
             "key": "Permissions-Policy",
