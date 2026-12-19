@@ -233,6 +233,8 @@ function controlPanel(settings, allModels, containerElem, expandedLayer) {
         }
     </style>
     `);
+    const hidePresets = new URLSearchParams(window.location.search).has('nopresets');
+    if (!hidePresets) {
     if (uap.getDevice().type != 'mobile' || uap.getDevice().type != 'tablet' || uap.getDevice().withFeatureCheck().type != 'tablet') {
         html.push( /*html*/ `
     <div class="row m-0 p-0">
@@ -311,7 +313,7 @@ function controlPanel(settings, allModels, containerElem, expandedLayer) {
         </div>
     </div>
     `);
-    //}
+    }
     html.push( /*html*/ `
     <div id="accordion" class="m-0 p-0 accordion accordion-flush open"></div>  
     `);
