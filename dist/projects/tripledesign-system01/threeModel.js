@@ -2972,11 +2972,12 @@ export async function startPhotorealisticRender(containerElem, onProgress, onErr
             if (activePathTracerSession !== session) return;
 
             const frameStart = performance.now();
-            const maxPerFrame = isMobile ? 1 : 4;
+            const maxPerFrame = options.maxPerFrame || (isMobile ? 1 : 4);
+            const budgetMs = options.frameBudgetMs || 12;
             for (let s = 0; s < maxPerFrame; s++) {
                 pathTracer.renderSample();
                 if (Math.floor(pathTracer.samples || 0) >= targetSamples) break;
-                if (performance.now() - frameStart > 12) break;
+                if (performance.now() - frameStart > budgetMs) break;
             }
             const samples = Math.floor(pathTracer.samples || 0);
             const done = samples >= targetSamples;
