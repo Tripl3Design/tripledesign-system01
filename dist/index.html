@@ -156,8 +156,7 @@
             </style>
             <div style="height: 100dvh; background: #d4d4d4;" class="col-12 m-0 p-0" id="modelviewerCol">
                             <div class="position-absolute w-100" style="z-index: 10; pointer-events: none;">
-                              <div style="letter-spacing: 1.5px; pointer-events: auto;" class="h2 text-center m-0 p-0 mt-4" id="producttitleMobile">
-                                ${title}<br>
+                              <div style="letter-spacing: 1.5px; pointer-events: auto;" class="text-center m-0 p-0 mt-3" id="producttitleMobile">
                                  <button id="add-to-cart-button" type="button" style="width: 250px; color: white;" class="btn btn-dark rounded-pill p-1 m-1">
                                   <span class="productInfoPrice">#</span>
                                 </button>
@@ -520,18 +519,6 @@
                           <div class="col-6 vh-100 m-0 p-0" id="controlpanelCol">
                             <div class="m-0 p-0" id="controlpanel">
                               <div class="px-xxl-5 px-xl-4 px-lg-3 px-md-3 px-sm-3    pt-xxl-5 pt-xl-4 pt-lg-3 pt-md-3 pt-sm-3    pb-0    m-0">
-                          `);
-      }
-      // desktop versie
-      if (windowHeight < windowWidth) {
-        document.write( /*html*/ `
-                          <div class="row m-0 p-0">
-                            <div class="col-12 m-0 p-0    pb-xxl-4 pb-xl-3 pb-lg-2 pb-md-2 pb-sm-2">
-                                <h3 class="productname text-start m-0 p-0" id="producttitle">
-                                  ${title}
-                                </h3>
-                            </div>
-                          </div>
                           `);
       }
     </script>
