@@ -2353,9 +2353,15 @@ function onWindowResize(containerElem, cam, rend) {
     const w = containerElem.offsetWidth;
     const h = containerElem.offsetHeight;
     if (w === 0 || h === 0) return;
+    const curW = rend.domElement ? rend.domElement.clientWidth : 0;
+    const curH = rend.domElement ? rend.domElement.clientHeight : 0;
+    if (curW === w && curH === h && Math.abs(cam.aspect - w / h) < 0.0001) return;
     cam.aspect = w / h;
     cam.updateProjectionMatrix();
     rend.setSize(w, h);
+    if (scene) {
+        rend.render(scene, cam);
+    }
 }
 
 function fullscreenToggle() {
