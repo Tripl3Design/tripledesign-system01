@@ -138,6 +138,9 @@
                 will-change: height;
                 overscroll-behavior: none;
               }
+              #modelviewer {
+                will-change: transform;
+              }
               #collapseOffcanvas {
                 touch-action: none;
                 user-select: none;
@@ -242,10 +245,8 @@
         }
         // mobile version
         if (windowHeight > windowWidth) {
-          const initVh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
-          const initViewerH = Math.max(200, Math.round(initVh - 80));
           document.write( /*html*/ `
-            <div style="height: ${initViewerH}px;" class="overflow-hidden" id="modelviewer"></div>
+            <div style="height: 100dvh;" class="overflow-hidden" id="modelviewer"></div>
           `);
         } else {
           document.write( /*html*/ `
@@ -318,24 +319,26 @@
             return { vh, closed, half, full };
           }
 
-          function getViewerHeightForSheet(sheetH, snaps) {
-            // Viewer krimpt soepel mee tussen closed en half; bij full blijft hij op bovenste helft
-            const clampedSheet = Math.min(sheetH, snaps.half);
-            return Math.max(160, Math.round(snaps.vh - clampedSheet));
+          function getViewerShiftY(sheetH, snaps) {
+            // Verschuif het 3D-canvas via GPU transform (geen WebGL-resize = geen geflikker)
+            // zodat de kast precies gecentreerd blijft in de ruimte boven het menu.
+            const clampedSheet = Math.max(snaps.closed, Math.min(sheetH, snaps.half));
+            return -Math.round((clampedSheet - snaps.closed) * 0.5);
           }
 
           function applyState(state, animate) {
             sheetState = state;
             const snaps = getSnapHeights();
             const targetSheetH = snaps[state];
-            const targetViewerH = getViewerHeightForSheet(targetSheetH, snaps);
+            const targetShiftY = getViewerShiftY(targetSheetH, snaps);
 
-            const tr = animate ? 'height 0.28s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
-            mobileOffcanvas.style.transition = tr;
-            modelviewer.style.transition = tr;
+            const sheetTr = animate ? 'height 0.28s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+            const viewerTr = animate ? 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+            mobileOffcanvas.style.transition = sheetTr;
+            modelviewer.style.transition = viewerTr;
 
             mobileOffcanvas.style.height = targetSheetH + 'px';
-            modelviewer.style.height = targetViewerH + 'px';
+            modelviewer.style.transform = 'translate3d(0, ' + targetShiftY + 'px, 0)';
 
             const isOpen = state !== 'closed';
             offcanvasContent.style.overflowY = isOpen ? 'auto' : 'hidden';
@@ -385,7 +388,7 @@
             }
 
             mobileOffcanvas.style.height = Math.round(nextHeight) + 'px';
-            modelviewer.style.height = getViewerHeightForSheet(Math.max(snaps.closed, Math.min(snaps.full, nextHeight)), snaps) + 'px';
+            modelviewer.style.transform = 'translate3d(0, ' + getViewerShiftY(nextHeight, snaps) + 'px, 0)';
           }
 
           function endDrag(clientY, wasCancelled) {
