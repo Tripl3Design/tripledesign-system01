@@ -340,20 +340,20 @@
         }
 
         // ============================================================
-        // 2. VASTE SCHAAL 1:20 VOOR HOOFDAANZICHTEN (1:2 VOOR DETAIL A)
+        // 2. SCHAAL 1:10 (automatisch 1:15 bij extreem hoge 5-6 laags kasten > 178cm)
         // ============================================================
-        const scaleDenom = 20;
-        const S = 1 / scaleDenom; // 1:20 -> 1mm echt = 0.05mm op A3
+        const scaleDenom = totalH > 1780 ? 15 : 10;
+        const S = 1 / scaleDenom; // 1:10 -> 1cm echt = 1mm op A3
 
         const drawW = outerW * S;
         const drawH = totalH * S;
         const drawD = depthMm * S;
 
         // ============================================================
-        // 3. VOORAANZICHT (linksboven, schaal 1:20)
+        // 3. VOORAANZICHT (linksboven, schaal 1:10)
         // ============================================================
-        const fx = 38;
-        const fyTop = 36;
+        const fx = 36;
+        const fyTop = 29;
         const fyBot = fyTop + drawH;
 
         d.text(`VOORAANZICHT  (schaal 1:${scaleDenom})`, fx, 15, { size: 8, bold: true });
@@ -455,9 +455,9 @@
         d.dimV(fyTop, fyBot, fx - 16, fx, `${totalH}`, true);
 
         // ============================================================
-        // 4. DOORSNEDE A-A / ZIJAANZICHT (rechts naast vooraanzicht, 1:20)
+        // 4. DOORSNEDE A-A / ZIJAANZICHT (rechts naast vooraanzicht, 1:10)
         // ============================================================
-        const sx = fx + drawW + 28;
+        const sx = fx + drawW + 24;
         const syTop = fyTop;
         const syBot = fyBot;
 
@@ -528,10 +528,10 @@
         d.text('voorzijde', sx - 2, syTop - 2.6, { size: 5.2, color: '#666666' });
 
         // ============================================================
-        // 5. BOVENAANZICHT / HORIZONTALE DOORSNEDE (linksonder, 1:20)
+        // 5. BOVENAANZICHT / HORIZONTALE DOORSNEDE (linksonder, 1:10)
         // ============================================================
         const bx = fx;
-        const by = Math.max(fyBot + 28, 198);
+        const by = Math.min(PAGE_H_MM - M - 52 - drawD - 12, Math.max(fyBot + 22, 178));
         const planH = Math.min(drawD, 62);
         const pScaleY = planH / depthMm; // Behoud 1:1 schaal tenzij extreem hoog
 
@@ -569,62 +569,9 @@
         d.text('voorzijde (2 sporen)', bx + drawW + 2, by + drawD - 3, { size: 5.2, color: '#666666' });
 
         // ============================================================
-        // 6. DETAIL A — RAILDOORSNEDE 1:2 (rechtsboven, ruim opgezet)
+        // 6. ZAAGLIJST VOORBEREIDEN VOOR BLAD 2 (A4)
         // ============================================================
-        const dx = 278;
-        const dy = 112;
-        const DS = 0.8; // Extra groot detail (1:1.25 -> 19mm = 15.2mm, super leesbaar voor CNC!)
-        const detDepthMm = 70; // Voorste 70mm van een 19mm tussenschijf
-
-        d.rect(dx - 24, 24, 148, 196, 0.55, '#888888');
-        d.text('DETAIL A — 2-SPOREN ALUMINIUM RAILS  (schaal 1:1.25)', dx - 18, 29, { size: 8, bold: true });
-        d.text('1-zijdig CNC frezen: 1 sponning 25×10 mm aan onderkant (geen breekbare tussenrib)', dx - 18, 34, { size: 6, color: '#444444' });
-
-        // 19mm tussenschijf (horizontaal, gearceerd, links = voorzijde)
-        const shW = detDepthMm * DS;
-        const shH = shelfT * DS;
-        d.rect(dx, dy, shW, shH, 0.85, '#111111', '#f3f3f3');
-        d.hatchRect(dx, dy, shW, shH, 2.4);
-
-        // 1 brede CNC-sponning (25 × 10 mm) in de ONDERKANT op 10mm vanaf voorrand (kern 9mm blijft intact!)
-        d.rect(dx + 10 * DS, dy + (shelfT - 10) * DS, 25 * DS, 10 * DS, 0.7, '#111111', '#ffffff');
-
-        // Ingefreesd geanodiseerd aluminium 2-sporen BOVENPROFIEL (25 × 10 mm E-profiel vlak in sponning)
-        d.rect(dx + 10 * DS, dy + (shelfT - 10) * DS, 25 * DS, 1.2 * DS, 0.6, '#111111', '#c7cdd2');
-        for (const fxMm of [10, 21.9, 33.8]) {
-            d.rect(dx + fxMm * DS, dy + (shelfT - 10) * DS, 1.2 * DS, 10 * DS, 0.6, '#111111', '#d2d6da');
-        }
-
-        // Onderste laag: 8mm schuifpanelen in het ingefreesde alu bovenprofiel (5mm borging + ~4mm tilruimte)
-        d.rect(dx + 12 * DS, dy + (shelfT - 5) * DS, 8 * DS, 38 * DS, 0.75, '#111111', '#eaeaea');
-        d.rect(dx + 24 * DS, dy + (shelfT - 5) * DS, 8 * DS, 38 * DS, 0.75, '#111111', '#dcdcdc');
-
-        // Slank 5mm aluminium opbouw-ONDERPROFIEL bovenop de 19mm schijf (1mm bodem + 3 flenzen van 1.2×5mm)
-        d.rect(dx + 10 * DS, dy - 1 * DS, 25 * DS, 1 * DS, 0.6, '#111111', '#c7cdd2');
-        for (const fxMm of [10, 21.9, 33.8]) {
-            d.rect(dx + fxMm * DS, dy - 5 * DS, 1.2 * DS, 5 * DS, 0.6, '#111111', '#d2d6da');
-        }
-
-        // Bovenste laag: 8mm schuifpanelen rustend op de 1mm alu-bodem
-        d.rect(dx + 12 * DS, dy - 39 * DS, 8 * DS, 38 * DS, 0.75, '#111111', '#eaeaea');
-        d.rect(dx + 24 * DS, dy - 39 * DS, 8 * DS, 38 * DS, 0.75, '#111111', '#dcdcdc');
-
-        // Detail-maatvoering (haarscherp voor CNC)
-        d.dimH(dx, dx + 10 * DS, dy + shH + 34, dy + shH, '10 (voorlip)', false);
-        d.dimH(dx + 10 * DS, dx + 35 * DS, dy + shH + 44, dy + shH, '25 (CNC sponning + alu profiel)', false);
-        d.dimV(dy, dy + shH, dx + shW + 8, dx + shW, `${shelfT} (plaat)`, false);
-        d.dimV(dy + (shelfT - 10) * DS, dy + shH, dx + shW + 24, dx + shW, '10 (sponning)', false);
-        d.dimV(dy, dy + (shelfT - 10) * DS, dx + shW + 24, dx + shW, `${shelfT - 10} (kern)`, false);
-        d.dimV(dy - 5 * DS, dy, dx - 6, dx, '5', true);
-
-        d.text('alu opbouw-onderprofiel (5mm)', dx + 30, dy - 20, { size: 6.2, color: '#222222' });
-        d.text('8mm schuifpanelen (HPL op MDF)', dx + 30, dy - 28, { size: 6, color: '#555555' });
-        d.text('alu inbouw-bovenprofiel (25×10mm)', dx + 30, dy + shH + 10, { size: 6.2, color: '#222222' });
-        d.text('4mm tilruimte in bovenprofiel', dx + 30, dy + shH + 16, { size: 5.8, color: '#555555' });
-
-        // Zaaglijst-verwijzing op blad 1
         const cutRows = buildCutListRows(model);
-        d.text('Zie Blad 2 (A4) voor de complete zaaglijst / stuklijst.', dx - 18, 213, { size: 6.2, bold: true, color: '#333333' });
 
         // ============================================================
         // 8. ONDERHOEK / TITLE BLOCK (rechtsonder, 162 × 52 mm)
@@ -667,7 +614,7 @@
         d.text(frameDesc, tbX + 3, tbY + 20.2, { size: 7.2, bold: true });
 
         d.text('SCHAAL', tbX + 100, tbY + 15.5, { size: 5.2, color: '#666666' });
-        d.text(`1:${scaleDenom} / 1:1.25`, tbX + 100, tbY + 20.2, { size: 7.0, bold: true });
+        d.text(`1:${scaleDenom}`, tbX + 100, tbY + 20.2, { size: 7.5, bold: true });
 
         d.text('FORMAAT', tbX + 132, tbY + 15.5, { size: 5.2, color: '#666666' });
         d.text('A3 (mm)', tbX + 132, tbY + 20.2, { size: 7.2, bold: true });
