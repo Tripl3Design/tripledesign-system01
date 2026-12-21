@@ -1285,8 +1285,7 @@ async function captureCompactShareThumb() {
 }
 
 async function buildShareableUrl(model, includeThumb = false) {
-    const baseUrl = window.location.origin + window.location.pathname;
-    const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    const mainSiteUrl = 'https://furnitisemain.web.app/';
     const cleanModel = JSON.parse(JSON.stringify(model));
     try {
         if (window.addDoc && window.collection && window.db && window.serverTimestamp) {
@@ -1304,14 +1303,12 @@ async function buildShareableUrl(model, includeThumb = false) {
             const savePromise = window.addDoc(window.collection(window.db, 'clientModels'), payload);
             const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error('Firestore timeout')), 6000));
             const docRef = await Promise.race([savePromise, timeoutPromise]);
-            return isLocal
-                ? `${baseUrl}?fsid=${encodeURIComponent(docRef.id)}`
-                : `${window.location.origin}/s/${encodeURIComponent(docRef.id)}`;
+            return `${mainSiteUrl}?fsid=${encodeURIComponent(docRef.id)}`;
         }
     } catch (dbErr) {
         console.warn('Firestore save skipped during share, using inline link:', dbErr);
     }
-    return `${baseUrl}?brand=${encodeURIComponent(brand)}&product=${encodeURIComponent(product)}&data=${encodeURIComponent(JSON.stringify(cleanModel))}`;
+    return `${mainSiteUrl}?brand=${encodeURIComponent(brand)}&product=${encodeURIComponent(product)}&data=${encodeURIComponent(JSON.stringify(cleanModel))}`;
 }
 
 async function shareWithWhatsApp() {
@@ -1435,8 +1432,8 @@ window.saveConfiguration = async function (model) {
             model: model,
             timestamp: serverTimestamp()
         });
-        const baseUrl = document.referrer || window.location.origin + window.location.pathname;
-        return `${baseUrl}?brand=${brand}&product=${product}&fsid=${docRef.id}`;
+        const mainSiteUrl = 'https://furnitisemain.web.app/';
+        return `${mainSiteUrl}?brand=${brand}&product=${product}&fsid=${docRef.id}`;
     } catch (e) {
         console.error('Error saving configuration for checkout:', e);
         return null;

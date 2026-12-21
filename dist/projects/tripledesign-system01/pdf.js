@@ -1,6 +1,8 @@
 function getPdfDocDefinition(model, mainImage, title, fsid) {
-    const baseUrl = window.location.origin + window.location.pathname;
-    const configuratorUrl = `${baseUrl}?brand=${brand}&product=${product}&fsid=${fsid}`;
+    const MAIN_SITE_URL = 'https://furnitisemain.web.app/';
+    const configuratorUrl = fsid && fsid !== 'preview'
+        ? `${MAIN_SITE_URL}?brand=${brand}&product=${product}&fsid=${encodeURIComponent(fsid)}`
+        : MAIN_SITE_URL;
     const price = document.querySelector('.productInfoPrice')?.textContent || '';
 
     const plinth = model.floating ? 0 : (model.baseType === 'low' ? 60 : 180);
@@ -63,7 +65,7 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
                         [{ text: 'Diepte', fontSize: 10, bold: true }, { text: `${model.depth} mm`, fontSize: 10 }],
                         [{ text: 'Frame', fontSize: 10, bold: true }, { text: `${model.shelfColor?.finish === '3ply' ? `3-laags vuren (${shelfT} mm` : `Valchromat (${shelfT} mm`}, ${shelfCount} schijven + ${Math.max(2, Math.ceil((Number(model.width) || 1620) / 600))} vakken à ${Math.round((Number(model.width) || 1620) / Math.max(2, Math.ceil((Number(model.width) || 1620) / 600)))} mm) · ${model.shelfColor?.name || 'crèmewit'}`, fontSize: 10 }],
                         ...(model.topPanel?.enabled ? [[{ text: 'Bovenblad', fontSize: 10, bold: true }, { text: `8 mm los HPL oplegblad (uitwisselbaar) · ${model.topPanel.name || ''}`, fontSize: 10 }]] : []),
-                        [{ text: 'Onderstel', fontSize: 10, bold: true }, { text: model.floating ? 'Hangend (wandmontage)' : model.baseType === 'low' ? 'Lage dichte plint in framemateriaal (60 mm)' : `Open 180 mm onderstel met boogpoten (${Math.max(2, Math.ceil((Number(model.width) || 1620) / 600)) + 1} dragers)`, fontSize: 10 }],
+                        [{ text: 'Onderstel', fontSize: 10, bold: true }, { text: model.floating ? 'Hangend (wandmontage)' : model.baseType === 'low' ? `Lage dichte plint in framemateriaal (60 mm, ${(Number(model.width) || 1620) > 1400 ? 3 : 2} dragers)` : `Open 180 mm onderstel met boogpoten (${(Number(model.width) || 1620) > 1400 ? 3 : 2} dragers + langsregels)`, fontSize: 10 }],
                         [{ text: 'Achterwand', fontSize: 10, bold: true }, { text: '8 mm warmwit (in groef)', fontSize: 10 }],
                         ...(() => {
                             const rs = typeof window.getCabinetRemnantStats === 'function' ? window.getCabinetRemnantStats(model) : null;
@@ -121,7 +123,7 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
                             width: '*',
                             alignment: 'left',
                             text: 'Deze offerte is gegenereerd door de TripleDesign System01 Configurator',
-                            link: 'https://tripledesign.nl',
+                            link: 'https://furnitisemain.web.app/',
                             fontSize: 8,
                             margin: [0, -20, 0, 0]
                         }

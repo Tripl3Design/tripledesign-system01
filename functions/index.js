@@ -145,7 +145,8 @@ exports.sharePage = onRequest(
         let title = "System01 kastontwerp — TripleDesign";
         let desc = "Bekijk en pas dit modulaire kastontwerp aan in de 3D-configurator.";
         let imgUrl = `${origin}/projects/tripledesign-system01/img/thumbnails/preset-1.jpg`;
-        const targetUrl = fsid ? `${origin}/?fsid=${encodeURIComponent(fsid)}` : `${origin}/`;
+        const mainSiteOrigin = "https://furnitisemain.web.app";
+        const targetUrl = fsid ? `${mainSiteOrigin}/?fsid=${encodeURIComponent(fsid)}` : `${mainSiteOrigin}/`;
 
         if (fsid) {
             try {
