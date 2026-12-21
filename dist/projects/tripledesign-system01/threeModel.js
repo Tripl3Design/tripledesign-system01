@@ -875,14 +875,11 @@ function createSlidingPanelWithHoleGeometry(w, h, depth) {
     shape.lineTo(-hw, -hh + r);
     shape.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
 
-    // Two symmetrical round CNC finger holes (Ø 25mm) — left & right, clear of the 20mm panel overlap & fully reversible
+    // Single centered round CNC finger hole (Ø 25mm) — always stays clear of variable 2-rail panel overlap & fully reversible
     const holeR = 0.0125; // 25mm diameter
-    const edgeMargin = Math.min(0.056, hw * 0.42); // 56mm center-to-edge (~43.5mm solid margin, stays clear of 20mm overlap)
-    for (const side of [-1, 1]) {
-        const holePath = new THREE.Path();
-        holePath.absarc(side * (hw - edgeMargin), 0, holeR, 0, Math.PI * 2, true);
-        shape.holes.push(holePath);
-    }
+    const holePath = new THREE.Path();
+    holePath.absarc(0, 0, holeR, 0, Math.PI * 2, true);
+    shape.holes.push(holePath);
 
     const bevel = 0.0006; // Strakke micro-velling zodat de dunne HPL-toplaag scherp overgaat in de naturel MDF-kern
     const geo = new THREE.ExtrudeGeometry(shape, {

@@ -53,6 +53,17 @@ function isStandardLayerValid(widths, totalWidthMm) {
     for (let i = 1; i < n - 1; i++) {
         if (widths[i] - 2 * overlap < 10) return false;
     }
+    // Als er >= 2 panelen op hetzelfde spoor staan, moet er minstens 280mm vrije schuifruimte overblijven
+    // (voorkomt o.a. 3 panelen op 80-87 cm breedte waar ze niet meer ruim kunnen openschuiven)
+    for (const r of [0, 1]) {
+        let countOnRail = 0;
+        let railSum = 0;
+        for (let i = r; i < n; i += 2) {
+            countOnRail += 1;
+            railSum += widths[i];
+        }
+        if (countOnRail >= 2 && totalWidthMm - railSum < 280) return false;
+    }
     return true;
 }
 
@@ -1388,7 +1399,7 @@ function syncRadioButtonsVisibility() {
 }
 
 function updateFeaturedModel(model) {
-    import('/projects/tripledesign-system01/threeModel.js?v=20261221c')
+    import('/projects/tripledesign-system01/threeModel.js?v=20261221d')
         .then((main) => {
             const viewer = document.getElementById('modelviewer');
             if (!mainModule) {
@@ -1602,6 +1613,12 @@ function bindControlEvents(model) {
             applyLiveWidth(Math.round(Number(model.width) / 10) + 1, true);
         });
     }
+    document.querySelectorAll('.cabinet-width-quick-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const cm = parseInt(btn.dataset.cm, 10);
+            if (!isNaN(cm)) applyLiveWidth(cm, true);
+        });
+    });
 
     // 2. Shelf color swatches & divider shelves toggle
     document.querySelectorAll('.shelf-color-btn').forEach((btn) => {
@@ -1618,13 +1635,9 @@ function bindControlEvents(model) {
     document.querySelectorAll('.cabinet-mount-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
             const isFloating = btn.dataset.mount === 'hangend';
+            if (isFloating && (model.layers?.length || 0) > 3) return;
             if (Boolean(model.floating) !== isFloating) {
                 model.floating = isFloating;
-                // Bij hangend maximaal 3 lagen (dressoirhoogte) voor realistische wandmontage
-                if (isFloating && model.layers.length > 3) {
-                    model.layers = model.layers.slice(0, 3);
-                    ensureValidSelection(model);
-                }
                 refreshAll(model, 'type');
             }
         });
@@ -1975,6 +1988,14 @@ function initSettings(model) {
                 </div>
     ` : '';
 
+    const canFloat = (model.layers?.length || 0) <= 3;
+    const floatBtnClass = !canFloat
+        ? 'btn-light text-muted'
+        : model.floating
+            ? 'btn-dark'
+            : 'btn-outline-dark';
+    const floatDisStyle = !canFloat ? ' style="background-color: #e9ecef; color: #8c939a; border-color: #ced4da; opacity: 1;"' : '';
+
     accordions.type = {
         title: 'type & afmeting',
         options: ['cabinetMount', 'cabinetSize'],
@@ -1984,13 +2005,16 @@ function initSettings(model) {
             <div class="pb-3">
                 <div class="mb-3">
                     <div class="text-muted mb-1" style="font-size: 12px;">plaatsing</div>
-                    <div class="btn-group btn-group-sm" role="group" aria-label="Plaatsing">
-                        <button type="button"
-                            class="btn rounded-0 cabinet-mount-btn ${!model.floating ? 'btn-dark' : 'btn-outline-dark'}"
-                            data-mount="staand">staand</button>
-                        <button type="button"
-                            class="btn rounded-0 cabinet-mount-btn ${model.floating ? 'btn-dark' : 'btn-outline-dark'}"
-                            data-mount="hangend">hangend</button>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Plaatsing">
+                            <button type="button"
+                                class="btn rounded-0 cabinet-mount-btn ${!model.floating ? 'btn-dark' : 'btn-outline-dark'}"
+                                data-mount="staand">staand</button>
+                            <button type="button"
+                                class="btn rounded-0 cabinet-mount-btn ${floatBtnClass}"
+                                data-mount="hangend"${floatDisStyle} ${canFloat ? '' : 'disabled'} title="${canFloat ? 'Wandmontage' : 'Hangend is mogelijk t/m 3 lagen'}">hangend</button>
+                        </div>
+                        ${!canFloat ? '<span class="text-muted" style="font-size: 11px;">hangend t/m 3 lagen</span>' : ''}
                     </div>
                 </div>
                 ${baseSelectorHtml}
@@ -2065,6 +2089,12 @@ function initSettings(model) {
                         <span>120</span>
                         <span>180</span>
                         <span>240</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2 mt-2">
+                        <span class="text-muted" style="font-size: 11px;">60 cm vakken:</span>
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Standaardmaten met 60 cm vakken">
+                            ${[120, 180, 240].map((cm) => `<button type="button" class="btn rounded-0 px-2 py-0 cabinet-width-quick-btn ${widthCm === cm ? 'btn-dark' : 'btn-outline-dark'}" data-cm="${cm}" style="font-size: 11px; height: 24px;" title="${cm / 60} vakken à 600 mm">${cm} cm</button>`).join('')}
+                        </div>
                     </div>
                 </div>
                 <div class="d-flex gap-3">
