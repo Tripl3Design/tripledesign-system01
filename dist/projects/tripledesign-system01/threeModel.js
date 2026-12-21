@@ -1803,8 +1803,8 @@ function buildCabinet(model, includeHighlight = true) {
         const legH = Math.max(0.04, plinthHM - footH);
         const legY = footH + legH / 2;
 
-        // Exact uitgelijnd onder de buitenste zijwanden en alle 540mm tussenschotten (1080=3, 1620=4, 2160=5)
-        const bayCount = Math.max(1, Math.round(widthMm / 540));
+        // Exact uitgelijnd onder de buitenste zijwanden en alle tussenschotten (max 600mm overspanning: 2, 3 of 4 vakken)
+        const bayCount = Math.max(2, Math.ceil(widthMm / 600));
         const actualBayW = widthM / bayCount;
         const legXs = [-widthM / 2 - legT / 2];
         for (let b = 1; b < bayCount; b++) {
@@ -1913,9 +1913,8 @@ function buildCabinet(model, includeHighlight = true) {
                 metalness: 0.0
             });
 
-            // Vertical 18mm dividers on 540mm bay boundaries (2, 3, or 4 bays -> 1, 2, or 3 dividers) running flush to the back
-            const bayWidthMm = 540;
-            const bayCount = Math.max(1, Math.round(widthMm / bayWidthMm));
+            // Vertical 19mm dividers on adaptive bay boundaries (max 600mm span -> 2, 3, or 4 equal bays) running flush to the back
+            const bayCount = Math.max(2, Math.ceil(widthMm / 600));
             const actualBayW = widthM / bayCount;
             for (let b = 1; b < bayCount; b++) {
                 const divX = -widthM / 2 + b * actualBayW;

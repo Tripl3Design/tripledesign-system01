@@ -3,7 +3,7 @@ let currentModel = {};
 let currentTotalPrice = "0";
 
 function getSystem01HeightMm(model) {
-    const baseH = model.floating ? 0 : (model.baseType === 'high' ? 200 : 120);
+    const baseH = model.floating ? 0 : (model.baseType === 'low' ? 60 : 180);
     const shelfT = Number(model.shelfThickness ?? 19);
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const layersH = layers.reduce((sum, l) => sum + (Number(l.height) || 270), 0);
@@ -24,15 +24,14 @@ function pricing(model) {
     const shelfCount = layers.length + 1;
     totalPrice += shelfCount * (widthMm / 1000) * 45;
 
-    // Vakken (540 mm h.o.h.) & schuifpanelen (270 / 405 / 540 mm breed × 180 / 270 / 360 mm hoog)
+    // Adaptieve vakken (max 600 mm overspanning) & schuifpanelen op maat
     const heightFactorMap = { 180: 0.8, 270: 1.0, 360: 1.25 };
-    const widthBaseMap = { 270: 85, 405: 105, 540: 125 };
     const typeSurchargeMap = { open: 0, sliding: 25, door: 45, drawer: 75 };
 
     for (const layer of layers) {
         const hFactor = heightFactorMap[Number(layer.height)] ?? 1.0;
         for (const mod of layer.modules || []) {
-            const wBase = widthBaseMap[Number(mod.width)] ?? 120;
+            const wBase = Math.round(45 + (Number(mod.width) || 540) * (80 / 540));
             const tExtra = typeSurchargeMap[mod.type] ?? 0;
             const extraDrawers =
                 mod.type === 'drawer'
@@ -123,18 +122,20 @@ function flattenConfigForOrder(model) {
     const flatConfig = {};
     const totalH = getSystem01HeightMm(model);
 
-    flatConfig['Systeem'] = 'Schuifpanelen (3-rail)';
+    flatConfig['Systeem'] = 'Schuifpanelen (2-rail)';
     flatConfig['Breedte'] = `${model.width} mm`;
     flatConfig['Hoogte'] = `${totalH} mm`;
     flatConfig['Diepte'] = `${model.depth} mm`;
     const shelfCount = (model.layers?.length || 0) + 1;
-    const bayCount = Math.max(2, Math.round((Number(model.width) || 1620) / 540));
-    flatConfig['Frame (19 mm)'] = `Rondom incl. ${bayCount - 1} tussenschot(ten) per laag · ${model.shelfColor?.name || 'crèmewit'}`;
+    const widthMm = Number(model.width) || 1620;
+    const bayCount = Math.max(2, Math.ceil(widthMm / 600));
+    const bayW = Math.round(widthMm / bayCount);
+    flatConfig['Frame (19 mm)'] = `Rondom incl. ${bayCount - 1} tussenschot(ten) per laag (${bayCount} vakken à ${bayW} mm) · ${model.shelfColor?.name || 'crèmewit'}`;
     flatConfig['Onderstel'] = model.floating
         ? 'Hangend (wandmontage)'
         : model.baseType === 'low'
             ? 'Lage dichte plint in framemateriaal (60 mm)'
-            : 'Open 180 mm onderstel met boogpoten (540 mm grid)';
+            : `Open 180 mm onderstel met boogpoten (${bayCount + 1} dragers)`;
     const matLabels = { fenix: 'FENIX NTM', arpa: 'Arpa HPL', pfleiderer: 'Pfleiderer XTreme Matt', gloss: 'Hoogglans HPL', special: 'Special' };
     const usedMats = new Set();
     (model.layers || []).forEach((l) => (l.modules || []).forEach((m) => {
