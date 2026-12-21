@@ -2317,9 +2317,19 @@ function applyRadioButtonsVisibility() {
     });
 }
 
+function isTouchInteraction(event) {
+    if (event?.pointerType === 'touch') return true;
+    if (event?.pointerType === 'mouse') return false;
+    return typeof window !== 'undefined' && (
+        Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+        ('ontouchstart' in window && navigator.maxTouchPoints > 0)
+    );
+}
+
 export function setRadioButtonsVisible(visible) {
     showRadioButtons = !!visible;
     applyRadioButtonsVisibility();
+    updatePlayButtonsVisibility();
 }
 
 export function setSelectedModule(layerIndex, moduleIndex, rebuild = true) {
@@ -2353,7 +2363,13 @@ export function loadModelData(model) {
 }
 
 function updatePlayButtonsVisibility() {
+    const disablePlayOnTouch = showRadioButtons && isTouchInteraction();
     playButtonsMap.forEach((entry, key) => {
+        if (disablePlayOnTouch) {
+            entry.targetOpacity = 0;
+            entry.mesh.visible = false;
+            return;
+        }
         const isAnimatingOrOpen = entry.animState.isOpen || entry.animState.progress > 0.005;
         entry.targetOpacity = !isAnimatingOrOpen && key === hoveredModuleKey ? 1 : 0;
         if (entry.targetOpacity > 0) {
@@ -2422,8 +2438,10 @@ function onPointerUp(event) {
         const hitResult = hits[0];
         const hit = hitResult.object;
         const { layerIndex, moduleIndex, action, animState } = hit.userData || {};
+        const touchSelecting = showRadioButtons && isTouchInteraction(event);
 
-        if (action === 'play' && animState) {
+        // Op mobiel / touch met 'vakvulling' open: schuifanimatie uitschakelen en het hele paneel gebruiken om te selecteren
+        if (!touchSelecting && action === 'play' && animState) {
             if (animState.kind === 'sliding' && !animState.isOpen && animState.progress < 0.05) {
                 const maxL = animState.maxLeft || 0;
                 const maxR = animState.maxRight || 0;
