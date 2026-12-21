@@ -1864,30 +1864,35 @@ function buildCabinet(model, includeHighlight = true) {
     const floatOffsetM = isFloating ? 0.26 : 0; // 26cm boven de vloer bij zwevende wandmontage
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const hasAnySliding = layers.some((l) => (l.modules || []).some((m) => m.type === 'sliding'));
-    const railGrooveMat = new THREE.MeshStandardMaterial({ color: 0x1d1e20, roughness: 0.9, metalness: 0.1 });
     const aluTopRailMat = new THREE.MeshStandardMaterial({
         color: 0xd2d6da, // Geanodiseerd naturel aluminium
         roughness: 0.30,
         metalness: 0.78,
         envMapIntensity: 1.0
     });
+    const aluGrooveBaseMat = new THREE.MeshStandardMaterial({
+        color: 0xadb3b9, // Subtiel schaduw-aluminium op de bodem van het ingefreesde spoor
+        roughness: 0.38,
+        metalness: 0.72,
+        envMapIntensity: 0.85
+    });
 
     const addShelfRails = (ySurface, isTopFace) => {
-        const finT = 0.0018;
-        const zFront = depthM / 2 - 0.0022;
+        const finT = 0.0012; // Slanke 1.2mm aluminium flenzen
+        const zFront = depthM / 2 - 0.0020;
         const zMid = depthM / 2 - 0.0140;
-        const zBack = depthM / 2 - 0.0258;
+        const zBack = depthM / 2 - 0.0260;
         const totalD = zFront - zBack + finT;
         const zCenter = (zFront + zBack) / 2;
 
         if (isTopFace) {
             // Onderkant van de schuiflaag: ingefreesd geanodiseerd aluminium 2-sporen inbouwprofiel
-            // Donkere bodem van de 2 verzonken groeven + subtiele vlakke aluminium randlippen (1.6mm)
-            const grooveBase = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0008, totalD - 0.001), railGrooveMat);
+            const grooveBase = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0008, totalD - 0.0008), aluGrooveBaseMat);
             grooveBase.position.set(0, ySurface + 0.0004, zCenter);
+            grooveBase.receiveShadow = true;
             group.add(grooveBase);
 
-            const lipH = 0.0016;
+            const lipH = 0.0012;
             for (const fz of [zFront, zMid, zBack]) {
                 const lip = new THREE.Mesh(new THREE.BoxGeometry(widthM, lipH, finT), aluTopRailMat);
                 lip.position.set(0, ySurface + lipH / 2, fz);
@@ -1895,16 +1900,16 @@ function buildCabinet(model, includeHighlight = true) {
                 group.add(lip);
             }
         } else {
-            // Bovenkant van de schuiflaag: zichtbaar geanodiseerd aluminium 2-sporen opbouwprofiel (E-profiel, 11mm hoog)
-            const railH = 0.011;
-            const topFlangeT = 0.0018;
+            // Bovenkant van de schuiflaag: slank geanodiseerd aluminium 2-sporen opbouwprofiel (7mm hoog)
+            const railH = 0.007;
+            const topFlangeT = 0.0012;
 
             // Bovenflens strak tegen onderkant 19mm schijf
             const topBar = new THREE.Mesh(new THREE.BoxGeometry(widthM, topFlangeT, totalD), aluTopRailMat);
             topBar.position.set(0, ySurface - topFlangeT / 2, zCenter);
             group.add(topBar);
 
-            // 3 verticale geleideflenzen (voor, midden, achter) voor de 2 schuifsporen
+            // 3 slanke verticale geleideflenzen (voor, midden, achter) voor de 2 schuifsporen
             for (const fz of [zFront, zMid, zBack]) {
                 const fin = new THREE.Mesh(new THREE.BoxGeometry(widthM, railH, finT), aluTopRailMat);
                 fin.position.set(0, ySurface - railH / 2, fz);
