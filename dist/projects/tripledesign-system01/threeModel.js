@@ -32,7 +32,7 @@ const projectmap = 'projects/tripledesign-system01/';
 const woodTextureCache = new Map();
 let radioOpenTextureCache = null;
 let radioClosedTextureCache = null;
-let playButtonTextureCache = null;
+const playButtonTextureCache = new Map();
 let ecoBadgeTextureCache = null;
 let studioBgTextureCache = null;
 let contactShadowTextureCache = null;
@@ -939,10 +939,10 @@ function getRadioTexture(isSelected) {
     return texture;
 }
 
-function getPlayTexture() {
-    if (playButtonTextureCache) return playButtonTextureCache;
+function getPlayTexture(mode = 'both') {
+    if (playButtonTextureCache.has(mode)) return playButtonTextureCache.get(mode);
 
-    // 2:1 transparante schuif-overlay rondom het centrale Ø 25mm vingergat: ‹  ○  ›
+    // 2:1 transparante schuif-overlay rondom het centrale Ø 25mm vingergat: ‹ ○, ○ ›, of ‹ ○ ›
     const w = 256;
     const h = 128;
     const canvas = document.createElement('canvas');
@@ -965,24 +965,28 @@ function getPlayTexture() {
     ctx.stroke();
 
     // Linker schuifpijl ‹
-    ctx.beginPath();
-    ctx.moveTo(cx - 56, cy - 18);
-    ctx.lineTo(cx - 74, cy);
-    ctx.lineTo(cx - 56, cy + 18);
-    ctx.lineWidth = 6;
-    ctx.stroke();
+    if (mode === 'left' || mode === 'both') {
+        ctx.beginPath();
+        ctx.moveTo(cx - 56, cy - 18);
+        ctx.lineTo(cx - 74, cy);
+        ctx.lineTo(cx - 56, cy + 18);
+        ctx.lineWidth = 6;
+        ctx.stroke();
+    }
 
     // Rechter schuifpijl ›
-    ctx.beginPath();
-    ctx.moveTo(cx + 56, cy - 18);
-    ctx.lineTo(cx + 74, cy);
-    ctx.lineTo(cx + 56, cy + 18);
-    ctx.lineWidth = 6;
-    ctx.stroke();
+    if (mode === 'right' || mode === 'both') {
+        ctx.beginPath();
+        ctx.moveTo(cx + 56, cy - 18);
+        ctx.lineTo(cx + 74, cy);
+        ctx.lineTo(cx + 56, cy + 18);
+        ctx.lineWidth = 6;
+        ctx.stroke();
+    }
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
-    playButtonTextureCache = texture;
+    playButtonTextureCache.set(mode, texture);
     return texture;
 }
 
@@ -2431,6 +2435,8 @@ function resolveSlidingRailLimits() {
 
             const maxRight = Math.max(0, (p.cabinetHalfW - rightBlocked) - (p.baseLeft + p.panelW));
             const maxLeft = Math.max(0, p.baseLeft - (-p.cabinetHalfW + leftBlocked));
+            p.maxRight = maxRight;
+            p.maxLeft = maxLeft;
             if (maxRight >= p.targetTravel) {
                 p.slideDeltaX = p.targetTravel;
             } else if (maxLeft >= p.targetTravel) {
@@ -2439,6 +2445,16 @@ function resolveSlidingRailLimits() {
                 p.slideDeltaX = maxRight;
             } else {
                 p.slideDeltaX = -maxLeft;
+            }
+
+            // Update schuif-icoon rondom vingergat: alleen relevante pijl (‹ ○ / ○ ›) of beide (‹ ○ ›) als beide kanten mogelijk zijn
+            const canRight = maxRight > 0.08;
+            const canLeft = maxLeft > 0.08;
+            const arrowMode = (canLeft && canRight) ? 'both' : (canLeft ? 'left' : 'right');
+            const playEntry = playButtonsMap.get(`${p.layerIndex}:${p.moduleIndex}`);
+            if (playEntry?.mesh?.material) {
+                playEntry.mesh.material.map = getPlayTexture(arrowMode);
+                playEntry.mesh.material.needsUpdate = true;
             }
         }
     }
