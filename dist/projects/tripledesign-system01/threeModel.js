@@ -2798,7 +2798,7 @@ async function uploadArBlob(blob, format) {
     const origin = (window.location.origin && /^https:\/\/(tripledesign-system01\.web\.app|tripledesign-system01\.firebaseapp\.com|(www\.)?system01\.nl)$/i.test(window.location.origin))
         ? window.location.origin
         : 'https://tripledesign-system01.web.app';
-    const resp = await fetch(`${origin}/ar-model`, {
+    const resp = await fetch(`${origin}/ar-model/upload`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ format, dataBase64 })
