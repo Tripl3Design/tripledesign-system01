@@ -1873,25 +1873,31 @@ function buildCabinet(model, includeHighlight = true) {
     });
 
     const addShelfRails = (ySurface, isTopFace) => {
+        const finT = 0.0018;
+        const zFront = depthM / 2 - 0.0022;
+        const zMid = depthM / 2 - 0.0140;
+        const zBack = depthM / 2 - 0.0258;
+        const totalD = zFront - zBack + finT;
+        const zCenter = (zFront + zBack) / 2;
+
         if (isTopFace) {
-            // Onderkant van de schuiflaag: 2 ingefreesde groeven in de 19mm plank
-            const railZs = [depthM / 2 - 0.020, depthM / 2 - 0.008];
-            const yPos = ySurface + 0.0004;
-            for (const rz of railZs) {
-                const groove = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0012, 0.0045), railGrooveMat);
-                groove.position.set(0, yPos, rz);
-                group.add(groove);
+            // Onderkant van de schuiflaag: ingefreesd geanodiseerd aluminium 2-sporen inbouwprofiel
+            // Donkere bodem van de 2 verzonken groeven + subtiele vlakke aluminium randlippen (1.6mm)
+            const grooveBase = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0008, totalD - 0.001), railGrooveMat);
+            grooveBase.position.set(0, ySurface + 0.0004, zCenter);
+            group.add(grooveBase);
+
+            const lipH = 0.0016;
+            for (const fz of [zFront, zMid, zBack]) {
+                const lip = new THREE.Mesh(new THREE.BoxGeometry(widthM, lipH, finT), aluTopRailMat);
+                lip.position.set(0, ySurface + lipH / 2, fz);
+                lip.receiveShadow = true;
+                group.add(lip);
             }
         } else {
             // Bovenkant van de schuiflaag: zichtbaar geanodiseerd aluminium 2-sporen opbouwprofiel (E-profiel, 11mm hoog)
             const railH = 0.011;
-            const finT = 0.0018;
             const topFlangeT = 0.0018;
-            const zFront = depthM / 2 - 0.0022;
-            const zMid = depthM / 2 - 0.0140;
-            const zBack = depthM / 2 - 0.0258;
-            const totalD = zFront - zBack + finT;
-            const zCenter = (zFront + zBack) / 2;
 
             // Bovenflens strak tegen onderkant 19mm schijf
             const topBar = new THREE.Mesh(new THREE.BoxGeometry(widthM, topFlangeT, totalD), aluTopRailMat);
