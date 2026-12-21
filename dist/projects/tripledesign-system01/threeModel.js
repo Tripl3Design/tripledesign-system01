@@ -2160,9 +2160,9 @@ function buildCabinet(model, includeHighlight = true) {
         }
     });
 
-    // Optionele slijtvaste HPL / FENIX toplaag op het bovenblad (1.4mm toplaag met zichtbare 25mm rand eronder)
+    // Optioneel los 8mm HPL opleg-topblad (2-zijdig beplakt HPL op naturel MDF-kern, gelijk aan de 8mm frontjes)
     if (model.topPanel && model.topPanel.enabled && model.topPanel.hex) {
-        const topSheetT = 0.0014;
+        const topSheetT = 0.008; // 8mm los oplegblad
         const topHex = String(model.topPanel.hex).replace('#', '');
         const topMat = new THREE.MeshPhysicalMaterial({
             color: new THREE.Color('#' + topHex),
@@ -2172,9 +2172,22 @@ function buildCabinet(model, includeHighlight = true) {
             clearcoatRoughness: 0.65,
             envMapIntensity: 0.55
         });
-        const topSheetMesh = addBoxMesh(group, shelfWidthM - 0.0004, topSheetT, shelfDepthM - 0.0004, 0, currentY + topSheetT / 2, shelfZ, topMat);
-        topSheetMesh.castShadow = false;
+        const valTex = getValchromatPbrTextures();
+        const mdfEdgeMat = new THREE.MeshStandardMaterial({
+            color: 0xc2a47a, // Naturel MDF-kern zichtbaar langs de 8mm snijrand
+            map: valTex.albedoMap,
+            bumpMap: valTex.bumpMap,
+            bumpScale: 0.0009,
+            roughness: 0.90,
+            metalness: 0.0,
+            envMapIntensity: 0.25
+        });
+        const topGeo = new THREE.BoxGeometry(shelfWidthM, topSheetT, shelfDepthM);
+        const topSheetMesh = new THREE.Mesh(topGeo, [mdfEdgeMat, mdfEdgeMat, topMat, topMat, mdfEdgeMat, mdfEdgeMat]);
+        topSheetMesh.position.set(0, currentY + topSheetT / 2, shelfZ);
+        topSheetMesh.castShadow = true;
         topSheetMesh.receiveShadow = true;
+        group.add(topSheetMesh);
         currentY += topSheetT;
     }
 

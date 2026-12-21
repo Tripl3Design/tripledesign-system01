@@ -8,7 +8,8 @@ function getSystem01HeightMm(model) {
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const layersH = layers.reduce((sum, l) => sum + (Number(l.height) || 270), 0);
     const shelfCount = layers.length + 1;
-    return baseH + shelfCount * shelfT + layersH;
+    const topOverlayH = model?.topPanel?.enabled ? 8 : 0;
+    return baseH + shelfCount * shelfT + layersH + topOverlayH;
 }
 
 function pricing(model) {
@@ -139,7 +140,7 @@ function flattenConfigForOrder(model) {
     const is3Ply = model.shelfColor?.finish === '3ply';
     flatConfig['Frame'] = `${is3Ply ? '19 mm 3-laags vuren' : '19 mm Valchromat'} · incl. ${bayCount - 1} tussenschot(ten) per laag (${bayCount} vakken à ${bayW} mm) · ${model.shelfColor?.name || 'crèmewit'}`;
     if (model.topPanel?.enabled) {
-        flatConfig['Bovenblad'] = `HPL ultra-mat toplaag · ${model.topPanel.name || 'gekozen kleur'}`;
+        flatConfig['Bovenblad'] = `8 mm los HPL oplegblad (uitwisselbaar) · ${model.topPanel.name || 'gekozen kleur'}`;
     }
     flatConfig['Onderstel'] = model.floating
         ? 'Hangend (wandmontage)'

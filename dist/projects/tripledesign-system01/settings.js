@@ -106,7 +106,8 @@ function getTotalCabinetHeightMm(model) {
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const layersHeight = layers.reduce((sum, l) => sum + (Number(l.height) || 270), 0);
     const shelfCount = layers.length + 1;
-    return baseH + shelfCount * shelfT + layersHeight;
+    const topOverlayH = model?.topPanel?.enabled ? 8 : 0;
+    return baseH + shelfCount * shelfT + layersHeight + topOverlayH;
 }
 
 function getLayerUsedWidth(layer) {
@@ -1399,7 +1400,7 @@ function syncRadioButtonsVisibility() {
 }
 
 function updateFeaturedModel(model) {
-    import('/projects/tripledesign-system01/threeModel.js?v=20261221g')
+    import('/projects/tripledesign-system01/threeModel.js?v=20261221h')
         .then((main) => {
             const viewer = document.getElementById('modelviewer');
             if (!mainModule) {
@@ -2396,16 +2397,16 @@ function initSettings(model) {
                     </div>
                 </div>
                 <div class="pt-2 mt-2 border-top">
-                    <div class="text-muted mb-1" style="font-size: 12px;">bovenblad (kras- &amp; vochtbestendige toplaag)</div>
+                    <div class="text-muted mb-1" style="font-size: 12px;">bovenblad (8 mm los oplegblad · uitwisselbaar)</div>
                     <div class="btn-group btn-group-sm mb-2" role="group" aria-label="Bovenblad HPL">
                         <button type="button" class="btn rounded-0 top-panel-toggle-btn ${!topPanelEnabled ? 'btn-dark' : 'btn-outline-dark'}" data-top-panel="none">standaard (frame)</button>
-                        <button type="button" class="btn rounded-0 top-panel-toggle-btn ${topPanelEnabled ? 'btn-dark' : 'btn-outline-dark'}" data-top-panel="hpl">hpl toplaag (+€95)</button>
+                        <button type="button" class="btn rounded-0 top-panel-toggle-btn ${topPanelEnabled ? 'btn-dark' : 'btn-outline-dark'}" data-top-panel="hpl">8 mm hpl oplegblad (+€95)</button>
                     </div>
                     ${topPanelEnabled ? `
                     <div class="d-flex flex-wrap gap-2 mb-2">
                         ${topPanelSwatchesHtml}
                     </div>
-                    <div class="text-muted" style="font-size: 11px;">bovenblad: <strong class="text-dark">hpl ultra-mat · ${(model.topPanel?.name || '').toLowerCase()}</strong></div>
+                    <div class="text-muted" style="font-size: 11px;">oplegblad: <strong class="text-dark">8 mm hpl ultra-mat · ${(model.topPanel?.name || '').toLowerCase()}</strong></div>
                     ` : ''}
                 </div>
                 <div class="text-muted mt-2" style="font-size: 12px;">frame: <strong class="text-dark">${(model.shelfColor?.name || 'crèmewit').toLowerCase()}</strong></div>
