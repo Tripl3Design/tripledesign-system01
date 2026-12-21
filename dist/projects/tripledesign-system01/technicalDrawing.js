@@ -233,7 +233,13 @@
             ]);
         }
 
-        // 5. Aluminium 2-sporen onderprofiel
+        // 5. Aluminium 2-sporen boven- en onderprofielen
+        rows.push([
+            `${layers.length}x`,
+            'Alu 2-sporen inbouw-bovenprofiel (in sponning 25×10)',
+            `${widthMm} × 25 × 10`,
+            'Geanodiseerd alu'
+        ]);
         rows.push([
             `${layers.length}x`,
             'Alu 2-sporen opbouw-onderprofiel (5mm)',
@@ -334,25 +340,20 @@
         }
 
         // ============================================================
-        // 2. SCHAALBEPALING VOOR HOOFDAANZICHTEN (1:10, 1:12, 1:15, 1:20)
+        // 2. VASTE SCHAAL 1:20 VOOR HOOFDAANZICHTEN (1:2 VOOR DETAIL A)
         // ============================================================
-        // Linker gebied voor vooraanzicht + doorsnede (altijd vrij van Detail A op x=178 en Zaaglijst op x=250)
-        const maxFrontW = 144;
-        const maxFrontH = 124;
-        const rawScaleDenom = Math.max(outerW / maxFrontW, totalH / maxFrontH);
-        const standardScales = [10, 12, 15, 20, 25];
-        const scaleDenom = standardScales.find((s) => s >= rawScaleDenom) || 25;
-        const S = 1 / scaleDenom; // mm op papier per mm in werkelijkheid
+        const scaleDenom = 20;
+        const S = 1 / scaleDenom; // 1:20 -> 1mm echt = 0.05mm op A3
 
         const drawW = outerW * S;
         const drawH = totalH * S;
         const drawD = depthMm * S;
 
         // ============================================================
-        // 3. VOORAANZICHT (linksboven)
+        // 3. VOORAANZICHT (linksboven, schaal 1:20)
         // ============================================================
-        const fx = 34;
-        const fyTop = 34;
+        const fx = 38;
+        const fyTop = 36;
         const fyBot = fyTop + drawH;
 
         d.text(`VOORAANZICHT  (schaal 1:${scaleDenom})`, fx, 15, { size: 8, bold: true });
@@ -454,9 +455,9 @@
         d.dimV(fyTop, fyBot, fx - 16, fx, `${totalH}`, true);
 
         // ============================================================
-        // 4. DOORSNEDE A-A / ZIJAANZICHT (rechts naast vooraanzicht)
+        // 4. DOORSNEDE A-A / ZIJAANZICHT (rechts naast vooraanzicht, 1:20)
         // ============================================================
-        const sx = fx + drawW + 18;
+        const sx = fx + drawW + 28;
         const syTop = fyTop;
         const syBot = fyBot;
 
@@ -527,10 +528,10 @@
         d.text('voorzijde', sx - 2, syTop - 2.6, { size: 5.2, color: '#666666' });
 
         // ============================================================
-        // 5. BOVENAANZICHT / HORIZONTALE DOORSNEDE (linksonder)
+        // 5. BOVENAANZICHT / HORIZONTALE DOORSNEDE (linksonder, 1:20)
         // ============================================================
         const bx = fx;
-        const by = Math.max(fyBot + 24, 186);
+        const by = Math.max(fyBot + 28, 198);
         const planH = Math.min(drawD, 62);
         const pScaleY = planH / depthMm; // Behoud 1:1 schaal tenzij extreem hoog
 
@@ -568,62 +569,62 @@
         d.text('voorzijde (2 sporen)', bx + drawW + 2, by + drawD - 3, { size: 5.2, color: '#666666' });
 
         // ============================================================
-        // 6. DETAIL A — RAILDOORSNEDE 1:2 (midden-onder)
+        // 6. DETAIL A — RAILDOORSNEDE 1:2 (rechtsboven, ruim opgezet)
         // ============================================================
-        const dx = 186;
-        const dy = 212;
-        const DS = 0.5; // 1:2 schaal (1mm echt = 0.5mm op A3 -> 19mm = 9.5mm, 65mm = 32.5mm)
-        const detDepthMm = 68; // Voorste 68mm van een 19mm tussenschijf
+        const dx = 278;
+        const dy = 112;
+        const DS = 0.8; // Extra groot detail (1:1.25 -> 19mm = 15.2mm, super leesbaar voor CNC!)
+        const detDepthMm = 70; // Voorste 70mm van een 19mm tussenschijf
 
-        d.rect(dx - 8, dy - 38, 60, 108, 0.5, '#888888');
-        d.text('DETAIL A — 2-SPOREN RAIL (1:2)', dx - 5, dy - 35, { size: 7, bold: true });
-        d.text('1-zijdig CNC frezen (onderkant)', dx - 5, dy - 31.2, { size: 5.3, color: '#555555' });
+        d.rect(dx - 24, 24, 148, 196, 0.55, '#888888');
+        d.text('DETAIL A — 2-SPOREN ALUMINIUM RAILS  (schaal 1:1.25)', dx - 18, 29, { size: 8, bold: true });
+        d.text('1-zijdig CNC frezen: 1 sponning 25×10 mm aan onderkant (geen breekbare tussenrib)', dx - 18, 34, { size: 6, color: '#444444' });
 
         // 19mm tussenschijf (horizontaal, gearceerd, links = voorzijde)
         const shW = detDepthMm * DS;
         const shH = shelfT * DS;
-        d.rect(dx, dy, shW, shH, 0.8, '#111111', '#f3f3f3');
-        d.hatchRect(dx, dy, shW, shH, 2.0);
+        d.rect(dx, dy, shW, shH, 0.85, '#111111', '#f3f3f3');
+        d.hatchRect(dx, dy, shW, shH, 2.4);
 
-        // Ingefreeste 9mm diepe bovengroeven in de ONDERKANT van de 19mm schijf (10mm voorlip!)
-        // Spoor 1: x = 10..18.5mm, Spoor 0: x = 23..31.5mm
-        d.rect(dx + 10 * DS, dy + (shelfT - 9) * DS, 8.5 * DS, 9 * DS, 0.7, '#111111', '#ffffff');
-        d.rect(dx + 23 * DS, dy + (shelfT - 9) * DS, 8.5 * DS, 9 * DS, 0.7, '#111111', '#ffffff');
+        // 1 brede CNC-sponning (25 × 10 mm) in de ONDERKANT op 10mm vanaf voorrand (kern 9mm blijft intact!)
+        d.rect(dx + 10 * DS, dy + (shelfT - 10) * DS, 25 * DS, 10 * DS, 0.7, '#111111', '#ffffff');
 
-        // Onderste laag: 8mm schuifpanelen die 5mm omhoog steken in de 9mm groef (4mm tilruimte erboven!)
-        d.rect(dx + 10.25 * DS, dy + (shelfT - 5) * DS, 8 * DS, 26 * DS, 0.7, '#111111', '#eaeaea');
-        d.rect(dx + 23.25 * DS, dy + (shelfT - 5) * DS, 8 * DS, 26 * DS, 0.7, '#111111', '#dcdcdc');
-
-        // 5mm aluminium opbouw-onderprofiel BOVENOP de 19mm schijf (1mm bodem + 3 flenzen van 1.2×5mm)
-        d.rect(dx + 8 * DS, dy - 1 * DS, 25 * DS, 1 * DS, 0.5, '#111111', '#c7cdd2');
-        for (const fxMm of [8, 19.9, 31.8]) {
-            d.rect(dx + fxMm * DS, dy - 5 * DS, 1.2 * DS, 5 * DS, 0.5, '#111111', '#d4d9de');
+        // Ingefreesd geanodiseerd aluminium 2-sporen BOVENPROFIEL (25 × 10 mm E-profiel vlak in sponning)
+        d.rect(dx + 10 * DS, dy + (shelfT - 10) * DS, 25 * DS, 1.2 * DS, 0.6, '#111111', '#c7cdd2');
+        for (const fxMm of [10, 21.9, 33.8]) {
+            d.rect(dx + fxMm * DS, dy + (shelfT - 10) * DS, 1.2 * DS, 10 * DS, 0.6, '#111111', '#d2d6da');
         }
+
+        // Onderste laag: 8mm schuifpanelen in het ingefreesde alu bovenprofiel (5mm borging + ~4mm tilruimte)
+        d.rect(dx + 12 * DS, dy + (shelfT - 5) * DS, 8 * DS, 38 * DS, 0.75, '#111111', '#eaeaea');
+        d.rect(dx + 24 * DS, dy + (shelfT - 5) * DS, 8 * DS, 38 * DS, 0.75, '#111111', '#dcdcdc');
+
+        // Slank 5mm aluminium opbouw-ONDERPROFIEL bovenop de 19mm schijf (1mm bodem + 3 flenzen van 1.2×5mm)
+        d.rect(dx + 10 * DS, dy - 1 * DS, 25 * DS, 1 * DS, 0.6, '#111111', '#c7cdd2');
+        for (const fxMm of [10, 21.9, 33.8]) {
+            d.rect(dx + fxMm * DS, dy - 5 * DS, 1.2 * DS, 5 * DS, 0.6, '#111111', '#d2d6da');
+        }
+
         // Bovenste laag: 8mm schuifpanelen rustend op de 1mm alu-bodem
-        d.rect(dx + 10 * DS, dy - 26 * DS, 8 * DS, 25 * DS, 0.7, '#111111', '#eaeaea');
-        d.rect(dx + 23 * DS, dy - 26 * DS, 8 * DS, 25 * DS, 0.7, '#111111', '#dcdcdc');
+        d.rect(dx + 12 * DS, dy - 39 * DS, 8 * DS, 38 * DS, 0.75, '#111111', '#eaeaea');
+        d.rect(dx + 24 * DS, dy - 39 * DS, 8 * DS, 38 * DS, 0.75, '#111111', '#dcdcdc');
 
-        // Detail-maatvoering (cruciaal voor CNC!)
-        d.dimH(dx, dx + 10 * DS, dy + shH + 14, dy + shH, '10', false);
-        d.dimH(dx + 10 * DS, dx + 18.5 * DS, dy + shH + 22, dy + shH, '8.5', false);
-        d.dimH(dx + 23 * DS, dx + 31.5 * DS, dy + shH + 22, dy + shH, '8.5', false);
-        d.dimV(dy, dy + shH, dx + shW + 5, dx + shW, String(shelfT), false);
-        d.dimV(dy + (shelfT - 9) * DS, dy + shH, dx + shW + 12, dx + shW, '9', false);
-        d.dimV(dy - 5 * DS, dy, dx - 3, dx, '5', true);
+        // Detail-maatvoering (haarscherp voor CNC)
+        d.dimH(dx, dx + 10 * DS, dy + shH + 34, dy + shH, '10 (voorlip)', false);
+        d.dimH(dx + 10 * DS, dx + 35 * DS, dy + shH + 44, dy + shH, '25 (CNC sponning + alu profiel)', false);
+        d.dimV(dy, dy + shH, dx + shW + 8, dx + shW, `${shelfT} (plaat)`, false);
+        d.dimV(dy + (shelfT - 10) * DS, dy + shH, dx + shW + 24, dx + shW, '10 (sponning)', false);
+        d.dimV(dy, dy + (shelfT - 10) * DS, dx + shW + 24, dx + shW, `${shelfT - 10} (kern)`, false);
+        d.dimV(dy - 5 * DS, dy, dx - 6, dx, '5', true);
 
-        d.text('alu opbouw 5mm', dx + 17, dy - 14, { size: 5.5, color: '#333333' });
-        d.text('kern 10mm', dx + 18, dy + 1.5, { size: 5.2, color: '#333333' });
-        d.text('groef 9mm (4mm vrij)', dx - 5, dy + shH + 28, { size: 5.3, color: '#333333' });
+        d.text('alu opbouw-onderprofiel (5mm)', dx + 30, dy - 20, { size: 6.2, color: '#222222' });
+        d.text('8mm schuifpanelen (HPL op MDF)', dx + 30, dy - 28, { size: 6, color: '#555555' });
+        d.text('alu inbouw-bovenprofiel (25×10mm)', dx + 30, dy + shH + 10, { size: 6.2, color: '#222222' });
+        d.text('4mm tilruimte in bovenprofiel', dx + 30, dy + shH + 16, { size: 5.8, color: '#555555' });
 
-        // ============================================================
-        // 7. ZAAGLIJST / STUKLIJST (rechtsboven)
-        // ============================================================
-        const bomX = 250;
-        const bomY = 18;
-        const bomW = PAGE_W_MM - M - bomX - 4;
+        // Zaaglijst-verwijzing op blad 1
         const cutRows = buildCutListRows(model);
-
-        d.text('ZAAGLIJST / STUKLIJST (maten in mm)', bomX, 15, { size: 8, bold: true });
+        d.text('Zie Blad 2 (A4) voor de complete zaaglijst / stuklijst.', dx - 18, 213, { size: 6.2, bold: true, color: '#333333' });
 
         // ============================================================
         // 8. ONDERHOEK / TITLE BLOCK (rechtsonder, 162 × 52 mm)
@@ -666,7 +667,7 @@
         d.text(frameDesc, tbX + 3, tbY + 20.2, { size: 7.2, bold: true });
 
         d.text('SCHAAL', tbX + 100, tbY + 15.5, { size: 5.2, color: '#666666' });
-        d.text(`1:${scaleDenom} / 1:2`, tbX + 100, tbY + 20.2, { size: 7.2, bold: true });
+        d.text(`1:${scaleDenom} / 1:1.25`, tbX + 100, tbY + 20.2, { size: 7.0, bold: true });
 
         d.text('FORMAAT', tbX + 132, tbY + 15.5, { size: 5.2, color: '#666666' });
         d.text('A3 (mm)', tbX + 132, tbY + 20.2, { size: 7.2, bold: true });
@@ -681,48 +682,108 @@
         d.text(today, tbX + 132, tbY + 34.0, { size: 6.8 });
 
         d.text('OPMERKING PRODUCTIE', tbX + 3, tbY + 41.5, { size: 5.2, color: '#666666' });
-        d.text('Alle panelen: 8mm HPL op MDF, Ø25mm vingergat midden. Rails: 1-zijdig frezen.', tbX + 3, tbY + 46.0, { size: 5.8, color: '#333333' });
+        d.text('Panelen: 8mm HPL op MDF, Ø25 gat midden. Bovenrail: alu in 25×10 sponning.', tbX + 3, tbY + 46.0, { size: 5.8, color: '#333333' });
 
         d.text('VAKKEN', tbX + 100, tbY + 41.5, { size: 5.2, color: '#666666' });
         d.text(`${bays} × ${Math.round(bayW)}mm`, tbX + 100, tbY + 46.0, { size: 6.8, bold: true });
 
         d.text('BLAD', tbX + 132, tbY + 41.5, { size: 5.2, color: '#666666' });
-        d.text('1 / 1', tbX + 132, tbY + 46.0, { size: 6.8 });
+        d.text('1 / 2', tbX + 132, tbY + 46.0, { size: 6.8 });
 
         // ============================================================
-        // 9. PDFMAKE DOCUMENT SAMENSTELLEN
+        // 9. BLAD 2 (APARTE A4 STAAND): ZAAGLIJST / STUKLIJST
         // ============================================================
-        const bomTable = {
-            absolutePosition: { x: bomX * MM, y: (bomY + 2) * MM },
-            table: {
-                headerRows: 1,
-                widths: [24, 145, 96, 155],
-                body: [
-                    [
-                        { text: 'Aant.', bold: true, fontSize: 6.5, fillColor: '#eeeeee' },
-                        { text: 'Onderdeel', bold: true, fontSize: 6.5, fillColor: '#eeeeee' },
-                        { text: 'Afmeting (mm)', bold: true, fontSize: 6.5, fillColor: '#eeeeee' },
-                        { text: 'Materiaal / kleur', bold: true, fontSize: 6.5, fillColor: '#eeeeee' }
-                    ],
-                    ...cutRows.map((r) => [
-                        { text: r[0], fontSize: 6.2, bold: true },
-                        { text: r[1], fontSize: 6.2 },
-                        { text: r[2], fontSize: 6.2 },
-                        { text: r[3], fontSize: 6.2 }
-                    ])
-                ]
+        const page2Content = [
+            {
+                text: 'TRIPLE DESIGN  ·  SYSTEM 01',
+                fontSize: 13,
+                bold: true,
+                pageBreak: 'before',
+                pageSize: 'A4',
+                pageOrientation: 'portrait',
+                margin: [34, 34, 34, 2]
             },
-            layout: {
-                hLineWidth: () => 0.35,
-                vLineWidth: () => 0.35,
-                hLineColor: () => '#aaaaaa',
-                vLineColor: () => '#cccccc',
-                paddingLeft: () => 3,
-                paddingRight: () => 3,
-                paddingTop: () => 2,
-                paddingBottom: () => 2
+            {
+                text: `ZAAGLIJST & STUKLIJST  —  ${drawingNo}  (${today})  ·  Blad 2 / 2`,
+                fontSize: 9,
+                color: '#555555',
+                margin: [34, 0, 34, 12]
+            },
+            {
+                margin: [34, 0, 34, 14],
+                table: {
+                    widths: [110, '*', 90, '*'],
+                    body: [
+                        [
+                            { text: 'Buitenmaat (B×H×D)', bold: true, fontSize: 8, fillColor: '#f4f4f4' },
+                            { text: `${outerW} × ${totalH} × ${depthMm} mm`, fontSize: 8 },
+                            { text: 'Vakindeling', bold: true, fontSize: 8, fillColor: '#f4f4f4' },
+                            { text: `${bays} vakken à ${Math.round(bayW)} mm`, fontSize: 8 }
+                        ],
+                        [
+                            { text: 'Rompmateriaal', bold: true, fontSize: 8, fillColor: '#f4f4f4' },
+                            { text: frameDesc, fontSize: 8 },
+                            { text: 'Onderstel', bold: true, fontSize: 8, fillColor: '#f4f4f4' },
+                            { text: baseDesc, fontSize: 8 }
+                        ],
+                        [
+                            { text: 'Bovenblad', bold: true, fontSize: 8, fillColor: '#f4f4f4' },
+                            { text: topDesc, fontSize: 8 },
+                            { text: 'Railsysteem', bold: true, fontSize: 8, fillColor: '#f4f4f4' },
+                            { text: 'Boven: alu inbouw 25×10 | Onder: alu opbouw 5mm', fontSize: 8 }
+                        ]
+                    ]
+                },
+                layout: {
+                    hLineWidth: () => 0.4,
+                    vLineWidth: () => 0.4,
+                    hLineColor: () => '#cccccc',
+                    vLineColor: () => '#cccccc',
+                    paddingLeft: () => 5,
+                    paddingRight: () => 5,
+                    paddingTop: () => 3,
+                    paddingBottom: () => 3
+                }
+            },
+            {
+                margin: [34, 0, 34, 12],
+                table: {
+                    headerRows: 1,
+                    widths: [36, '*', 115, 145],
+                    body: [
+                        [
+                            { text: 'Aant.', bold: true, fontSize: 8.5, fillColor: '#222222', color: '#ffffff' },
+                            { text: 'Onderdeel', bold: true, fontSize: 8.5, fillColor: '#222222', color: '#ffffff' },
+                            { text: 'Afmeting (mm)', bold: true, fontSize: 8.5, fillColor: '#222222', color: '#ffffff' },
+                            { text: 'Materiaal / kleur', bold: true, fontSize: 8.5, fillColor: '#222222', color: '#ffffff' }
+                        ],
+                        ...cutRows.map((r, idx) => [
+                            { text: r[0], fontSize: 8, bold: true, fillColor: idx % 2 === 1 ? '#fafafa' : null },
+                            { text: r[1], fontSize: 8, fillColor: idx % 2 === 1 ? '#fafafa' : null },
+                            { text: r[2], fontSize: 8, fillColor: idx % 2 === 1 ? '#fafafa' : null },
+                            { text: r[3], fontSize: 8, fillColor: idx % 2 === 1 ? '#fafafa' : null }
+                        ])
+                    ]
+                },
+                layout: {
+                    hLineWidth: () => 0.4,
+                    vLineWidth: () => 0.4,
+                    hLineColor: () => '#bbbbbb',
+                    vLineColor: () => '#dddddd',
+                    paddingLeft: () => 5,
+                    paddingRight: () => 5,
+                    paddingTop: () => 4,
+                    paddingBottom: () => 4
+                }
+            },
+            {
+                text: 'Productie-aantekeningen:\n• Horizontale schijven (tussen- en bovenschijf): 1-zijdig aan onderzijde CNC-sponning 25 × 10 mm op 10 mm vanaf voorzijde t.b.v. aluminium inbouw-bovenprofiel (9 mm kern blijft intact).\n• Onderzijde van elke schuiflaag: slank 5 mm geanodiseerd aluminium 2-sporen opbouwprofiel (10 mm vanaf voorzijde).\n• Schuifpanelen: 8 mm tweezijdig HPL op MDF met 1 centraal CNC-vingergat Ø 25 mm (volledig omkeerbaar).',
+                fontSize: 7.5,
+                color: '#444444',
+                lineHeight: 1.35,
+                margin: [34, 4, 34, 20]
             }
-        };
+        ];
 
         const docDefinition = {
             pageSize: 'A3',
@@ -731,7 +792,7 @@
             content: [
                 { canvas: d.canvas },
                 ...d.texts,
-                bomTable
+                ...page2Content
             ],
             defaultStyle: {
                 font: 'Roboto',

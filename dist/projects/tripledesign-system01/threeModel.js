@@ -1903,12 +1903,15 @@ function buildCabinet(model, includeHighlight = true) {
                 group.add(fin);
             }
         } else {
-            // Bovenkant van de schuiflaag: vlak ingefreesde 2-sporen groef (10mm massieve voorlip, 9mm diep in 19mm schijf)
-            const grooveZs = [depthM / 2 - 0.027, depthM / 2 - 0.014];
-            for (const gz of grooveZs) {
-                const groove = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0008, 0.0085), aluGrooveBaseMat);
-                groove.position.set(0, ySurface - 0.0004, gz);
-                group.add(groove);
+            // Bovenkant van de schuiflaag: vlak ingefreesd geanodiseerd aluminium 2-sporen inbouwprofiel (in 25×10mm sponning)
+            const topGroove = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0008, totalD - 0.0006), aluGrooveBaseMat);
+            topGroove.position.set(0, ySurface - 0.0004, zCenter);
+            group.add(topGroove);
+
+            for (const fz of [zFront, zMid, zBack]) {
+                const lip = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0010, finT), aluTopRailMat);
+                lip.position.set(0, ySurface - 0.0005, fz);
+                group.add(lip);
             }
         }
     };
