@@ -878,7 +878,7 @@
         d.text(`${bays} × ${Math.round(bayW)}mm`, tbX + 100, tbY + 46.0, { size: 6.8, bold: true });
 
         d.text('BLAD', tbX + 132, tbY + 41.5, { size: 5.2, color: '#666666' });
-        d.text('1 / 2', tbX + 132, tbY + 46.0, { size: 6.8 });
+        d.text('1 / 3', tbX + 132, tbY + 46.0, { size: 6.8 });
 
         // ============================================================
         // 8. BLAD 2 (APARTE A4 STAAND): ZAAGLIJST / STUKLIJST
@@ -894,13 +894,13 @@
                     {
                         stack: [
                             { text: 'SYSTEM 01 — ZAAGLIJST & STUKLIJST', fontSize: 11, bold: true, alignment: 'right' },
-                            { text: `${drawingNo}  (${today})  ·  Blad 2 / 2`, fontSize: 8.5, color: '#555555', alignment: 'right', margin: [0, 2, 0, 0] }
+                            { text: `${drawingNo}  (${today})  ·  Blad 2 / 3`, fontSize: 8.5, color: '#555555', alignment: 'right', margin: [0, 2, 0, 0] }
                         ]
                     }
                 ]
             }
             : {
-                text: `TRIPLE DESIGN · SYSTEM 01 — ZAAGLIJST & STUKLIJST (${drawingNo})`,
+                text: `TRIPLE DESIGN · SYSTEM 01 — ZAAGLIJST & STUKLIJST (${drawingNo})  ·  Blad 2 / 3`,
                 fontSize: 12,
                 bold: true,
                 pageBreak: 'before',
@@ -987,6 +987,254 @@
             }
         ];
 
+        // ============================================================
+        // 9. BLAD 3 (A3 LIGGEND): CNC ONDERDELENTEKENING (ELKE PLAAT MET GLEUVEN & GATEN)
+        // ============================================================
+        const p3 = makeDrawingCtx();
+        // Strak kader 1 cm vanaf rand
+        p3.rect(M, M, PAGE_W_MM - M * 2, PAGE_H_MM - M * 2, 1.8, '#111111');
+        p3.text('CNC ONDERDELENBLAD — PLAATBEWERKINGEN, GLEUVEN & BORINGEN (maten in mm)', 18, 14, { size: 9, bold: true });
+
+        // Uniforme schaal voor de grote horizontale schijven (zodat 2438mm altijd ruim binnen ~195mm past -> 1:14 of 1:10)
+        const cncShelfScale = outerW > 1800 ? (1 / 14) : (1 / 10);
+        const cncShelfDenom = outerW > 1800 ? 14 : 10;
+
+        // Helper om 1 horizontale schijf (bovenblad / onderblad / tussenschijf) met alle CNC-groeven & boringen te tekenen
+        const drawCncHorizontalBoard = (x0, y0, boardW, titleStr, subtitleStr, blindEnds, grooveDepthLabel) => {
+            const bw = boardW * cncShelfScale;
+            const bd = depthMm * cncShelfScale;
+            p3.text(titleStr, x0, y0 - 7.5, { size: 7.2, bold: true });
+            p3.text(subtitleStr, x0, y0 - 3.6, { size: 5.5, color: '#555555' });
+
+            // Plaatcontour (boven = achterzijde, onder = voorzijde)
+            p3.rect(x0, y0, bw, bd, 0.9, '#111111', '#ffffff');
+
+            const insetX = blindEnds ? shelfT : 0;
+            const grooveLen = boardW - insetX * 2;
+            const gx = x0 + insetX * cncShelfScale;
+            const gw = grooveLen * cncShelfScale;
+
+            // Achterwand-groef (8.5 × 5 mm op 12 mm vanaf achterrand = bovenkant)
+            const backGy = y0 + 12 * cncShelfScale;
+            p3.rect(gx, backGy, gw, 8.5 * cncShelfScale, 0.5, '#1a5fb4', '#dbe8f9');
+
+            // 2× Railgroeven (12 mm breed op 10 mm en 27 mm vanaf voorrand = onderkant)
+            const r1y = y0 + (depthMm - 22) * cncShelfScale; // 10..22mm vanaf voorrand
+            const r0y = y0 + (depthMm - 39) * cncShelfScale; // 27..39mm vanaf voorrand
+            p3.rect(gx, r1y, gw, 12 * cncShelfScale, 0.55, '#c4161c', '#fde2e2');
+            p3.rect(gx, r0y, gw, 12 * cncShelfScale, 0.55, '#c4161c', '#fde2e2');
+
+            // Verbindingsboringen Ø8×12mm (zijwanden als blindEnds, plus elk tussenschot)
+            const drillXsMm = [];
+            if (blindEnds) {
+                drillXsMm.push(shelfT / 2, boardW - shelfT / 2);
+            }
+            for (let b = 1; b < bays; b++) {
+                drillXsMm.push((blindEnds ? shelfT : 0) + b * bayW);
+            }
+            const drillYsMm = [65, Math.round(depthMm * 0.52), depthMm - 55];
+            for (const dxMm of drillXsMm) {
+                for (const dyMm of drillYsMm) {
+                    const cx = x0 + dxMm * cncShelfScale;
+                    const cy = y0 + dyMm * cncShelfScale;
+                    p3.circle(cx, cy, 1.0, 0.55, '#1e7e34', '#d8f3dc');
+                    p3.line(cx - 1.5, cy, cx + 1.5, cy, 0.3, '#1e7e34');
+                    p3.line(cx, cy - 1.5, cx, cy + 1.5, 0.3, '#1e7e34');
+                }
+            }
+
+            // Maatvoering
+            p3.dimH(x0, x0 + bw, y0 + bd + 5.5, y0 + bd, `${boardW} mm`, false);
+            p3.dimV(y0, y0 + bd, x0 - 5.5, x0, String(depthMm), true);
+            p3.text(`voorzijde · 2× groef ${grooveDepthLabel} (op 10 & 27mm)`, x0 + bw + 2.5, y0 + bd - 4, { size: 5.2, color: '#c4161c' });
+            p3.text('achterzijde · groef 8,5×5mm (op 12mm)', x0 + bw + 2.5, y0 + 1.5, { size: 5.2, color: '#1a5fb4' });
+            if (blindEnds) {
+                p3.text(`blind stoppen: ${shelfT}mm vrij van rand`, x0 + bw + 2.5, y0 + bd / 2 - 1, { size: 5.0, color: '#555555' });
+            } else {
+                p3.text('doorlopend frezen (rand tot rand)', x0 + bw + 2.5, y0 + bd / 2 - 1, { size: 5.0, color: '#555555' });
+            }
+        };
+
+        // Linkerkolom Blad 3: Bovenblad, Onderblad en (indien >1 laag) Tussenschijf
+        const col1X = 24;
+        drawCncHorizontalBoard(
+            col1X, 34, outerW,
+            `1. BOVENBLAD (1×)  —  ${outerW} × ${depthMm} × ${shelfT} mm  (1:${cncShelfDenom})`,
+            'Onderzijde gezien · 2× railgroef 12×6mm + achtergroef 8,5×5mm (blind gestopt op 19mm)',
+            true, '12×6mm'
+        );
+        drawCncHorizontalBoard(
+            col1X, 94, outerW,
+            `2. ONDERBLAD (1×)  —  ${outerW} × ${depthMm} × ${shelfT} mm  (1:${cncShelfDenom})`,
+            'Bovenzijde gezien · 2× railgroef 12×2mm + achtergroef 8,5×5mm (blind gestopt op 19mm)',
+            true, '12×2mm'
+        );
+        if (layers.length > 1) {
+            drawCncHorizontalBoard(
+                col1X, 154, widthMm,
+                `3. TUSSENSCHIJF (${layers.length - 1}×)  —  ${widthMm} × ${depthMm} × ${shelfT} mm  (1:${cncShelfDenom})`,
+                'Tweezijdig · onder: 2× 12×6mm | boven: 2× 12×2mm | kern 11mm (doorlopend frezen)',
+                false, '12×6 / 12×2'
+            );
+        }
+
+        // Linksonder Blad 3: SCHUIFPANELEN 8mm (alle unieke standaardmaten met centraal Ø25mm CNC-vingergat)
+        const uniquePanels = [];
+        const seenPanel = new Set();
+        layers.forEach((l) => {
+            const ph = (Number(l.height) || 270) + 2;
+            (l.modules || []).forEach((m) => {
+                const pw = Number(m.width) || 470;
+                const k = `${pw}x${ph}`;
+                if (!seenPanel.has(k)) {
+                    seenPanel.add(k);
+                    uniquePanels.push({ w: pw, h: ph, count: 0 });
+                }
+            });
+        });
+        layers.forEach((l) => {
+            const ph = (Number(l.height) || 270) + 2;
+            (l.modules || []).forEach((m) => {
+                const pw = Number(m.width) || 470;
+                const item = uniquePanels.find((u) => u.w === pw && u.h === ph);
+                if (item) item.count += 1;
+            });
+        });
+
+        const panY0 = 222;
+        const panGapMm = 8;
+        const sumPanelW = uniquePanels.reduce((s, u) => s + u.w, 0);
+        const maxPanSpanMm = 212 - Math.max(0, uniquePanels.length - 1) * panGapMm;
+        const panScale = sumPanelW > 0 ? Math.min(1 / 12, maxPanSpanMm / sumPanelW) : (1 / 12);
+        const panDenom = Math.round(1 / panScale);
+        p3.text(`4. SCHUIFPANELEN 8 mm (HPL op MDF) — CENTRAAL VINGERGAT Ø 25 mm (schaal 1:${panDenom})`, col1X, panY0 - 8, { size: 7.2, bold: true });
+        let panCursorX = col1X;
+        uniquePanels.forEach((up) => {
+            const pw = up.w * panScale;
+            const ph = up.h * panScale;
+            p3.rect(panCursorX, panY0, pw, ph, 0.85, '#111111', '#fafafa');
+            // Hartlijnen + Ø 25mm doorlopend CNC-vingergat
+            const hcx = panCursorX + pw / 2;
+            const hcy = panY0 + ph / 2;
+            p3.line(panCursorX - 1.8, hcy, panCursorX + pw + 1.8, hcy, 0.3, '#888888', { length: 2.5, space: 1.5 });
+            p3.line(hcx, panY0 - 1.8, hcx, panY0 + ph + 1.8, 0.3, '#888888', { length: 2.5, space: 1.5 });
+            p3.circle(hcx, hcy, 12.5 * panScale, 0.7, '#1e7e34', '#d8f3dc');
+            p3.text(`${up.count}× ${up.w}×${up.h}`, panCursorX, panY0 + ph + 2.5, { size: 5.5, bold: true });
+            p3.text('Ø25 (hart)', panCursorX, panY0 + ph + 6.5, { size: 4.8, color: '#1e7e34' });
+            panCursorX += pw + panGapMm;
+        });
+
+        // Rechterkolom Blad 3: DOORLOPENDE ZIJWAND, TUSSENSCHOT & CNC BOOGPOOT
+        const col2X = 268;
+        const sidePanelTotalH = layers.reduce((s, l) => s + (Number(l.height) || 270), 0) + Math.max(0, layers.length - 1) * shelfT;
+        const sideS = sidePanelTotalH > 1200 ? (1 / 15) : (1 / 10);
+        const sideDenom = sidePanelTotalH > 1200 ? 15 : 10;
+
+        // 5. Doorlopende zijwand (binnenzijde gezien)
+        const swW = depthMm * sideS;
+        const swH = sidePanelTotalH * sideS;
+        const swY = 34;
+        p3.text(`5. ZIJWAND (2×)  1:${sideDenom}`, col2X, swY - 7.5, { size: 7.2, bold: true });
+        p3.text(`${depthMm} × ${sidePanelTotalH} × ${shelfT} mm`, col2X, swY - 3.6, { size: 5.5, color: '#555555' });
+        p3.rect(col2X, swY, swW, swH, 0.9, '#111111', '#ffffff');
+        // Verticale achterwand-groef 8.5×5mm op 12mm vanaf achterzijde (rechts)
+        p3.rect(col2X + (depthMm - 20.5) * sideS, swY, 8.5 * sideS, swH, 0.5, '#1a5fb4', '#dbe8f9');
+        // Boorrijen voor tussenschijven
+        let accH = 0;
+        for (let li = 0; li < layers.length - 1; li++) {
+            accH += (Number(layers[li].height) || 270) + shelfT / 2;
+            const byPos = swY + swH - accH * sideS;
+            for (const dxMm of [65, Math.round(depthMm * 0.52), depthMm - 55]) {
+                const cx = col2X + dxMm * sideS;
+                p3.circle(cx, byPos, 0.9, 0.5, '#1e7e34', '#d8f3dc');
+            }
+            accH += shelfT / 2;
+        }
+        p3.dimH(col2X, col2X + swW, swY + swH + 5, swY + swH, String(depthMm), false);
+        p3.dimV(swY, swY + swH, col2X - 5, col2X, String(sidePanelTotalH), true);
+
+        // 6. Tussenschot (rechts naast zijwand)
+        const divX0 = col2X + swW + 16;
+        const divD = depthMm - 40;
+        const uniqueLayerHeights = [...new Set(layers.map((l) => Number(l.height) || 270))];
+        const firstH = uniqueLayerHeights[0];
+        const divS = 1 / 10;
+        const dvW = divD * divS;
+        const dvH = firstH * divS;
+        const divHeightLabel = uniqueLayerHeights.join(' / ');
+        p3.text('6. TUSSENSCHOT (1:10)', divX0, swY - 7.5, { size: 7.2, bold: true });
+        p3.text(`${divD} × ${divHeightLabel} × ${shelfT} mm (warmwit)`, divX0, swY - 3.6, { size: 5.5, color: '#555555' });
+        p3.rect(divX0, swY, dvW, dvH, 0.9, '#111111', '#ffffff');
+        // Tweezijdige achterwand-groef 8.5×5mm op 12mm vanaf achterzijde
+        p3.rect(divX0 + (divD - 20.5) * divS, swY, 8.5 * divS, dvH, 0.5, '#1a5fb4', '#dbe8f9');
+        p3.dimH(divX0, divX0 + dvW, swY + dvH + 5, swY + dvH, String(divD), false);
+        p3.dimV(swY, swY + dvH, divX0 + dvW + 4.5, divX0 + dvW, String(firstH), false);
+
+        // 7. CNC Boogpoot / Plintdrager (onder het tussenschot, schaal 1:6 -> ruim binnen rechterkader)
+        if (!isFloating && baseH > 0) {
+            const legY0 = swY + Math.max(dvH, 36) + 22;
+            const legS = 1 / 6; // Schaal 1:6 -> 341mm = 56.8mm breed, 176mm = 29.3mm hoog
+            const legD = depthMm - 44;
+            const legH = baseH - 4;
+            const lW = legD * legS;
+            const lH = legH * legS;
+            p3.text(`7. ${isLowPlinth ? 'PLINTDRAGER' : 'CNC BOOGPOOT'} (${bays + 1}×)  1:6`, divX0, legY0 - 7.5, { size: 7.2, bold: true });
+            p3.text(`${legD} × ${legH} × ${shelfT} mm · ${isLowPlinth ? 'rechthoekig' : 'brug 48, voet 40, R22'}`, divX0, legY0 - 3.6, { size: 5.5, color: '#555555' });
+
+            if (isLowPlinth) {
+                p3.rect(divX0, legY0, lW, lH, 0.9, '#111111', '#f7f7f7');
+            } else {
+                const bridgeH = 48, footW = 40, innerTopX = 72, r = 22;
+                const pts = [];
+                const lx = (mm) => divX0 + mm * legS;
+                const ly = (mm) => legY0 + mm * legS;
+                pts.push([lx(0), ly(0)], [lx(legD), ly(0)], [lx(legD), ly(legH)], [lx(legD - footW), ly(legH)]);
+                const rCx = legD - innerTopX - r, rCy = bridgeH + r;
+                for (let k = 0; k <= 8; k++) {
+                    const ang = (k / 8) * (Math.PI / 2);
+                    pts.push([lx(rCx + Math.cos(ang) * r), ly(rCy - Math.sin(ang) * r)]);
+                }
+                const lCx = innerTopX + r, lCy = bridgeH + r;
+                for (let k = 0; k <= 8; k++) {
+                    const ang = (Math.PI / 2) + (k / 8) * (Math.PI / 2);
+                    pts.push([lx(lCx + Math.cos(ang) * r), ly(lCy - Math.sin(ang) * r)]);
+                }
+                pts.push([lx(footW), ly(legH)], [lx(0), ly(legH)]);
+                p3.polygon(pts, 0.9, '#111111', '#f7f7f7');
+                p3.dimV(legY0, legY0 + bridgeH * legS, divX0 - 4.5, divX0, '48', true);
+                p3.dimH(divX0, divX0 + footW * legS, legY0 + lH + 5, legY0 + lH, '40', false);
+            }
+            p3.dimH(divX0, divX0 + lW, legY0 + lH + 12, legY0 + lH, String(legD), false);
+            p3.dimV(legY0, legY0 + lH, divX0 + lW + 4.5, divX0 + lW, String(legH), false);
+        }
+
+        // CNC Legenda + compacte onderhoek rechtsonder op Blad 3
+        const legBoxX = 248;
+        const legBoxY = 235;
+        p3.rect(legBoxX, legBoxY, 162, 52, 1.1, '#111111', '#ffffff');
+        p3.line(legBoxX, legBoxY + 26, legBoxX + 162, legBoxY + 26, 0.6, '#111111');
+        p3.text('LEGENDA CNC-BEWERKINGEN', legBoxX + 3, legBoxY + 2.5, { size: 6.5, bold: true });
+        p3.rect(legBoxX + 3, legBoxY + 8.5, 6, 3.2, 0.5, '#c4161c', '#fde2e2');
+        p3.text('Railgroef 12×6mm (onder) / 12×2mm (boven)', legBoxX + 11, legBoxY + 8.4, { size: 5.8 });
+        p3.rect(legBoxX + 3, legBoxY + 14.0, 6, 3.2, 0.5, '#1a5fb4', '#dbe8f9');
+        p3.text('Achterwand-groef 8,5×5mm (op 12mm van achterrand)', legBoxX + 11, legBoxY + 13.9, { size: 5.8 });
+        p3.circle(legBoxX + 6, legBoxY + 21.0, 1.6, 0.6, '#1e7e34', '#d8f3dc');
+        p3.text('Boring Ø8×12mm (deuvel/Cabineo) & Ø25mm vingergat (door)', legBoxX + 11, legBoxY + 19.6, { size: 5.8 });
+
+        p3.text(`TRIPLE DESIGN · SYSTEM 01 — CNC ONDERDELENBLAD`, legBoxX + 3, legBoxY + 29, { size: 7.5, bold: true });
+        p3.text(`${drawingNo}  |  Buitenmaat: ${outerW}×${totalH}×${depthMm} mm  |  ${frameDesc}`, legBoxX + 3, legBoxY + 36, { size: 6.2, color: '#333333' });
+        p3.text(`Datum: ${today}   ·   Alle maten in mm   ·   BLAD 3 / 3`, legBoxX + 3, legBoxY + 43.5, { size: 6.2, bold: true });
+
+        const page3Content = [
+            {
+                pageBreak: 'before',
+                pageSize: 'A3',
+                pageOrientation: 'landscape',
+                canvas: p3.canvas
+            },
+            ...p3.texts
+        ];
+
         const docDefinition = {
             pageSize: 'A3',
             pageOrientation: 'landscape',
@@ -995,7 +1243,8 @@
                 { canvas: d.canvas },
                 ...d.texts,
                 ...extraImages,
-                ...page2Content
+                ...page2Content,
+                ...page3Content
             ],
             defaultStyle: {
                 font: 'Roboto',
