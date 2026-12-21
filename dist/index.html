@@ -104,9 +104,11 @@
 
 
 `);
+        const isTouchPrimary = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
         // mobile version
         if (windowHeight > windowWidth) {
           const showArButton = window.uap.getOS().name !== 'iOS';
+          const showTechDrawingBtn = !isTouchPrimary && !(window.uap.getDevice().type === 'mobile' || window.uap.getDevice().type === 'tablet');
           document.write( /*html*/ `
             <style>
               html.is-mobile-view,
@@ -181,9 +183,11 @@
                                   <span class="material-symbols-outlined m-0 p-1">share</span>
                                 </button>
 
+                                ${showTechDrawingBtn ? `
                                 <button type="button" class="d-flex btn rounded-pill btn-sm btn-dark m-0" title="Download technische tekening (A3 PDF)" onclick="downloadTechnicalDrawing()">
                                   <span class="material-symbols-outlined m-0 p-1">architecture</span>
                                 </button>
+                                ` : ''}
 
                                 <button type="button" class="d-flex btn rounded-pill btn-sm btn-dark m-0 " title="Download offerte (PDF)" onclick="downloadPdf()">
                                     <span class="material-symbols-outlined m-0 p-1">picture_as_pdf</span><span style="font-size: .75rem; margin-top: 6px;">&nbsp;&nbsp;offerte&nbsp;&nbsp;</span>
@@ -231,13 +235,16 @@
           }
 
           // **Voeg de overige knoppen toe**
+          const showTechDrawingBtnDesktop = !isTouchPrimary && !isMobileOrTablet;
           htmlContent += `
             <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" title="Deel ontwerp" onclick="shareWithWhatsApp()">
               <span class="material-symbols-outlined m-0 p-1">share</span>
             </button>
+            ${showTechDrawingBtnDesktop ? `
             <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" title="Download technische tekening (A3 PDF)" onclick="downloadTechnicalDrawing()">
               <span class="material-symbols-outlined m-0 p-1">architecture</span>
             </button>
+            ` : ''}
             <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" title="Download offerte (PDF)" onclick="downloadPdf()">
               <span class="material-symbols-outlined m-0 p-1">picture_as_pdf</span>
             </button>
