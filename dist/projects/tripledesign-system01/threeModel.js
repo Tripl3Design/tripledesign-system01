@@ -942,26 +942,42 @@ function getRadioTexture(isSelected) {
 function getPlayTexture() {
     if (playButtonTextureCache) return playButtonTextureCache;
 
-    const size = 128;
+    // 2:1 transparante schuif-overlay rondom het centrale Ø 25mm vingergat: ‹  ○  ›
+    const w = 256;
+    const h = 128;
     const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
+    canvas.width = w;
+    canvas.height = h;
     const ctx = canvas.getContext('2d');
-    const c = size / 2;
+    const cx = w / 2;
+    const cy = h / 2;
 
-    // Crisp soft shadow so pure white outline stays clearly visible
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.38)';
-    ctx.shadowBlur = 5;
-
-    // Clean hollow white play triangle matching radio ring world-space stroke weight
-    ctx.beginPath();
-    ctx.moveTo(c - 26, c - 36);
-    ctx.lineTo(c - 26, c + 36);
-    ctx.lineTo(c + 34, c);
-    ctx.closePath();
-    ctx.lineWidth = 8.5;
-    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
+    ctx.shadowBlur = 6;
     ctx.strokeStyle = '#ffffff';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Subtiele witte ring net buiten het 3D vingergat (midden blijft 100% transparant!)
+    ctx.beginPath();
+    ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    // Linker schuifpijl ‹
+    ctx.beginPath();
+    ctx.moveTo(cx - 56, cy - 18);
+    ctx.lineTo(cx - 74, cy);
+    ctx.lineTo(cx - 56, cy + 18);
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    // Rechter schuifpijl ›
+    ctx.beginPath();
+    ctx.moveTo(cx + 56, cy - 18);
+    ctx.lineTo(cx + 74, cy);
+    ctx.lineTo(cx + 56, cy + 18);
+    ctx.lineWidth = 6;
     ctx.stroke();
 
     const texture = new THREE.CanvasTexture(canvas);
@@ -1367,9 +1383,9 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
             ? [d / 2 - 0.020 + 0.004, d / 2 - 0.008 + 0.004][slidingRailIdx]
             : d / 2;
 
-        // Radio button in top-right corner
-        const radioSize = Math.min(0.056, h * 0.44, w * 0.28);
-        const radioMargin = Math.max(0.032, radioSize * 0.72);
+        // Radio button gecentreerd midden-boven (blijft altijd vrij van overlappende buurpanelen op 2 sporen)
+        const radioSize = Math.min(0.050, h * 0.32, w * 0.26);
+        const radioMargin = Math.max(0.028, radioSize * 0.65);
         const radioMat = new THREE.MeshBasicMaterial({
             map: getRadioTexture(!!isSelected),
             transparent: true,
@@ -1377,7 +1393,7 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
             toneMapped: false
         });
         const radioMesh = new THREE.Mesh(new THREE.PlaneGeometry(radioSize, radioSize), radioMat);
-        radioMesh.position.set(w / 2 - radioMargin, h / 2 - radioMargin, overlayBaseZ + 0.0012);
+        radioMesh.position.set(0, h / 2 - radioMargin, overlayBaseZ + 0.0012);
         radioMesh.visible = showRadioButtons;
         radioMesh.userData = { layerIndex, moduleIndex, action: 'select', isOverlayButton: true };
         moduleGroup.add(radioMesh);
@@ -1385,13 +1401,14 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
         overlayMeshes.push(radioMesh);
         interactables.unshift(radioMesh); // Prioritize over module body in raycast
 
-        // Play button(s) in center of openable modules (individual button per stacked drawer front)
+        // Schuif-overlay (‹ ○ ›) rondom het centrale vingergat — midden blijft transparant zodat het 3D gat zichtbaar blijft
         const targetsToCreate = playTargets.length > 0
             ? playTargets
             : (moduleAnimState ? [{ playKey: key, subIndex: undefined, centerY: 0, targetH: h, animState: moduleAnimState }] : []);
 
         for (const pt of targetsToCreate) {
-            const playSize = Math.min(0.088, pt.targetH * 0.62, w * 0.42);
+            const playH = Math.min(0.064, pt.targetH * 0.44);
+            const playW = playH * 2;
             const playMat = new THREE.MeshBasicMaterial({
                 map: getPlayTexture(),
                 transparent: true,
@@ -1399,7 +1416,7 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
                 depthWrite: false,
                 toneMapped: false
             });
-            const playMesh = new THREE.Mesh(new THREE.PlaneGeometry(playSize, playSize), playMat);
+            const playMesh = new THREE.Mesh(new THREE.PlaneGeometry(playW, playH), playMat);
             playMesh.position.set(0, pt.centerY, overlayBaseZ + 0.0015);
             playMesh.visible = false; // Only visible on hover & when closed/not animating
             playMesh.userData = {
