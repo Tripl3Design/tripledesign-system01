@@ -1093,7 +1093,7 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
     const panelT = 0.018; // 18mm carcass wall thickness
     const backT = 0.008;  // 8mm back panel
     const frontT = 0.018; // 18mm hinged door / drawer front thickness
-    const railZoneD = 0.028; // 28mm front zone for 2 parallel sliding rails (8mm panels, 4mm clearance)
+    const railZoneD = 0.034; // 34mm front zone (10mm massieve voorlip + 2 parallelle sporen op 14mm & 27mm)
     const isSliding = mod.type === 'sliding';
     const hasFront = mod.type === 'door' || mod.type === 'drawer' || isSliding;
 
@@ -1272,8 +1272,8 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
         const railIdx = mod.rail !== undefined ? (Number(mod.rail) % 2) : (moduleIndex % 2);
         const slidingT = 0.008; // 8mm schuifpaneel
         const railZs = [
-            d / 2 - 0.020, // Spoor 1 (achterste rail)
-            d / 2 - 0.008  // Spoor 2 (voorste rail)
+            d / 2 - 0.027, // Spoor 0 (achterste rail: 23–31.5mm vanaf voorrand)
+            d / 2 - 0.014  // Spoor 1 (voorste rail: 10–18.5mm vanaf voorrand, 10mm massieve MDF-voorlip)
         ];
         const panelZ = railZs[railIdx] ?? railZs[0];
         // In overlapMode gebruiken we de exacte fysieke standaard paneelbreedte (300 / 450 / 600 mm)
@@ -1377,7 +1377,7 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
         // Place overlays flush against the actual front surface (accounting for 2-rail depth on sliding panels)
         const slidingRailIdx = isSliding ? (mod.rail !== undefined ? (Number(mod.rail) % 2) : (moduleIndex % 2)) : 1;
         const overlayBaseZ = isSliding
-            ? [d / 2 - 0.020 + 0.004, d / 2 - 0.008 + 0.004][slidingRailIdx]
+            ? [d / 2 - 0.027 + 0.004, d / 2 - 0.014 + 0.004][slidingRailIdx]
             : d / 2;
 
         // Radio button gecentreerd midden-boven (blijft altijd vrij van overlappende buurpanelen op 2 sporen)
@@ -1879,9 +1879,9 @@ function buildCabinet(model, includeHighlight = true) {
 
     const addShelfRails = (ySurface, isTopFace) => {
         const finT = 0.0012; // Slanke 1.2mm aluminium flenzen
-        const zFront = depthM / 2 - 0.0020;
-        const zMid = depthM / 2 - 0.0140;
-        const zBack = depthM / 2 - 0.0260;
+        const zFront = depthM / 2 - 0.0086;
+        const zMid = depthM / 2 - 0.0205;
+        const zBack = depthM / 2 - 0.0324;
         const totalD = zFront - zBack + finT;
         const zCenter = (zFront + zBack) / 2;
 
@@ -1903,8 +1903,8 @@ function buildCabinet(model, includeHighlight = true) {
                 group.add(fin);
             }
         } else {
-            // Bovenkant van de schuiflaag: vlak ingefreesde 2-sporen groef (9mm diep in onderkant 19mm schijf, onzichtbaar van voren)
-            const grooveZs = [depthM / 2 - 0.020, depthM / 2 - 0.008];
+            // Bovenkant van de schuiflaag: vlak ingefreesde 2-sporen groef (10mm massieve voorlip, 9mm diep in 19mm schijf)
+            const grooveZs = [depthM / 2 - 0.027, depthM / 2 - 0.014];
             for (const gz of grooveZs) {
                 const groove = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0008, 0.0085), aluGrooveBaseMat);
                 groove.position.set(0, ySurface - 0.0004, gz);
@@ -2105,7 +2105,7 @@ function buildCabinet(model, includeHighlight = true) {
             const backT = 0.008;
             const backInset = 0.012; // 12mm terugliggend vanaf de achterrand (ruimte voor wand/ophanging/kabels)
             const grooveDepth = 0.004; // 4mm groefdiepte in zijwanden & tussenschotten
-            const railZoneD = 0.028;
+            const railZoneD = 0.034;
             const dividerT = shelfTM; // 19mm Valchromat & 3-laags vuren tussenschotten
             const dividerD = Math.max(0.05, depthM - railZoneD); // Loopt helemaal door tot aan de achterrand
             const dividerZ = -depthM / 2 + dividerD / 2;
