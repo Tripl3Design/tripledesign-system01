@@ -169,7 +169,7 @@
         const layers = Array.isArray(model.layers) ? model.layers : [];
         const bays = getBayCount(widthMm);
         const bayW = Math.round(widthMm / bays);
-        const railZone = 34;
+        const railZone = 40;
         const dividerD = depthMm - railZone;
         const is3Ply = model.shelfColor?.finish === '3ply';
         const frameMatName = is3Ply
@@ -245,17 +245,17 @@
             ]);
         }
 
-        // 5. Aluminium 2-sporen boven- en onderprofielen
+        // 5. Losse geanodiseerde aluminium U-profielen (2 per laag boven + 2 per laag onder, 5mm plaat zichtbaar ertussen)
         rows.push([
-            `${layers.length}x`,
-            'Alu 2-sporen inbouw-bovenprofiel (in sponning 25×10)',
-            `${widthMm} × 25 × 10`,
+            `${layers.length * 2}x`,
+            'Alu U-profiel boven (ingefreesd 12×10mm, 5mm tussenruimte)',
+            `${widthMm} × 12 × 10 (1,5)`,
             'Geanodiseerd alu'
         ]);
         rows.push([
-            `${layers.length}x`,
-            'Alu 2-sporen opbouw-onderprofiel (5mm)',
-            `${widthMm} × 25 × 5`,
+            `${layers.length * 2}x`,
+            'Alu U-profiel onder (opbouw 12×6mm, 5mm tussenruimte)',
+            `${widthMm} × 12 × 6 (1,5)`,
             'Geanodiseerd alu'
         ]);
 
@@ -424,8 +424,8 @@
                 d.line(divX + shelfT * S, yLayerTop, divX + shelfT * S, yLayerBot, 0.4, '#777777', { length: 2, space: 1.5 });
             }
 
-            // 5mm aluminium opbouw-onderprofiel
-            d.rect(fx + shelfT * S, yLayerBot - 5 * S, widthMm * S, 5 * S, 0.35, '#555555', '#d5d9dd');
+            // 6mm aluminium opbouw-onderprofiel (voorste U-profiel zichtbaar)
+            d.rect(fx + shelfT * S, yLayerBot - 6 * S, widthMm * S, 6 * S, 0.35, '#555555', '#d5d9dd');
 
             // Schuifpanelen (eerst spoor 0 achter, dan spoor 1 voor!)
             const positioned = computeLayerPanelPositions(layer.modules || [], widthMm);
@@ -559,21 +559,22 @@
             const yTop = syBot - (sCurY + lh) * S;
             const yBot = syBot - sCurY * S;
 
-            // Tussenschot achter 34mm railzone
-            d.rect(sx + 34 * S, yTop, (depthMm - 34) * S, lh * S, 0.45, '#555555', '#fafafa');
+            // Tussenschot achter 40mm railzone
+            d.rect(sx + 40 * S, yTop, (depthMm - 40) * S, lh * S, 0.45, '#555555', '#fafafa');
             // 8mm achterwand (12mm vanaf achterzijde)
             d.rect(sx + (depthMm - 20) * S, yTop - 4 * S, 8 * S, (lh + 8) * S, 0.5, '#111111', '#dddddd');
 
             // Optionele tussenlegplank bij 360mm laag
             if (lh >= 360) {
                 const midY = (yTop + yBot) / 2 - 7 * S;
-                d.rect(sx + 44 * S, midY, (depthMm - 68) * S, 14 * S, 0.5, '#111111', '#eeeeee');
+                d.rect(sx + 50 * S, midY, (depthMm - 74) * S, 14 * S, 0.5, '#111111', '#eeeeee');
             }
 
-            // 5mm alu onderprofiel + 2 schuifpanelen (8mm op 14mm & 27mm vanaf voorkant)
-            d.rect(sx + 9 * S, yBot - 5 * S, 25 * S, 5 * S, 0.4, '#333333', '#cfd4d8');
-            d.rect(sx + 10 * S, yTop - 6 * S, 8 * S, (lh + 5) * S, 0.65, '#111111', '#ffffff');
-            d.rect(sx + 23 * S, yTop - 6 * S, 8 * S, (lh + 5) * S, 0.65, '#111111', '#efefef');
+            // 2 losse 12×6mm alu U-profielen (op 10-22mm & 27-39mm, met 5mm zichtbare rompplaat ertussen!) + 8mm panelen
+            d.rect(sx + 10 * S, yBot - 6 * S, 12 * S, 6 * S, 0.4, '#333333', '#cfd4d8');
+            d.rect(sx + 27 * S, yBot - 6 * S, 12 * S, 6 * S, 0.4, '#333333', '#cfd4d8');
+            d.rect(sx + 12 * S, yTop - 6 * S, 8 * S, (lh + 5) * S, 0.65, '#111111', '#ffffff');
+            d.rect(sx + 29 * S, yTop - 6 * S, 8 * S, (lh + 5) * S, 0.65, '#111111', '#efefef');
 
             sCurY += lh;
             drawSectionShelf(sCurY);
@@ -586,7 +587,7 @@
         }
 
         // Maatvoering doorsnede (boven)
-        d.dimH(sx, sx + 34 * S, syTop - 6, syTop, '34', true);
+        d.dimH(sx, sx + 40 * S, syTop - 6, syTop, '40', true);
         d.dimH(sx, sx + drawD, syTop - 13, syTop, String(depthMm), true);
 
         // ============================================================
@@ -642,7 +643,7 @@
         // Verticale tussenschotten (19mm) + vakmaatvoering
         for (let b = 1; b < bays; b++) {
             const divX = bx + (shelfT + b * bayW - shelfT / 2) * S;
-            d.rect(divX, by, shelfT * S, (depthMm - 34) * S, 0.6, '#111111', '#e8e8e8');
+            d.rect(divX, by, shelfT * S, (depthMm - 40) * S, 0.6, '#111111', '#e8e8e8');
         }
         // Vakbreedtes onder het bovenaanzicht
         for (let b = 0; b < bays; b++) {
@@ -656,7 +657,7 @@
         const planPanels = computeLayerPanelPositions(baseLayerMods, widthMm);
         planPanels.forEach((p) => {
             const px = bx + (shelfT + p.x) * S;
-            const py = by + (depthMm - (p.rail === 1 ? 18 : 31)) * S;
+            const py = by + (depthMm - (p.rail === 1 ? 20 : 37)) * S;
             d.rect(px, py, p.w * S, 8 * S, 0.6, '#111111', p.rail === 1 ? '#ffffff' : '#dddddd');
         });
         d.dimV(by, by + drawD, bx - 6, bx, String(depthMm), true);
@@ -723,7 +724,7 @@
         d.text(today, tbX + 132, tbY + 34.0, { size: 6.8 });
 
         d.text('OPMERKING PRODUCTIE', tbX + 3, tbY + 41.5, { size: 5.2, color: '#666666' });
-        d.text('Panelen: 8mm HPL op MDF, Ø25 gat midden. Bovenrail: alu in 25×10 sponning.', tbX + 3, tbY + 46.0, { size: 5.8, color: '#333333' });
+        d.text('Panelen: 8mm HPL op MDF, Ø25 gat midden. 2× los alu U-profiel (5mm plaat ertussen).', tbX + 3, tbY + 46.0, { size: 5.6, color: '#333333' });
 
         d.text('VAKKEN', tbX + 100, tbY + 41.5, { size: 5.2, color: '#666666' });
         d.text(`${bays} × ${Math.round(bayW)}mm`, tbX + 100, tbY + 46.0, { size: 6.8, bold: true });
@@ -771,7 +772,7 @@
                             { text: 'Bovenblad', bold: true, fontSize: 8, fillColor: '#f4f4f4' },
                             { text: topDesc, fontSize: 8 },
                             { text: 'Railsysteem', bold: true, fontSize: 8, fillColor: '#f4f4f4' },
-                            { text: 'Boven: alu inbouw 25×10 | Onder: alu opbouw 5mm', fontSize: 8 }
+                            { text: '2× los alu U-profiel: boven 12×10 inb. | onder 12×6 opb.', fontSize: 8 }
                         ]
                     ]
                 },
@@ -818,7 +819,7 @@
                 }
             },
             {
-                text: 'Productie-aantekeningen:\n• Horizontale schijven (tussen- en bovenschijf): 1-zijdig aan onderzijde CNC-sponning 25 × 10 mm op 10 mm vanaf voorzijde t.b.v. aluminium inbouw-bovenprofiel (9 mm kern blijft intact).\n• Onderzijde van elke schuiflaag: slank 5 mm geanodiseerd aluminium 2-sporen opbouwprofiel (10 mm vanaf voorzijde).\n• Schuifpanelen: 8 mm tweezijdig HPL op MDF met 1 centraal CNC-vingergat Ø 25 mm (volledig omkeerbaar).',
+                text: 'Productie-aantekeningen:\n• Horizontale schijven (tussen- en bovenschijf): 1-zijdig aan onderzijde 2 losse CNC-groeven 12 × 10 mm (op 10 mm en 27 mm vanaf voorzijde, 5 mm zichtbare rompplaat ertussen, 9 mm kern intact) t.b.v. 2 losse alu U-profielen 12×10×1,5 mm.\n• Onderzijde van elke schuiflaag: 2 losse geanodiseerd aluminium U-profielen 12×6×1,5 mm als opbouw (op 10 mm en 27 mm vanaf voorzijde, met 5 mm zichtbare strook rompplaat ertussen).\n• Schuifpanelen: 8 mm tweezijdig HPL op MDF (binnenmaat profiel = 9 mm) met 1 centraal CNC-vingergat Ø 25 mm.',
                 fontSize: 7.5,
                 color: '#444444',
                 lineHeight: 1.35,
