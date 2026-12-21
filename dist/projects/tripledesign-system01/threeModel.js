@@ -2001,14 +2001,12 @@ function buildCabinet(model, includeHighlight = true) {
         const legH = Math.max(0.04, plinthHM - footH);
         const legY = footH + legH / 2;
 
-        // Exact uitgelijnd onder de buitenste zijwanden en alle tussenschotten (max 600mm overspanning: 2, 3 of 4 vakken)
-        const bayCount = Math.max(2, Math.ceil(widthMm / 600));
-        const actualBayW = widthM / bayCount;
-        const legXs = [-widthM / 2 - legT / 2];
-        for (let b = 1; b < bayCount; b++) {
-            legXs.push(-widthM / 2 + b * actualBayW);
-        }
-        legXs.push(widthM / 2 + legT / 2);
+        // Optie 2: luchtig onderstel met 2 poten (t/m 140cm) of 3 poten (>140cm, links/midden/rechts)
+        // gestabiliseerd door 2 doorlopende 19×48mm langsregels (voor & achter) onder het onderblad
+        const legCount = widthMm > 1400 ? 3 : 2;
+        const legXs = legCount === 3
+            ? [-widthM / 2 - legT / 2, 0, widthM / 2 + legT / 2]
+            : [-widthM / 2 - legT / 2, widthM / 2 + legT / 2];
 
         const footMat = new THREE.MeshStandardMaterial({ color: 0x1e2022, roughness: 0.7, metalness: 0.1 });
         const footGeo = new THREE.CylinderGeometry(0.008, 0.009, footH, 12);

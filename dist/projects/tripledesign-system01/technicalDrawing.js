@@ -306,22 +306,25 @@
             ]);
         }
 
-        // 4. Onderstel
+        // 4. Onderstel (Optie 2: 2 poten t/m 140cm, 3 poten >140cm + doorlopende 19×48mm langsregels voor & achter)
         if (!model.floating) {
             const isLow = model.baseType === 'low';
             const baseH = isLow ? 56 : 176;
             const legD = depthMm - 44;
+            const legCount = widthMm > 1400 ? 3 : 2;
+            const legSpans = legCount - 1;
+            const railSpanW = Math.round((widthMm - (legCount - 2) * shelfT) / legSpans);
             rows.push([
-                `${bays + 1}x`,
+                `${legCount}x`,
                 isLow ? 'Plint drager (22mm terugliggend)' : 'CNC boogpoot (22mm terugliggend)',
                 `${legD} × ${baseH} × ${shelfT}`,
                 frameMatName
             ]);
             const railH = isLow ? baseH : 48;
             rows.push([
-                `${bays * 2}x`,
-                isLow ? 'Plint voor-/achterregel' : 'Onderstel stabiliteitsregel (V+A)',
-                `${bayW - shelfT} × ${railH} × ${shelfT}`,
+                `${legSpans * 2}x`,
+                isLow ? 'Plint voor-/achterregel' : 'Onderstel langsregel (V+A, draagrib)',
+                `${railSpanW} × ${railH} × ${shelfT}`,
                 frameMatName
             ]);
         }
@@ -424,14 +427,13 @@
         d.text('VOORAANZICHT', fx, 14, { size: 8, bold: true });
 
         let curYmm = 0;
+        const legCount = widthMm > 1400 ? 3 : 2;
         if (!isFloating && baseH > 0) {
             const legT = shelfT;
             const railH = isLowPlinth ? (baseH - 4) : 48;
-            const legLefts = [0];
-            for (let b = 1; b < bays; b++) {
-                legLefts.push(shelfT + b * bayW - legT / 2);
-            }
-            legLefts.push(outerW - legT);
+            const legLefts = legCount === 3
+                ? [0, (outerW - legT) / 2, outerW - legT]
+                : [0, outerW - legT];
 
             const railYTop = fyBot - baseH * S;
             d.rect(fx + legT * S, railYTop, (outerW - legT * 2) * S, railH * S, 0.5, '#333333', '#f4f4f4');
@@ -831,8 +833,8 @@
         const baseDesc = isFloating
             ? 'Hangend (wandmontage)'
             : isLowPlinth
-                ? 'Plint 60mm (22mm terug)'
-                : `Boogpoten 180mm (${bays + 1} dragers)`;
+                ? `Plint 60mm (${legCount} dragers, 22mm terug)`
+                : `Boogpoten 180mm (${legCount} dragers + langsregels)`;
         const topDesc = hasTopOverlay
             ? `8mm HPL oplegblad (${model.topPanel.name || ''})`
             : 'Standaard (gelijk aan frame)';
@@ -1178,7 +1180,7 @@
             const legH = baseH - 4;
             const lW = legD * legS;
             const lH = legH * legS;
-            p3.text(`7. ${isLowPlinth ? 'PLINTDRAGER' : 'CNC BOOGPOOT'} (${bays + 1}×)  1:6`, divX0, legY0 - 7.5, { size: 7.2, bold: true });
+            p3.text(`7. ${isLowPlinth ? 'PLINTDRAGER' : 'CNC BOOGPOOT'} (${legCount}×)  1:6`, divX0, legY0 - 7.5, { size: 7.2, bold: true });
             p3.text(`${legD} × ${legH} × ${shelfT} mm · ${isLowPlinth ? 'rechthoekig' : 'brug 48, voet 40, R22'}`, divX0, legY0 - 3.6, { size: 5.5, color: '#555555' });
 
             if (isLowPlinth) {

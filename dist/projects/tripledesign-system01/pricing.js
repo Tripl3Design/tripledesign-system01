@@ -142,11 +142,12 @@ function flattenConfigForOrder(model) {
     if (model.topPanel?.enabled) {
         flatConfig['Bovenblad'] = `8 mm los HPL oplegblad (uitwisselbaar) · ${model.topPanel.name || 'gekozen kleur'}`;
     }
+    const legCount = widthMm > 1400 ? 3 : 2;
     flatConfig['Onderstel'] = model.floating
         ? 'Hangend (wandmontage)'
         : model.baseType === 'low'
-            ? 'Lage dichte plint in framemateriaal (60 mm)'
-            : `Open 180 mm onderstel met boogpoten (${bayCount + 1} dragers)`;
+            ? `Lage dichte plint in framemateriaal (60 mm, ${legCount} dragers)`
+            : `Open 180 mm onderstel met boogpoten (${legCount} dragers + langsregels)`;
     const matLabels = { fenix: 'FENIX NTM', arpa: 'Arpa HPL', pfleiderer: 'Pfleiderer XTreme Matt', gloss: 'Hoogglans HPL', special: 'Special' };
     const usedMats = new Set();
     (model.layers || []).forEach((l) => (l.modules || []).forEach((m) => {
