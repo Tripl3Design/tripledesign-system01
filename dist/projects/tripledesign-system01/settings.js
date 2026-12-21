@@ -1560,17 +1560,21 @@ function bindControlEvents(model) {
         });
     }
 
-    // 1. Cabinet width slider (per cm = 10mm) + minus/plus fine controls
+    // 1. Cabinet width slider (per cm = 10mm) + numeric cm input + minus/plus fine controls
     const widthSlider = document.getElementById('cabinetWidthSlider');
-    const widthValueLabel = document.getElementById('cabinetWidthValueLabel');
-    const applyLiveWidth = (cmVal, finalize = false) => {
+    const widthInput = document.getElementById('cabinetWidthInput');
+    const widthBaysLabel = document.getElementById('cabinetWidthBaysLabel');
+    const applyLiveWidth = (cmVal, finalize = false, skipInputSync = false) => {
+        if (isNaN(cmVal)) return;
         const newW = Math.max(MIN_CABINET_WIDTH, Math.min(MAX_CABINET_WIDTH, Math.round(cmVal) * 10));
-        if (widthSlider) widthSlider.value = String(newW / 10);
+        const newCm = Math.round(newW / 10);
+        if (widthSlider) widthSlider.value = String(newCm);
+        if (widthInput && !skipInputSync) widthInput.value = String(newCm);
         const changed = resizeCabinetWidth(model, newW);
         const bays = getBayCount(model.width);
         const bayW = getBayWidthMm(model.width);
-        if (widthValueLabel) {
-            widthValueLabel.innerHTML = `<strong class="text-dark">${Math.round(model.width / 10)} cm</strong> <span class="text-muted">(${model.width} mm · ${bays} vakken à ${bayW} mm)</span>`;
+        if (widthBaysLabel) {
+            widthBaysLabel.textContent = `${bays} vakken à ${bayW} mm`;
         }
         const sizeTextEl = document.getElementById('cabinetSizeText');
         if (sizeTextEl) {
@@ -1594,6 +1598,25 @@ function bindControlEvents(model) {
         });
         widthSlider.addEventListener('change', () => {
             applyLiveWidth(parseInt(widthSlider.value, 10), true);
+        });
+    }
+    if (widthInput) {
+        widthInput.addEventListener('input', () => {
+            const parsed = parseInt(widthInput.value, 10);
+            if (!isNaN(parsed) && parsed >= MIN_CABINET_WIDTH / 10 && parsed <= MAX_CABINET_WIDTH / 10) {
+                applyLiveWidth(parsed, false, true);
+            }
+        });
+        widthInput.addEventListener('change', () => {
+            const parsed = parseInt(widthInput.value, 10);
+            const fallback = Math.round(Number(model.width) / 10);
+            applyLiveWidth(isNaN(parsed) ? fallback : parsed, true);
+        });
+        widthInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                widthInput.blur();
+            }
         });
     }
     const widthMinusBtn = document.getElementById('cabinetWidthMinusBtn');
@@ -2000,21 +2023,77 @@ function initSettings(model) {
                     </div>
                 </div>
                 ${baseSelectorHtml}
-                <div class="mb-3">
+                <div class="mb-3" style="max-width: 340px;">
+                    <style>
+                        #cabinetWidthSlider {
+                            -webkit-appearance: none;
+                            appearance: none;
+                            width: 100%;
+                            height: 22px;
+                            background: transparent;
+                            cursor: pointer;
+                            outline: none;
+                        }
+                        #cabinetWidthSlider::-webkit-slider-runnable-track {
+                            height: 2px;
+                            background: #222;
+                            border-radius: 0;
+                        }
+                        #cabinetWidthSlider::-webkit-slider-thumb {
+                            -webkit-appearance: none;
+                            appearance: none;
+                            width: 14px;
+                            height: 14px;
+                            margin-top: -6px;
+                            background: #111;
+                            border: 2px solid #fff;
+                            box-shadow: 0 0 0 1px #111;
+                            border-radius: 0;
+                            cursor: ew-resize;
+                        }
+                        #cabinetWidthSlider::-moz-range-track {
+                            height: 2px;
+                            background: #222;
+                            border-radius: 0;
+                        }
+                        #cabinetWidthSlider::-moz-range-thumb {
+                            width: 14px;
+                            height: 14px;
+                            background: #111;
+                            border: 2px solid #fff;
+                            box-shadow: 0 0 0 1px #111;
+                            border-radius: 0;
+                            cursor: ew-resize;
+                        }
+                        #cabinetWidthInput::-webkit-outer-spin-button,
+                        #cabinetWidthInput::-webkit-inner-spin-button {
+                            -webkit-appearance: none;
+                            margin: 0;
+                        }
+                        #cabinetWidthInput {
+                            -moz-appearance: textfield;
+                        }
+                    </style>
                     <div class="d-flex justify-content-between align-items-baseline mb-1" style="font-size: 12px;">
-                        <span class="text-muted">breedte (per cm)</span>
-                        <span id="cabinetWidthValueLabel"><strong class="text-dark">${widthCm} cm</strong> <span class="text-muted">(${model.width} mm · ${bayCount} vakken à ${bayWidthMm} mm)</span></span>
+                        <span class="text-muted">breedte</span>
+                        <span id="cabinetWidthBaysLabel" class="text-muted" style="font-size: 11px;">${bayCount} vakken à ${bayWidthMm} mm</span>
                     </div>
                     <div class="d-flex align-items-center gap-2">
-                        <button type="button" id="cabinetWidthMinusBtn" class="btn btn-sm btn-outline-dark rounded-0 px-2 py-0" style="line-height: 1.6;" title="-1 cm" ${widthCm <= MIN_CABINET_WIDTH / 10 ? 'disabled' : ''}>−</button>
-                        <input type="range" id="cabinetWidthSlider" class="form-range flex-grow-1 m-0" min="${MIN_CABINET_WIDTH / 10}" max="${MAX_CABINET_WIDTH / 10}" step="1" value="${widthCm}" style="accent-color: #111;">
-                        <button type="button" id="cabinetWidthPlusBtn" class="btn btn-sm btn-outline-dark rounded-0 px-2 py-0" style="line-height: 1.6;" title="+1 cm" ${widthCm >= MAX_CABINET_WIDTH / 10 ? 'disabled' : ''}>+</button>
+                        <button type="button" id="cabinetWidthMinusBtn" class="btn btn-sm btn-outline-dark rounded-0 px-2 py-0" style="height: 28px; line-height: 1;" title="-1 cm" ${widthCm <= MIN_CABINET_WIDTH / 10 ? 'disabled' : ''}>−</button>
+                        <div class="flex-grow-1 position-relative d-flex align-items-center">
+                            <input type="range" id="cabinetWidthSlider" min="${MIN_CABINET_WIDTH / 10}" max="${MAX_CABINET_WIDTH / 10}" step="1" value="${widthCm}" aria-label="Breedte in cm">
+                        </div>
+                        <button type="button" id="cabinetWidthPlusBtn" class="btn btn-sm btn-outline-dark rounded-0 px-2 py-0" style="height: 28px; line-height: 1;" title="+1 cm" ${widthCm >= MAX_CABINET_WIDTH / 10 ? 'disabled' : ''}>+</button>
+                        <div class="input-group input-group-sm" style="width: 80px; flex-shrink: 0;">
+                            <input type="number" id="cabinetWidthInput" class="form-control rounded-0 text-center px-1 fw-medium" min="${MIN_CABINET_WIDTH / 10}" max="${MAX_CABINET_WIDTH / 10}" step="1" value="${widthCm}" style="height: 28px; font-size: 12px; border-color: #222;" aria-label="Breedte invoeren in cm">
+                            <span class="input-group-text rounded-0 px-1 bg-white text-muted" style="height: 28px; font-size: 11px; border-color: #222; border-left: 0;">cm</span>
+                        </div>
                     </div>
-                    <div class="d-flex justify-content-between text-muted mt-1" style="font-size: 10px; padding: 0 28px;">
-                        <span>80 cm</span>
+                    <div class="d-flex justify-content-between text-muted" style="font-size: 10px; padding: 0 112px 0 32px; margin-top: -2px;">
+                        <span>80</span>
                         <span>120</span>
                         <span>180</span>
-                        <span>240 cm</span>
+                        <span>240</span>
                     </div>
                 </div>
                 <div class="d-flex gap-3">
