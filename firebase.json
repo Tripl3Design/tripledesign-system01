@@ -20,6 +20,13 @@
           "functionId": "shareImage",
           "region": "us-central1"
         }
+      },
+      {
+        "source": "/ar-model/**",
+        "function": {
+          "functionId": "arModel",
+          "region": "us-central1"
+        }
       }
     ],
     "headers": [

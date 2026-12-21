@@ -2703,6 +2703,113 @@ export function captureScreenshot() {
     return { dataURL, blob };
 }
 
+function downscaleTextureForAr(tex, maxSize = 256) {
+    if (!tex || !tex.image) return null;
+    const img = tex.image;
+    const w = img.width || img.naturalWidth || 0;
+    const h = img.height || img.naturalHeight || 0;
+    if (!w || !h) return null;
+    const scale = Math.min(1, maxSize / Math.max(w, h));
+    const tw = Math.max(16, Math.round(w * scale));
+    const th = Math.max(16, Math.round(h * scale));
+    const c = document.createElement('canvas');
+    c.width = tw;
+    c.height = th;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, tw, th);
+    const smallTex = new THREE.CanvasTexture(c);
+    smallTex.wrapS = tex.wrapS;
+    smallTex.wrapT = tex.wrapT;
+    smallTex.repeat.copy(tex.repeat);
+    smallTex.offset.copy(tex.offset);
+    smallTex.rotation = tex.rotation || 0;
+    smallTex.colorSpace = tex.colorSpace || THREE.SRGBColorSpace;
+    smallTex.needsUpdate = true;
+    return smallTex;
+}
+
+function sanitizeSceneForAr(rootGroup, stripTextures = false) {
+    const toRemove = [];
+    const matCache = new Map();
+    const texCache = new Map();
+
+    const convertMaterial = (m) => {
+        if (!m) return m;
+        const key = `${m.uuid}|${stripTextures ? 'notex' : 'tex'}`;
+        if (matCache.has(key)) return matCache.get(key);
+
+        let map = null;
+        if (!stripTextures && m.map) {
+            if (texCache.has(m.map.uuid)) {
+                map = texCache.get(m.map.uuid);
+            } else {
+                map = downscaleTextureForAr(m.map, 256);
+                texCache.set(m.map.uuid, map);
+            }
+        }
+        const std = new THREE.MeshStandardMaterial({
+            color: m.color ? m.color.clone() : new THREE.Color(0xcccccc),
+            roughness: typeof m.roughness === 'number' ? m.roughness : 0.65,
+            metalness: typeof m.metalness === 'number' ? m.metalness : 0.05,
+            map: map || null,
+            side: m.side ?? THREE.FrontSide
+        });
+        matCache.set(key, std);
+        return std;
+    };
+
+    rootGroup.traverse((obj) => {
+        if (!obj.isMesh) return;
+        const ud = obj.userData || {};
+        const mat = obj.material;
+        const isInvisibleHit = !Array.isArray(mat) && mat && mat.transparent && mat.opacity === 0;
+        if (ud.isOverlayButton || ud.action === 'select' || ud.action === 'play' || isInvisibleHit || !obj.visible) {
+            toRemove.push(obj);
+            return;
+        }
+        if (Array.isArray(mat)) {
+            obj.material = mat.map(convertMaterial);
+        } else if (mat) {
+            obj.material = convertMaterial(mat);
+        }
+    });
+
+    toRemove.forEach((obj) => {
+        if (obj.parent) obj.parent.remove(obj);
+    });
+}
+
+function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            const res = String(reader.result || '');
+            const idx = res.indexOf(',');
+            resolve(idx >= 0 ? res.slice(idx + 1) : res);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+    });
+}
+
+async function uploadArBlob(blob, format) {
+    const dataBase64 = await blobToBase64(blob);
+    const origin = (window.location.origin && /^https:\/\/(tripledesign-system01\.web\.app|tripledesign-system01\.firebaseapp\.com|(www\.)?system01\.nl)$/i.test(window.location.origin))
+        ? window.location.origin
+        : 'https://tripledesign-system01.web.app';
+    const resp = await fetch(`${origin}/ar-model`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ format, dataBase64 })
+    });
+    const json = await resp.json().catch(() => ({}));
+    if (!resp.ok || !json.url) {
+        throw new Error(json.error || `AR upload failed (${resp.status})`);
+    }
+    return json.url;
+}
+
 const arButton = document.getElementById('arButton');
 if (arButton) {
     arButton.addEventListener('click', async () => {
@@ -2715,23 +2822,27 @@ if (arButton) {
 
             const osName = window.uap?.getOS().name || '';
             const browserName = window.uap?.getBrowser().name || '';
+            const isIOS = osName.toLowerCase().includes('ios') || (/iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream);
 
-            if (osName.toLowerCase().includes('ios') || browserName.toLowerCase().includes('safari')) {
+            if (isIOS || browserName.toLowerCase().includes('safari')) {
                 if (!usdzURL) throw new Error('USDZ URL ontbreekt.');
                 const a = document.createElement('a');
-                const arParams = 'allowsContentScaling=0';
-                a.href = usdzURL.includes('?') ? `${usdzURL}&${arParams}` : `${usdzURL}?${arParams}`;
+                a.href = `${usdzURL}#allowsContentScaling=0`;
                 a.setAttribute('rel', 'ar');
                 const img = document.createElement('img');
                 img.src = 'img/logo_tripledesign.svg';
                 img.alt = 'Bekijk in AR';
+                img.style.width = '1px';
+                img.style.height = '1px';
                 a.appendChild(img);
                 document.body.appendChild(a);
                 a.click();
-                document.body.removeChild(a);
+                setTimeout(() => a.remove(), 1000);
             } else {
                 if (!glbURL) throw new Error('GLB URL ontbreekt.');
-                const intentUrl = `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(glbURL)}&mode=ar_only&resizable=false&disable_occlusion=true#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=https://tripledesign-system01.web.app;end;`;
+                const title = encodeURIComponent('TripleDesign System 01');
+                const fallback = encodeURIComponent('https://tripledesign-system01.web.app');
+                const intentUrl = `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(glbURL)}&mode=ar_preferred&resizable=false&title=${title}#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
                 window.location.href = intentUrl;
             }
         } catch (error) {
@@ -2747,29 +2858,58 @@ async function exportModel() {
     const gltfExporter = new GLTFExporter();
     const usdzExporter = new USDZExporter();
     const model = window.FEATUREDMODEL;
+    if (!model) throw new Error('Geen kastmodel gevonden.');
 
-    const exportScene = new THREE.Scene();
-    const { group } = buildCabinet(model, false);
-    exportScene.add(group);
-    exportScene.updateMatrixWorld(true);
+    const buildCleanExportScene = (stripTextures) => {
+        // Save live viewer interaction state so exporting never mutates the interactive scene
+        const prevInteractables = [...interactables];
+        const prevOverlays = [...overlayMeshes];
+        const prevRadios = new Map(radioButtonsMap);
+        const prevPlays = new Map(playButtonsMap);
+        const prevGroups = new Map(moduleGroupsMap);
+
+        const exportScene = new THREE.Scene();
+        const { group } = buildCabinet(model, false);
+        sanitizeSceneForAr(group, stripTextures);
+        exportScene.add(group);
+        exportScene.updateMatrixWorld(true);
+
+        // Restore live viewer interaction state
+        interactables.length = 0;
+        interactables.push(...prevInteractables);
+        overlayMeshes.length = 0;
+        overlayMeshes.push(...prevOverlays);
+        radioButtonsMap.clear();
+        prevRadios.forEach((v, k) => radioButtonsMap.set(k, v));
+        playButtonsMap.clear();
+        prevPlays.forEach((v, k) => playButtonsMap.set(k, v));
+        moduleGroupsMap.clear();
+        prevGroups.forEach((v, k) => moduleGroupsMap.set(k, v));
+
+        return exportScene;
+    };
 
     const osName = window.uap?.getOS().name || '';
     const browserName = window.uap?.getBrowser().name || '';
-    const isIOS = osName.toLowerCase().includes('ios');
+    const isIOS = osName.toLowerCase().includes('ios') || (/iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream);
     const isSafari = browserName.toLowerCase().includes('safari');
 
     if (isIOS || isSafari) {
-        const usdzBlob = await usdzExporter.parseAsync(exportScene);
-        if (!usdzBlob) throw new Error('USDZ export failed');
-        const metadata = { contentType: 'model/vnd.usdz+zip' };
-        const usdzRef = window.ref(window.storage, 'usdzModels/model.usdz');
-        await window.uploadBytes(usdzRef, usdzBlob, metadata);
-        const usdzURL = await window.getDownloadURL(usdzRef);
+        let exportScene = buildCleanExportScene(false);
+        let arraybuffer = await usdzExporter.parseAsync(exportScene);
+        if (!arraybuffer) throw new Error('USDZ export failed');
+        let usdzBlob = new Blob([arraybuffer], { type: 'model/vnd.usdz+zip' });
+        if (usdzBlob.size > 900000) {
+            exportScene = buildCleanExportScene(true);
+            arraybuffer = await usdzExporter.parseAsync(exportScene);
+            usdzBlob = new Blob([arraybuffer], { type: 'model/vnd.usdz+zip' });
+        }
+        const usdzURL = await uploadArBlob(usdzBlob, 'usdz');
         return { usdzURL };
     } else {
-        const glbBlob = await new Promise((resolve, reject) => {
+        const parseGlb = (sc) => new Promise((resolve, reject) => {
             gltfExporter.parse(
-                exportScene,
+                sc,
                 (result) => {
                     if (result instanceof ArrayBuffer) {
                         resolve(new Blob([result], { type: 'model/gltf-binary' }));
@@ -2781,9 +2921,11 @@ async function exportModel() {
                 { binary: true }
             );
         });
-        const glbRef = window.ref(window.storage, 'glbModels/model.glb');
-        await window.uploadBytes(glbRef, glbBlob);
-        const glbURL = await window.getDownloadURL(glbRef);
+        let glbBlob = await parseGlb(buildCleanExportScene(false));
+        if (glbBlob.size > 900000) {
+            glbBlob = await parseGlb(buildCleanExportScene(true));
+        }
+        const glbURL = await uploadArBlob(glbBlob, 'glb');
         return { glbURL };
     }
 }

@@ -107,7 +107,7 @@
         const isTouchPrimary = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
         // mobile version
         if (windowHeight > windowWidth) {
-          const showArButton = window.uap.getOS().name !== 'iOS';
+          const showArButton = true;
           const showTechDrawingBtn = !isTouchPrimary && !(window.uap.getDevice().type === 'mobile' || window.uap.getDevice().type === 'tablet');
           document.write( /*html*/ `
             <style>
@@ -220,13 +220,13 @@
           const isMobileOrTablet = window.uap.getDevice().type === 'mobile' || window.uap.getDevice().type === 'tablet' || window.uap.getDevice().withFeatureCheck().type === 'tablet';
           const isIOS = window.uap.getOS().name === 'iOS';
 
-          if (isMobileOrTablet && !isIOS) {
+          if (isMobileOrTablet) {
             htmlContent += `
               <button id="arButton" type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" title="Bekijk in de ruimte">
                 <span class="material-symbols-outlined m-0 p-1">view_in_ar</span>AR
               </button>
             `;
-          } else if (!isMobileOrTablet) {
+          } else {
             htmlContent += `
               <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" title="Bekijk in de ruimte" onclick="shareTroughQr()">
                 <span class="material-symbols-outlined m-0 p-1">view_in_ar</span>
@@ -708,7 +708,7 @@
   <script src="js/controlpanel.js?v=20261219a" defer></script>
   <script src="js/colorChanger.js?v=20261215" defer></script>
 
-  <script src="projects/tripledesign-system01/settings.js?v=20261221w" defer></script>
+  <script src="projects/tripledesign-system01/settings.js?v=20261221x" defer></script>
 
   <!-- PDFMake -->
   <script src="https://cdn.jsdelivr.net/npm/pdfmake@0.2.18/build/pdfmake.min.js"></script>

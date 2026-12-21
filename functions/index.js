@@ -204,3 +204,93 @@ exports.sharePage = onRequest(
         return res.status(200).send(html);
     }
 );
+
+// ====== Temporary AR Model Hosting (GLB for Android Scene Viewer & USDZ for iOS Quick Look) ======
+const crypto = require("crypto");
+
+exports.arModel = onRequest(
+    {
+        region: "us-central1",
+        cors: true,
+        timeoutSeconds: 30,
+        memory: "512MiB"
+    },
+    async (req, res) => {
+        try {
+            const db = getFirestore();
+
+            if (req.method === "POST") {
+                const body = req.body || {};
+                const format = body.format === "usdz" ? "usdz" : "glb";
+                const dataBase64 = typeof body.dataBase64 === "string" ? body.dataBase64 : "";
+                if (!dataBase64) {
+                    return res.status(400).json({ error: "Missing dataBase64" });
+                }
+                const buf = Buffer.from(dataBase64, "base64");
+                if (!buf.length || buf.length > 960000) {
+                    return res.status(413).json({ error: "AR model too large or empty", bytes: buf.length });
+                }
+
+                const id = crypto.randomBytes(8).toString("hex");
+                const contentType = format === "usdz" ? "model/vnd.usdz+zip" : "model/gltf-binary";
+                await db.collection("arModels").doc(id).set({
+                    data: buf,
+                    format,
+                    contentType,
+                    createdAt: Date.now()
+                });
+
+                // Best-effort cleanup of expired AR models (>24h old)
+                const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+                db.collection("arModels")
+                    .where("createdAt", "<", cutoff)
+                    .limit(10)
+                    .get()
+                    .then((snap) => Promise.all(snap.docs.map((d) => d.ref.delete())))
+                    .catch(() => {});
+
+                const host = req.get("x-forwarded-host") || req.get("host") || "tripledesign-system01.web.app";
+                const origin = host.includes("cloudfunctions.net") || host.includes("run.app")
+                    ? "https://tripledesign-system01.web.app"
+                    : `https://${host}`;
+                return res.status(200).json({
+                    id,
+                    url: `${origin}/ar-model/${id}.${format}`
+                });
+            }
+
+            if (req.method === "GET" || req.method === "HEAD") {
+                const match = (req.path || "").match(/\/ar-model\/([a-f0-9]{8,32})\.(glb|usdz)$/i);
+                const id = match ? match[1] : "";
+                if (!id) {
+                    return res.status(404).send("Not found");
+                }
+                const snap = await db.collection("arModels").doc(id).get();
+                if (!snap.exists) {
+                    return res.status(404).send("AR model expired or not found");
+                }
+                const docData = snap.data();
+                const raw = docData?.data;
+                const buf = Buffer.isBuffer(raw) ? raw : (raw instanceof Uint8Array ? Buffer.from(raw) : null);
+                if (!buf || !buf.length) {
+                    return res.status(404).send("Empty AR model");
+                }
+                const contentType = docData.contentType || (match[2].toLowerCase() === "usdz" ? "model/vnd.usdz+zip" : "model/gltf-binary");
+                res.set("Content-Type", contentType);
+                res.set("Access-Control-Allow-Origin", "*");
+                res.set("Cross-Origin-Resource-Policy", "cross-origin");
+                res.set("Cache-Control", "public, max-age=3600");
+                if (req.method === "HEAD") {
+                    res.set("Content-Length", String(buf.length));
+                    return res.status(200).end();
+                }
+                return res.status(200).send(buf);
+            }
+
+            return res.status(405).send("Method not allowed");
+        } catch (err) {
+            console.error("arModel error:", err);
+            return res.status(500).json({ error: "AR model server error", details: String(err) });
+        }
+    }
+);
