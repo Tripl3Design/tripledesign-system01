@@ -942,7 +942,7 @@ function getRadioTexture(isSelected) {
 function getPlayTexture(mode = 'both') {
     if (playButtonTextureCache.has(mode)) return playButtonTextureCache.get(mode);
 
-    // 2:1 transparante schuif-overlay rondom het centrale Ø 25mm vingergat: ‹ ○, ○ ›, of ‹ ○ ›
+    // 2:1 transparante schuifpijlen links en/of rechts naast het centrale Ø 25mm vingergat (zonder rondje)
     const w = 256;
     const h = 128;
     const canvas = document.createElement('canvas');
@@ -952,35 +952,28 @@ function getPlayTexture(mode = 'both') {
     const cx = w / 2;
     const cy = h / 2;
 
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
-    ctx.shadowBlur = 6;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+    ctx.shadowBlur = 7;
     ctx.strokeStyle = '#ffffff';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    ctx.lineWidth = 9;
 
-    // Subtiele witte ring net buiten het 3D vingergat (midden blijft 100% transparant!)
-    ctx.beginPath();
-    ctx.arc(cx, cy, 34, 0, Math.PI * 2);
-    ctx.lineWidth = 5;
-    ctx.stroke();
-
-    // Linker schuifpijl ‹
+    // Grote linker schuifpijl ‹
     if (mode === 'left' || mode === 'both') {
         ctx.beginPath();
-        ctx.moveTo(cx - 56, cy - 18);
-        ctx.lineTo(cx - 74, cy);
-        ctx.lineTo(cx - 56, cy + 18);
-        ctx.lineWidth = 6;
+        ctx.moveTo(cx - 46, cy - 32);
+        ctx.lineTo(cx - 78, cy);
+        ctx.lineTo(cx - 46, cy + 32);
         ctx.stroke();
     }
 
-    // Rechter schuifpijl ›
+    // Grote rechter schuifpijl ›
     if (mode === 'right' || mode === 'both') {
         ctx.beginPath();
-        ctx.moveTo(cx + 56, cy - 18);
-        ctx.lineTo(cx + 74, cy);
-        ctx.lineTo(cx + 56, cy + 18);
-        ctx.lineWidth = 6;
+        ctx.moveTo(cx + 46, cy - 32);
+        ctx.lineTo(cx + 78, cy);
+        ctx.lineTo(cx + 46, cy + 32);
         ctx.stroke();
     }
 
@@ -1411,7 +1404,7 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
             : (moduleAnimState ? [{ playKey: key, subIndex: undefined, centerY: 0, targetH: h, animState: moduleAnimState }] : []);
 
         for (const pt of targetsToCreate) {
-            const playH = Math.min(0.064, pt.targetH * 0.44);
+            const playH = Math.min(0.088, pt.targetH * 0.56);
             const playW = playH * 2;
             const playMat = new THREE.MeshBasicMaterial({
                 map: getPlayTexture(),
@@ -2389,10 +2382,21 @@ function onPointerUp(event) {
     const hits = raycaster.intersectObjects(interactables, false).filter((h) => h.object.visible);
 
     if (hits.length > 0) {
-        const hit = hits[0].object;
+        const hitResult = hits[0];
+        const hit = hitResult.object;
         const { layerIndex, moduleIndex, action, animState } = hit.userData || {};
 
         if (action === 'play' && animState) {
+            if (animState.kind === 'sliding' && !animState.isOpen && animState.progress < 0.05) {
+                const maxL = animState.maxLeft || 0;
+                const maxR = animState.maxRight || 0;
+                const clickUvX = hitResult.uv ? hitResult.uv.x : 0.5;
+                if (clickUvX < 0.5 && maxL > 0.08) {
+                    animState.slideDeltaX = -Math.min(animState.targetTravel, maxL);
+                } else if (clickUvX >= 0.5 && maxR > 0.08) {
+                    animState.slideDeltaX = Math.min(animState.targetTravel, maxR);
+                }
+            }
             triggerOpenWithAutoClose(animState);
             return;
         }
