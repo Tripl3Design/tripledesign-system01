@@ -181,6 +181,10 @@
                                   <span class="material-symbols-outlined m-0 p-1">share</span>
                                 </button>
 
+                                <button type="button" class="d-flex btn rounded-pill btn-sm btn-dark m-0" title="Download technische tekening (A3 PDF)" onclick="downloadTechnicalDrawing()">
+                                  <span class="material-symbols-outlined m-0 p-1">architecture</span>
+                                </button>
+
                                 <button type="button" class="d-flex btn rounded-pill btn-sm btn-dark m-0 " title="Download offerte (PDF)" onclick="downloadPdf()">
                                     <span class="material-symbols-outlined m-0 p-1">picture_as_pdf</span><span style="font-size: .75rem; margin-top: 6px;">&nbsp;&nbsp;offerte&nbsp;&nbsp;</span>
                                 </button>
@@ -230,6 +234,9 @@
           htmlContent += `
             <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" title="Deel ontwerp" onclick="shareWithWhatsApp()">
               <span class="material-symbols-outlined m-0 p-1">share</span>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" title="Download technische tekening (A3 PDF)" onclick="downloadTechnicalDrawing()">
+              <span class="material-symbols-outlined m-0 p-1">architecture</span>
             </button>
             <button type="button" class="btn btn-sm btn-outline-dark rounded-0 p-1 m-1" title="Download offerte (PDF)" onclick="downloadPdf()">
               <span class="material-symbols-outlined m-0 p-1">picture_as_pdf</span>
@@ -689,6 +696,7 @@
 
   <!-- Externe scripts met `defer` -->
   <script src="projects/tripledesign-system01/pdf.js?v=20261221h" defer></script>
+  <script src="projects/tripledesign-system01/technicalDrawing.js?v=20261221a" defer></script>
   <script src="projects/tripledesign-system01/pricing.js?v=20261221h" defer></script>
   <script src="js/controlpanel.js?v=20261219a" defer></script>
   <script src="js/colorChanger.js?v=20261215" defer></script>
