@@ -717,6 +717,7 @@
         // 6. UITVERGROTE DETAIL-RONDJES 1 & 2 (schaal 1:2, onderin naast de onderhoek/logo)
         // ============================================================
         const DS = 0.5; // Schaal 1:2 (1mm echt = 0.5mm op A3)
+        const isSingleLayer = layers.length === 1;
         const d1R = 29;
         const d2R = 29;
         // Als Doorsnede B-B hoog genoeg eindigt (< 214mm), zet beide detail-rondjes strak onderin naast de onderhoek;
@@ -727,14 +728,14 @@
         const d2Cx = placeDetailsBottom ? 204 : 374;
         const d2Cy = placeDetailsBottom ? 254 : 196;
 
-        // --- DETAIL 1 (1:2): Symmetrische 4mm aluminium U-rails in 19mm tussenschijf ---
+        // --- DETAIL 1 (1:2): Aluminium U-rails (tussenschijf bij >=2 lagen, of bovenblad bij 1 laag) ---
         d.circle(d1Cx, d1Cy, d1R, 0.85, '#c4161c', '#ffffff');
         d.circle(d1Cx - d1R + 5, d1Cy - d1R + 5, 3.5, 0.8, '#c4161c', '#c4161c');
         d.text('1', d1Cx - d1R + 4.0, d1Cy - d1R + 3.5, { size: 7, bold: true, color: '#ffffff' });
-        d.text('DETAIL 1 — RAILS (1:2)', d1Cx - 18, d1Cy - d1R - 4.8, { size: 6.8, bold: true, color: '#111111' });
+        d.text(isSingleLayer ? 'DETAIL 1 — BOVENBLAD RAILS (1:2)' : 'DETAIL 1 — RAILS (1:2)', d1Cx - (isSingleLayer ? 25 : 18), d1Cy - d1R - 4.8, { size: 6.8, bold: true, color: '#111111' });
 
         const d1X = d1Cx - 16;
-        const d1Y = d1Cy - (shelfT * DS) / 2;
+        const d1Y = d1Cy - (shelfT * DS) / 2 - (isSingleLayer ? 4 : 0);
         const d1W = 46 * DS;
         const d1H = shelfT * DS;
 
@@ -742,13 +743,23 @@
         d.rect(d1X, d1Y, d1W, d1H, 0.8, '#111111', '#f3f3f3');
         d.hatchRect(d1X, d1Y, d1W, d1H, 2.0);
 
-        // Bovenste laag: 2× 12×6×1.5 alu U-profiel (2mm verzonken -> 4mm uitsteek, 5mm plaat ertussen!)
-        for (const ux of [10, 27]) {
-            d.rect(d1X + ux * DS, d1Y - 4 * DS, 12 * DS, 6 * DS, 0.55, '#111111', '#cfd4d8');
-            d.rect(d1X + (ux + 1.5) * DS, d1Y - 4 * DS, 9 * DS, 4.5 * DS, 0.4, '#111111', '#ffffff');
-            d.rect(d1X + (ux + 2) * DS, d1Y - 22 * DS, 8 * DS, 22.5 * DS, 0.7, '#111111', ux === 10 ? '#eaeaea' : '#dcdcdc');
+        if (isSingleLayer) {
+            // Bij 1 laag: bovenkant is het vlakke bovenblad (+ evt. 8mm HPL oplegblad)
+            if (hasTopOverlay) {
+                d.rect(d1X, d1Y - 8 * DS, d1W, 8 * DS, 0.7, '#111111', '#dcdcdc');
+                d.dimV(d1Y - 8 * DS, d1Y, d1X - 3.5, d1X, '8', true);
+            }
+        } else {
+            // Bij >=2 lagen: bovenste laag op tussenschijf -> 2× 12×6×1.5 alu U-profiel (2mm verzonken -> 4mm uitsteek)
+            for (const ux of [10, 27]) {
+                d.rect(d1X + ux * DS, d1Y - 4 * DS, 12 * DS, 6 * DS, 0.55, '#111111', '#cfd4d8');
+                d.rect(d1X + (ux + 1.5) * DS, d1Y - 4 * DS, 9 * DS, 4.5 * DS, 0.4, '#111111', '#ffffff');
+                d.rect(d1X + (ux + 2) * DS, d1Y - 22 * DS, 8 * DS, 22.5 * DS, 0.7, '#111111', ux === 10 ? '#eaeaea' : '#dcdcdc');
+            }
+            d.dimV(d1Y - 4 * DS, d1Y, d1X - 3.5, d1X, '4', true);
         }
-        // Onderste laag: 2× 12×10×1.5 alu U-profiel (6mm verzonken -> 4mm uitsteek)
+
+        // Onderkant schijf (altijd aanwezig): 2× 12×10×1.5 alu U-profiel (6mm verzonken -> 4mm uitsteek) + 8mm panelen
         for (const ux of [10, 27]) {
             d.rect(d1X + ux * DS, d1Y + (shelfT - 6) * DS, 12 * DS, 10 * DS, 0.55, '#111111', '#cfd4d8');
             d.rect(d1X + (ux + 1.5) * DS, d1Y + (shelfT - 4.5) * DS, 9 * DS, 8.5 * DS, 0.4, '#111111', '#ffffff');
@@ -759,7 +770,6 @@
         d.dimH(d1X, d1X + 10 * DS, d1Y + d1H + 14, d1Y + d1H, '10', false);
         d.dimH(d1X + 22 * DS, d1X + 27 * DS, d1Y + d1H + 14, d1Y + d1H, '5', false);
         d.dimV(d1Y, d1Y + d1H, d1X + d1W + 3.5, d1X + d1W, String(shelfT), false);
-        d.dimV(d1Y - 4 * DS, d1Y, d1X - 3.5, d1X, '4', true);
         d.dimV(d1Y + d1H, d1Y + d1H + 4 * DS, d1X - 3.5, d1X, '4', true);
 
         // --- DETAIL 2 (1:2): 8mm Achterwand in 5mm CNC-groef op 12mm vanaf achterzijde ---
@@ -769,7 +779,7 @@
         d.text('DETAIL 2 — ACHTERWAND (1:2)', d2Cx - 22, d2Cy - d2R - 4.8, { size: 6.8, bold: true, color: '#111111' });
 
         const d2X = d2Cx - 12;
-        const d2Y = d2Cy - (shelfT * DS) / 2;
+        const d2Y = d2Cy - (shelfT * DS) / 2 - (isSingleLayer ? 4 : 0);
         const d2W = 38 * DS;
         const d2H = shelfT * DS;
 
@@ -777,16 +787,24 @@
         d.rect(d2X, d2Y, d2W, d2H, 0.8, '#111111', '#f3f3f3');
         d.hatchRect(d2X, d2Y, d2W, d2H, 2.0);
 
-        // 8.5×5mm groef boven & onder op 12mm vanaf achterrand
         const gStart = 17.5;
-        d.rect(d2X + gStart * DS, d2Y, 8.5 * DS, 5 * DS, 0.55, '#111111', '#ffffff');
+        if (isSingleLayer) {
+            // Bij 1 laag: geen achterwand bovenop het bovenblad (+ evt. 8mm HPL oplegblad)
+            if (hasTopOverlay) {
+                d.rect(d2X, d2Y - 8 * DS, d2W, 8 * DS, 0.7, '#111111', '#dcdcdc');
+            }
+        } else {
+            // Bij >=2 lagen: ook bovenop de tussenschijf de 8.5×5mm groef + 8mm achterwand
+            d.rect(d2X + gStart * DS, d2Y, 8.5 * DS, 5 * DS, 0.55, '#111111', '#ffffff');
+            d.rect(d2X + (gStart + 0.25) * DS, d2Y - 19 * DS, 8 * DS, 23.5 * DS, 0.7, '#111111', '#e6e4de');
+        }
+        // Onderkant schijf (altijd aanwezig): 8.5×5mm groef + 8mm warmwitte achterwand
         d.rect(d2X + gStart * DS, d2Y + (shelfT - 5) * DS, 8.5 * DS, 5 * DS, 0.55, '#111111', '#ffffff');
-        d.rect(d2X + (gStart + 0.25) * DS, d2Y - 19 * DS, 8 * DS, 23.5 * DS, 0.7, '#111111', '#e6e4de');
         d.rect(d2X + (gStart + 0.25) * DS, d2Y + (shelfT - 4.5) * DS, 8 * DS, 23.5 * DS, 0.7, '#111111', '#e6e4de');
 
         d.dimH(d2X + 26 * DS, d2X + d2W, d2Y + d2H + 12, d2Y + d2H, '12', false);
         d.dimH(d2X + gStart * DS, d2X + 26 * DS, d2Y + d2H + 12, d2Y + d2H, '8.5', false);
-        d.dimV(d2Y, d2Y + 5 * DS, d2X + d2W + 3.5, d2X + d2W, '5', false);
+        d.dimV(d2Y + (shelfT - 5) * DS, d2Y + d2H, d2X + d2W + 3.5, d2X + d2W, '5', false);
         d.dimV(d2Y, d2Y + d2H, d2X - 3.5, d2X, String(shelfT), true);
 
         // ============================================================
