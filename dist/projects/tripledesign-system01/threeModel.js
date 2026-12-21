@@ -2052,10 +2052,11 @@ function buildCabinet(model, includeHighlight = true) {
         }
     }
 
-    // 2. Bottom horizontal shelf (18mm)
+    // 2. Bottom continuous horizontal shelf (19mm) spanning full outer width
     let currentY = isFloating ? floatOffsetM : plinthHM;
     addFrameBoard(shelfWidthM, shelfTM, shelfDepthM, 0, currentY + shelfTM / 2, shelfZ, 'horizontal');
     currentY += shelfTM;
+    const sidePanelsStartY = currentY;
     if (hasAnySliding && (layers[0]?.modules || []).some((m) => m.type === 'sliding')) {
         addShelfRails(currentY, true);
     }
@@ -2181,28 +2182,34 @@ function buildCabinet(model, includeHighlight = true) {
             }
         });
 
-        // 18mm zij-afdekplaten links & rechts per laag, standaard in de frame-/schijfkleur (frame rondom)
-        if (renderedMods.length > 0) {
-            addFrameBoard(sidePanelT, layerHM, depthM, -widthM / 2 - sidePanelT / 2, panelY, 0, 'vertical');
-            addFrameBoard(sidePanelT, layerHM, depthM, widthM / 2 + sidePanelT / 2, panelY, 0, 'vertical');
-        }
-
         currentY += layerHM;
 
-        // Horizontal shelf above this layer
+        // Horizontal shelf above this layer:
+        // - Top board spans full outerWidth (shelfWidthM) over the continuous side panels
+        // - Intermediate shelves fit cleanly between the continuous side panels (widthM)
         if (hasShelfAbove) {
+            const isTopBoard = layerIndex === layers.length - 1;
             const layerHasSliding = (layer.modules || []).some((m) => m.type === 'sliding');
             const nextLayerHasSliding = (layers[layerIndex + 1]?.modules || []).some((m) => m.type === 'sliding');
             if (layerHasSliding) {
                 addShelfRails(currentY, false);
             }
-            addFrameBoard(shelfWidthM, shelfTM, shelfDepthM, 0, currentY + shelfTM / 2, shelfZ, 'horizontal');
+            const thisShelfW = isTopBoard ? shelfWidthM : widthM;
+            addFrameBoard(thisShelfW, shelfTM, shelfDepthM, 0, currentY + shelfTM / 2, shelfZ, 'horizontal');
             currentY += shelfTM;
             if (nextLayerHasSliding) {
                 addShelfRails(currentY, true);
             }
         }
     });
+
+    // 2 doorlopende 19mm zijwanden uit één stuk tussen onderblad en bovenblad (geen horizontale naden aan de zijkant!)
+    const sidePanelsTotalH = Math.max(0, (currentY - shelfTM) - sidePanelsStartY);
+    if (sidePanelsTotalH > 0.01) {
+        const sideMidY = sidePanelsStartY + sidePanelsTotalH / 2;
+        addFrameBoard(sidePanelT, sidePanelsTotalH, depthM, -widthM / 2 - sidePanelT / 2, sideMidY, 0, 'vertical');
+        addFrameBoard(sidePanelT, sidePanelsTotalH, depthM, widthM / 2 + sidePanelT / 2, sideMidY, 0, 'vertical');
+    }
 
     // Optioneel los 8mm HPL opleg-topblad (2-zijdig beplakt HPL op naturel MDF-kern, gelijk aan de 8mm frontjes)
     if (model.topPanel && model.topPanel.enabled && model.topPanel.hex) {

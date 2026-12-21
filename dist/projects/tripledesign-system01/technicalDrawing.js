@@ -177,27 +177,38 @@
             : `Valchromat ${shelfT}mm (${model.shelfColor?.name || 'crèmewit'})`;
 
         const rows = [];
-        // 1. Horizontale schijven
+        const layersTotalH = layers.reduce((s, l) => s + (Number(l.height) || 270), 0);
+        const sidePanelH = layersTotalH + Math.max(0, layers.length - 1) * shelfT;
+
+        // 1. Doorlopend boven- en onderblad + tussenschijven ertussen + 2 doorlopende zijwanden uit 1 stuk
         rows.push([
-            `${layers.length + 1}x`,
-            'Horizontale schijf (boven/tussen/onder)',
+            '2x',
+            'Boven- en onderblad (doorlopend)',
             `${outerW} × ${depthMm} × ${shelfT}`,
             frameMatName
         ]);
+        if (layers.length > 1) {
+            rows.push([
+                `${layers.length - 1}x`,
+                'Tussenschijf (tussen zijwanden)',
+                `${widthMm} × ${depthMm} × ${shelfT}`,
+                frameMatName
+            ]);
+        }
+        rows.push([
+            '2x',
+            'Zijwand (doorlopend uit 1 stuk)',
+            `${depthMm} × ${sidePanelH} × ${shelfT}`,
+            frameMatName
+        ]);
 
-        // 2. Zijwanden & tussenschotten per laaghoogte
+        // 2. Tussenschotten & achterwanden per laaghoogte
         const heightCounts = new Map();
         layers.forEach((l) => {
             const h = Number(l.height) || 270;
             heightCounts.set(h, (heightCounts.get(h) || 0) + 1);
         });
         for (const [h, cnt] of heightCounts.entries()) {
-            rows.push([
-                `${cnt * 2}x`,
-                `Zijwand laag H${h}`,
-                `${depthMm} × ${h} × ${shelfT}`,
-                frameMatName
-            ]);
             if (bays > 1) {
                 rows.push([
                     `${cnt * (bays - 1)}x`,
@@ -403,19 +414,16 @@
             d.text('wandmontage (hangend)', fx + drawW / 2 - 14, fyBot + 5.2, { size: 5.5, color: '#666666' });
         }
 
-        // Onderste 19mm schijf
+        // Onderste doorlopende 19mm schijf (volle buitenbreedte)
         d.rect(fx, fyBot - (curYmm + shelfT) * S, drawW, shelfT * S, 0.7, '#111111', '#e8e8e8');
         curYmm += shelfT;
+        const frontSideStartMm = curYmm;
 
-        // Lagen van onder naar boven
+        // Lagen van onder naar boven (tussenschijven vallen tussen de 2 doorlopende zijwanden)
         layers.forEach((layer, li) => {
             const lh = Number(layer.height) || 270;
             const yLayerTop = fyBot - (curYmm + lh) * S;
             const yLayerBot = fyBot - curYmm * S;
-
-            // Zijwanden (19mm links & rechts)
-            d.rect(fx, yLayerTop, shelfT * S, lh * S, 0.7, '#111111', '#e8e8e8');
-            d.rect(fx + (outerW - shelfT) * S, yLayerTop, shelfT * S, lh * S, 0.7, '#111111', '#e8e8e8');
 
             // Gestippelde verticale tussenschotten (19mm op vakstramien)
             for (let b = 1; b < bays; b++) {
@@ -451,8 +459,17 @@
 
             curYmm += lh;
 
-            // Bovenliggende 19mm schijf
-            d.rect(fx, fyBot - (curYmm + shelfT) * S, drawW, shelfT * S, 0.7, '#111111', '#e8e8e8');
+            // Bovenliggende 19mm schijf: bovenblad doorlopend (drawW), tussenschijven tussen zijwanden (widthMm * S)
+            const isTopBoard = li === layers.length - 1;
+            if (isTopBoard) {
+                // Teken eerst de 2 doorlopende zijwanden uit 1 stuk van onderblad tot bovenblad
+                const sideH = curYmm - frontSideStartMm;
+                d.rect(fx, fyBot - curYmm * S, shelfT * S, sideH * S, 0.75, '#111111', '#e8e8e8');
+                d.rect(fx + (outerW - shelfT) * S, fyBot - curYmm * S, shelfT * S, sideH * S, 0.75, '#111111', '#e8e8e8');
+                d.rect(fx, fyBot - (curYmm + shelfT) * S, drawW, shelfT * S, 0.75, '#111111', '#e8e8e8');
+            } else {
+                d.rect(fx + shelfT * S, fyBot - (curYmm + shelfT) * S, widthMm * S, shelfT * S, 0.7, '#111111', '#e8e8e8');
+            }
             curYmm += shelfT;
         });
 
@@ -607,20 +624,18 @@
             drawSideBase(zx, zyBot, false);
             zCurY += baseH;
         }
-        // Onderste 19mm schijf (buitenaanzicht)
+        // Onderste 19mm schijf (doorlopend)
         d.rect(zx, zyBot - (zCurY + shelfT) * S, drawD, shelfT * S, 0.7, '#111111', '#e8e8e8');
         zCurY += shelfT;
 
-        layers.forEach((layer) => {
-            const lh = Number(layer.height) || 270;
-            const yTop = zyBot - (zCurY + lh) * S;
-            // Dichte 19mm zijwand
-            d.rect(zx, yTop, drawD, lh * S, 0.7, '#111111', '#f7f7f7');
-            zCurY += lh;
-            // Bovenliggende 19mm schijf
-            d.rect(zx, zyBot - (zCurY + shelfT) * S, drawD, shelfT * S, 0.7, '#111111', '#e8e8e8');
-            zCurY += shelfT;
-        });
+        // Één doorlopende naadloze 19mm zijwand tussen onder- en bovenblad
+        const zSideH = layers.reduce((s, l) => s + (Number(l.height) || 270), 0) + Math.max(0, layers.length - 1) * shelfT;
+        d.rect(zx, zyBot - (zCurY + zSideH) * S, drawD, zSideH * S, 0.7, '#111111', '#f7f7f7');
+        zCurY += zSideH;
+
+        // Bovenste 19mm schijf (doorlopend)
+        d.rect(zx, zyBot - (zCurY + shelfT) * S, drawD, shelfT * S, 0.7, '#111111', '#e8e8e8');
+        zCurY += shelfT;
 
         if (hasTopOverlay) {
             d.rect(zx, zyBot - (zCurY + 8) * S, drawD, 8 * S, 0.65, '#111111', '#dcdcdc');
@@ -822,7 +837,7 @@
                 }
             },
             {
-                text: 'Productie-aantekeningen:\n• Bovenzijde schuiflaag (onderkant 19mm schijf): 2 losse CNC-groeven 12 × 6 mm (op 10 mm en 27 mm vanaf voorzijde, 5 mm zichtbare rompplaat ertussen) t.b.v. 2× alu U-profiel 12×10×1,5 mm -> steekt exact 4 mm uit.\n• Onderzijde schuiflaag (bovenkant 19mm schijf): 2 losse CNC-groeven 12 × 2 mm (op 10 mm en 27 mm vanaf voorzijde) t.b.v. 2× alu U-profiel 12×6×1,5 mm -> steekt exact 4 mm uit. Resterende massieve kern op tussenschijf = 11 mm.\n• Schuifpanelen: 8 mm tweezijdig HPL op MDF (binnenmaat U-profiel = 9 mm) met 1 centraal CNC-vingergat Ø 25 mm.',
+                text: 'Productie-aantekeningen:\n• Constructie romp: boven- en onderblad lopen door over de volle breedte; de 2 zijwanden lopen uit één stuk daartussen, en alle tussenschijven vallen tussen de zijwanden.\n• Railgroeven boven (onderkant schijf): 2× CNC-groef 12 × 6 mm (op 10 mm en 27 mm vanaf voorzijde, 5 mm zichtbare plaat ertussen) t.b.v. alu U-profiel 12×10×1,5 mm -> steekt 4 mm uit. Op tussenschijven doorlopend frezen; in het bovenblad blind stoppen 19 mm voor de zijkanten.\n• Railgroeven onder (bovenkant schijf): 2× CNC-groef 12 × 2 mm t.b.v. alu U-profiel 12×6×1,5 mm -> steekt 4 mm uit. Massieve kern tussenschijf = 11 mm.\n• Schuifpanelen: 8 mm tweezijdig HPL op MDF (binnenmaat U-profiel = 9 mm) met 1 centraal CNC-vingergat Ø 25 mm.',
                 fontSize: 7.5,
                 color: '#444444',
                 lineHeight: 1.35,
