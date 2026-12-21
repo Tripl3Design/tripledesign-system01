@@ -24,14 +24,15 @@ function pricing(model) {
     const shelfCount = layers.length + 1;
     totalPrice += shelfCount * (widthMm / 1000) * 45;
 
-    // Adaptieve vakken (max 600 mm overspanning) & schuifpanelen op maat
+    // Adaptieve vakken (max 600 mm overspanning) & standaard schuifpanelen (300 / 450 / 600 mm)
     const heightFactorMap = { 180: 0.8, 270: 1.0, 360: 1.25 };
+    const widthBaseMap = { 300: 85, 450: 105, 600: 125 };
     const typeSurchargeMap = { open: 0, sliding: 25, door: 45, drawer: 75 };
 
     for (const layer of layers) {
         const hFactor = heightFactorMap[Number(layer.height)] ?? 1.0;
         for (const mod of layer.modules || []) {
-            const wBase = Math.round(45 + (Number(mod.width) || 540) * (80 / 540));
+            const wBase = widthBaseMap[Number(mod.width)] ?? Math.round(45 + (Number(mod.width) || 450) * (80 / 600));
             const tExtra = typeSurchargeMap[mod.type] ?? 0;
             const extraDrawers =
                 mod.type === 'drawer'

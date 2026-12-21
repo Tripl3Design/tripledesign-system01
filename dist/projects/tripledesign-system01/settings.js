@@ -17,12 +17,14 @@ const MAX_CABINET_WIDTH = 2400;  // 240 cm
 const CABINET_WIDTH_STEP = 10;   // 1 cm = 10 mm
 const MAX_BAY_SPAN = 600;        // Constructieve max. vakbreedte voor 19mm planken
 
-// Elke laag gebruikt proportionele kwart-vak eenheden (bayCount * 4 totaal):
-// 2 = smal (0.50 × vak), 3 = middel (0.75 × vak), 4 = breed (1.00 × vak)
-const MODULE_UNITS = [2, 3, 4];
-const UNIT_STEP = 1;
-const MIN_UNIT = 2;
-const MAX_UNIT = 4;
+// Vaste standaard schuifpaneel-breedtes (fysieke zaagmaat in mm, op voorraad / restpartijen)
+// Op 2 sporen vangen de onderlinge overlappen elke centimeterbreedte van de kast op.
+const STANDARD_PANEL_WIDTHS = [300, 450, 600];
+const PANEL_STEP = 150;
+const MIN_PANEL_WIDTH = 300;
+const MAX_PANEL_WIDTH = 600;
+const MIN_SEAM_OVERLAP = 15;     // Min. overlap per naad (altijd lichtdicht)
+const MAX_SEAM_OVERLAP = 150;    // Max. overlap per naad (vingergaten vrij & rustig beeld)
 
 function getBayCount(totalWidthMm) {
     const w = Number(totalWidthMm) || 1620;
@@ -34,62 +36,52 @@ function getBayWidthMm(totalWidthMm) {
     return Math.round(w / getBayCount(w));
 }
 
-function getModuleUnitWidthsMm(totalWidthMm) {
-    const w = Number(totalWidthMm) || 1620;
-    const totalUnits = getBayCount(w) * 4;
-    return MODULE_UNITS.map((u) => ({
-        unit: u,
-        mm: Math.round((u / totalUnits) * w)
-    }));
+function normalizeToStandardPanelWidth(w) {
+    const n = Number(w) || 450;
+    if (n <= 375) return 300;
+    if (n <= 525) return 450;
+    return 600;
 }
 
-function unitsToExactMm(unitList, totalWidthMm) {
-    const totalUnits = unitList.reduce((s, u) => s + u, 0) || 1;
-    let prevMm = 0;
-    let cumUnits = 0;
-    return unitList.map((u, i) => {
-        cumUnits += u;
-        const nextMm = (i === unitList.length - 1)
-            ? totalWidthMm
-            : Math.round((cumUnits / totalUnits) * totalWidthMm);
-        const w = nextMm - prevMm;
-        prevMm = nextMm;
-        return w;
-    });
-}
-
-function getLayerModuleUnits(layer, totalWidthMm) {
-    const mods = layer?.modules || [];
-    const targetUnits = getBayCount(totalWidthMm) * 4;
-    if (!mods.length) return [];
-    const rawSum = mods.reduce((s, m) => s + (Number(m.width) || 0), 0) || totalWidthMm;
-    const units = mods.map((m) => {
-        const approx = Math.round(((Number(m.width) || 0) / rawSum) * targetUnits);
-        return Math.max(MIN_UNIT, Math.min(MAX_UNIT, approx));
-    });
-    let diff = targetUnits - units.reduce((s, u) => s + u, 0);
-    let guard = 0;
-    while (diff !== 0 && guard++ < 32) {
-        if (diff > 0) {
-            const idx = units.findIndex((u) => u < MAX_UNIT);
-            if (idx < 0) break;
-            units[idx] += 1;
-            diff -= 1;
-        } else {
-            const idx = units.findIndex((u) => u > MIN_UNIT);
-            if (idx < 0) break;
-            units[idx] -= 1;
-            diff += 1;
-        }
+function isStandardLayerValid(widths, totalWidthMm) {
+    const n = widths.length;
+    if (n < 2) return false;
+    const sum = widths.reduce((a, b) => a + b, 0);
+    const overlap = (sum - totalWidthMm) / (n - 1);
+    if (overlap < MIN_SEAM_OVERLAP - 0.1 || overlap > MAX_SEAM_OVERLAP + 0.1) return false;
+    // Panelen op hetzelfde spoor (i en i+2) mogen elkaar in gesloten stand nooit raken
+    for (let i = 1; i < n - 1; i++) {
+        if (widths[i] - 2 * overlap < 10) return false;
     }
-    return units;
+    return true;
 }
 
-function applyUnitsToLayer(layer, units, totalWidthMm) {
-    const widths = unitsToExactMm(units, totalWidthMm);
-    layer.modules.forEach((m, i) => {
-        m.width = widths[i];
-    });
+function getCandidateSymStandardPatterns(totalWidthMm) {
+    const results = [];
+    for (let n = 2; n <= 7; n++) {
+        const halfLen = Math.ceil(n / 2);
+        const half = [];
+        const recurse = (idx) => {
+            if (idx === halfLen) {
+                const full = [];
+                for (let i = 0; i < n; i++) full.push(half[Math.min(i, n - 1 - i)]);
+                if (isStandardLayerValid(full, totalWidthMm)) {
+                    const sum = full.reduce((a, b) => a + b, 0);
+                    const overlap = (sum - totalWidthMm) / (n - 1);
+                    const unique = new Set(full).size;
+                    results.push({ full, overlap, unique, n });
+                }
+                return;
+            }
+            for (const w of STANDARD_PANEL_WIDTHS) {
+                half.push(w);
+                recurse(idx + 1);
+                half.pop();
+            }
+        };
+        recurse(0);
+    }
+    return results;
 }
 
 function getBaseHeightMm(model) {
@@ -389,20 +381,30 @@ function switchCabinetFrontMaterial(model, newMatKey) {
     });
 }
 
-const UNIT_PATTERNS_BY_BAYS = {
-    2: [[4, 4], [2, 4, 2]],
-    3: [[4, 4, 4], [3, 3, 3, 3]],
-    4: [[4, 4, 4, 4], [3, 4, 2, 4, 3]]
-};
-
 function getSalesReadyWidths(totalWidthMm, layerIndex) {
     const w = Number(totalWidthMm) || 1620;
-    const bays = getBayCount(w);
-    const patterns = UNIT_PATTERNS_BY_BAYS[bays];
-    const units = patterns
-        ? patterns[layerIndex % patterns.length]
-        : Array(bays).fill(4);
-    return unitsToExactMm(units, w);
+    const cands = getCandidateSymStandardPatterns(w);
+    if (!cands.length) {
+        return Array(getBayCount(w)).fill(600);
+    }
+    const idealN = getBayCount(w);
+    // Rustigste compositie (dicht bij vakkenaantal, liefst gelijke brede standaardpanelen, overlap ~60mm)
+    const calmSorted = [...cands].sort((a, b) => {
+        const scoreA = Math.abs(a.n - idealN) * 42 + (a.unique - 1) * 16 + Math.abs(a.overlap - 65) * 0.5;
+        const scoreB = Math.abs(b.n - idealN) * 42 + (b.unique - 1) * 16 + Math.abs(b.overlap - 65) * 0.5;
+        return scoreA - scoreB;
+    });
+    const best1 = calmSorted[0].full;
+    if (layerIndex % 2 === 0) return best1;
+
+    // Tweede laag: subtiele afwisseling (bijv. 4×450 of 300+600+300) voor architectonische ritmiek
+    const altSorted = [...cands].sort((a, b) => {
+        const scoreA = Math.abs(a.n - (idealN + 1)) * 32 + Math.abs(a.overlap - 60) * 0.5 + (a.unique === 2 ? -6 : 0);
+        const scoreB = Math.abs(b.n - (idealN + 1)) * 32 + Math.abs(b.overlap - 60) * 0.5 + (b.unique === 2 ? -6 : 0);
+        return scoreA - scoreB;
+    });
+    const best2 = (altSorted.find((c) => c.full.join(',') !== best1.join(',')) || calmSorted[0]).full;
+    return best2;
 }
 
 function collectLayerColorPalette(layer, model) {
@@ -595,24 +597,15 @@ function generateSalesReadyLayerModules(totalWidthMm, layerHeightMm, layerIndex,
 
 function isLayerFullyReachable(layer, totalWidthMm) {
     const mods = layer?.modules || [];
-    let xStart = 0;
-    for (const mod of mods) {
-        const w = Number(mod.width) || 0;
-        const leftSpace = xStart;
-        const rightSpace = totalWidthMm - (xStart + w);
-        // 2mm tolerantie voor afronding op variabele centimeterbreedtes
-        if (Math.max(leftSpace, rightSpace) + 2 < w) {
-            return false;
-        }
-        xStart += w;
-    }
-    return true;
+    const widths = mods.map((m) => Number(m.width) || 0);
+    return isStandardLayerValid(widths, totalWidthMm);
 }
 
-function canResizeModuleReachably(layer, targetIndex, newUnit, model) {
+function canResizeModuleReachably(layer, targetIndex, newWidth, model) {
     if (getCabinetSystem(model) === 'door_drawer') return true;
     const cloneLayer = JSON.parse(JSON.stringify(layer));
-    resizeModuleInLayer(cloneLayer, targetIndex, newUnit, model);
+    const idx = resizeModuleInLayer(cloneLayer, targetIndex, newWidth, model);
+    if (idx < 0 || !cloneLayer.modules[idx] || Number(cloneLayer.modules[idx].width) !== Number(newWidth)) return false;
     return isLayerFullyReachable(cloneLayer, Number(model.width) || 1620);
 }
 
@@ -674,26 +667,31 @@ function autoLayoutCabinetForWidth(model) {
     ensureValidSelection(model);
 }
 
-// Past de kastbreedte per cm aan: behoudt bestaande paneelverdeling & kleuren zolang het aantal vakken gelijk blijft
+// Past de kastbreedte per cm aan met behoud van vaste standaardpanelen (300 / 450 / 600 mm).
+// Zolang de huidige standaardpanelen via overlap nog netjes passen, blijven ze 100% gelijk!
 function resizeCabinetWidth(model, newWidthMm) {
     const clamped = Math.max(MIN_CABINET_WIDTH, Math.min(MAX_CABINET_WIDTH, Math.round(newWidthMm / CABINET_WIDTH_STEP) * CABINET_WIDTH_STEP));
     const oldWidth = Number(model.width) || 1620;
     if (clamped === oldWidth) return false;
-    const oldBays = getBayCount(oldWidth);
-    const newBays = getBayCount(clamped);
     model.width = clamped;
 
-    if (oldBays === newBays) {
-        (model.layers || []).forEach((layer) => {
-            const units = getLayerModuleUnits(layer, oldWidth);
-            if (units.length === (layer.modules || []).length && units.length > 0) {
-                applyUnitsToLayer(layer, units, clamped);
-            }
-        });
-        enforceCabinetRules(model);
-    } else {
-        autoLayoutCabinetForWidth(model);
-    }
+    const sys = getCabinetSystem(model);
+    (model.layers || []).forEach((layer, layerIndex) => {
+        const mods = layer.modules || [];
+        // Normaliseer eventuele oudere paneelmaten naar 300 / 450 / 600
+        mods.forEach((m) => { m.width = normalizeToStandardPanelWidth(m.width); });
+        const widths = mods.map((m) => m.width);
+        if (isStandardLayerValid(widths, clamped)) {
+            return; // Bestaande standaardpanelen passen al perfect door iets meer/minder overlap!
+        }
+
+        // Probeer minimaal aan te passen met behoud van kleuren
+        const palette = collectLayerColorPalette(layer, model);
+        const layerH = Number(layer.height) || 270;
+        layer.modules = generateSalesReadyLayerModules(clamped, layerH, layerIndex, palette, sys);
+    });
+    enforceCabinetRules(model);
+    ensureValidSelection(model);
     return true;
 }
 
@@ -716,191 +714,164 @@ function createAutoModule(width, layer, model) {
     };
 }
 
-function resizeModuleInLayer(layer, targetIndex, newUnit, model) {
+function resizeModuleInLayer(layer, targetIndex, newWidth, model) {
     const mods = layer.modules;
     if (!mods || !mods[targetIndex]) return targetIndex;
     const totalW = Number(model.width) || 1620;
-    const units = getLayerModuleUnits(layer, totalW);
-    const oldUnit = units[targetIndex];
-    const targetUnit = Math.max(MIN_UNIT, Math.min(MAX_UNIT, Number(newUnit)));
-    const delta = targetUnit - oldUnit;
-    if (delta === 0) return targetIndex;
+    const targetW = normalizeToStandardPanelWidth(newWidth);
+    mods.forEach((m) => { m.width = normalizeToStandardPanelWidth(m.width); });
 
-    units[targetIndex] = targetUnit;
-
-    if (delta > 0) {
-        let need = delta;
-
-        // Pass 1: shrink neighbors down to MIN_UNIT
-        let changed = true;
-        while (need > 0 && changed) {
-            changed = false;
-            const neighbors = getNeighborIndices(mods.length, targetIndex);
-            for (const ni of neighbors) {
-                if (need <= 0) break;
-                if (units[ni] > MIN_UNIT) {
-                    units[ni] -= UNIT_STEP;
-                    need -= UNIT_STEP;
-                    changed = true;
-                }
-            }
-        }
-
-        // Pass 2: if still needed, remove nearest neighbor(s)
-        while (need > 0 && mods.length > 1) {
-            const neighbors = getNeighborIndices(mods.length, targetIndex);
-            const removeIdx = neighbors[0];
-            need -= units[removeIdx];
-            mods.splice(removeIdx, 1);
-            units.splice(removeIdx, 1);
-            if (removeIdx < targetIndex) {
-                targetIndex -= 1;
-            }
-        }
-
-        // If removing overshot (need < 0), give surplus back
-        let surplus = -need;
-        while (surplus > 0) {
-            const neighbors = getNeighborIndices(mods.length, targetIndex);
-            let grown = false;
-            for (const ni of neighbors) {
-                if (surplus <= 0) break;
-                if (units[ni] < MAX_UNIT) {
-                    units[ni] += UNIT_STEP;
-                    surplus -= UNIT_STEP;
-                    grown = true;
-                }
-            }
-            if (!grown) {
-                if (surplus < MIN_UNIT && neighbors.length > 0 && units[neighbors[0]] > MIN_UNIT) {
-                    units[neighbors[0]] -= UNIT_STEP;
-                    surplus += UNIT_STEP;
-                }
-                const addU = Math.min(MAX_UNIT, Math.max(MIN_UNIT, surplus));
-                mods.splice(targetIndex + 1, 0, createAutoModule(0, layer, model));
-                units.splice(targetIndex + 1, 0, addU);
-                surplus -= addU;
-            }
-        }
-    } else {
-        let freed = -delta;
-
-        let changed = true;
-        while (freed > 0 && changed) {
-            changed = false;
-            const neighbors = getNeighborIndices(mods.length, targetIndex);
-            for (const ni of neighbors) {
-                if (freed <= 0) break;
-                if (units[ni] < MAX_UNIT) {
-                    units[ni] += UNIT_STEP;
-                    freed -= UNIT_STEP;
-                    changed = true;
-                }
-            }
-        }
-
-        if (freed > 0 && freed < MIN_UNIT) {
-            const neighbors = getNeighborIndices(mods.length, targetIndex);
-            const donor = neighbors.find((ni) => units[ni] > MIN_UNIT);
-            if (donor !== undefined) {
-                units[donor] -= UNIT_STEP;
-                freed += UNIT_STEP;
-            }
-        }
-
-        while (freed >= MIN_UNIT) {
-            const insertU = freed >= 4 ? 4 : freed >= 3 ? 3 : 2;
-            mods.splice(targetIndex + 1, 0, createAutoModule(0, layer, model));
-            units.splice(targetIndex + 1, 0, insertU);
-            freed -= insertU;
-        }
+    mods[targetIndex].width = targetW;
+    const getWidths = () => mods.map((m) => m.width);
+    if (isStandardLayerValid(getWidths(), totalW)) {
+        return targetIndex;
     }
 
-    applyUnitsToLayer(layer, units, totalW);
+    // Check of we te kort of te lang zijn op basis van overlap
+    const getOverlap = () => {
+        const sum = mods.reduce((s, m) => s + m.width, 0);
+        return mods.length > 1 ? (sum - totalW) / (mods.length - 1) : -999;
+    };
+
+    // Stap 1: pas buurpanelen aan in stappen van 150 mm (300 <-> 450 <-> 600)
+    let guard = 0;
+    while (!isStandardLayerValid(getWidths(), totalW) && guard++ < 16) {
+        const ov = getOverlap();
+        const neighbors = getNeighborIndices(mods.length, targetIndex);
+        let changed = false;
+
+        if (ov < MIN_SEAM_OVERLAP) {
+            // Te kort -> vergroot dichtstbijzijnde buurpaneel
+            for (const ni of neighbors) {
+                if (mods[ni].width < MAX_PANEL_WIDTH) {
+                    mods[ni].width += PANEL_STEP;
+                    changed = true;
+                    break;
+                }
+            }
+            if (!changed) {
+                // Voeg een standaardpaneel van 300 mm toe
+                mods.splice(targetIndex + 1, 0, createAutoModule(MIN_PANEL_WIDTH, layer, model));
+                changed = true;
+            }
+        } else {
+            // Te veel overlap -> verklein dichtstbijzijnde buurpaneel
+            for (const ni of neighbors) {
+                if (mods[ni].width > MIN_PANEL_WIDTH) {
+                    mods[ni].width -= PANEL_STEP;
+                    changed = true;
+                    break;
+                }
+            }
+            if (!changed && mods.length > 2) {
+                const removeIdx = neighbors[0];
+                mods.splice(removeIdx, 1);
+                if (removeIdx < targetIndex) targetIndex -= 1;
+                changed = true;
+            }
+        }
+        if (!changed) break;
+    }
+
     return targetIndex;
 }
 
 function canDeleteModuleInLayer(layer, deleteIndex, model) {
     const mods = layer?.modules || [];
-    if (mods.length <= 1 || !mods[deleteIndex]) return false;
-    const totalW = Number(model?.width) || getLayerUsedWidth(layer) || 1620;
-    const units = getLayerModuleUnits(layer, totalW);
-    const removedU = units[deleteIndex];
-    const growCapacity = units.reduce((sum, u, idx) => (idx === deleteIndex ? sum : sum + (MAX_UNIT - u)), 0);
-    return growCapacity >= removedU;
+    if (mods.length <= 2 || !mods[deleteIndex]) return false;
+    const totalW = Number(model?.width) || 1620;
+    const clone = JSON.parse(JSON.stringify(layer));
+    return deleteModuleInLayer(clone, deleteIndex, { width: totalW });
 }
 
 function deleteModuleInLayer(layer, deleteIndex, model) {
-    if (!canDeleteModuleInLayer(layer, deleteIndex, model)) return false;
-    const totalW = Number(model?.width) || getLayerUsedWidth(layer) || 1620;
-    const mods = layer.modules;
-    const units = getLayerModuleUnits(layer, totalW);
-    let freed = units[deleteIndex];
+    const mods = layer?.modules || [];
+    if (mods.length <= 2 || !mods[deleteIndex]) return false;
+    const totalW = Number(model?.width) || 1620;
+    mods.forEach((m) => { m.width = normalizeToStandardPanelWidth(m.width); });
     mods.splice(deleteIndex, 1);
-    units.splice(deleteIndex, 1);
 
     const anchor = Math.min(deleteIndex, mods.length - 1);
-    let changed = true;
-    while (freed > 0 && changed) {
-        changed = false;
+    const getWidths = () => mods.map((m) => m.width);
+    let guard = 0;
+    while (!isStandardLayerValid(getWidths(), totalW) && guard++ < 16) {
+        const sum = mods.reduce((s, m) => s + m.width, 0);
+        const ov = (sum - totalW) / (mods.length - 1);
         const order = [anchor, ...getNeighborIndices(mods.length, anchor)];
-        for (const ni of order) {
-            if (freed <= 0) break;
-            if (units[ni] < MAX_UNIT) {
-                units[ni] += UNIT_STEP;
-                freed -= UNIT_STEP;
-                changed = true;
+        let changed = false;
+        if (ov < MIN_SEAM_OVERLAP) {
+            for (const ni of order) {
+                if (mods[ni].width < MAX_PANEL_WIDTH) {
+                    mods[ni].width += PANEL_STEP;
+                    changed = true;
+                    break;
+                }
+            }
+        } else {
+            for (const ni of order) {
+                if (mods[ni].width > MIN_PANEL_WIDTH) {
+                    mods[ni].width -= PANEL_STEP;
+                    changed = true;
+                    break;
+                }
             }
         }
+        if (!changed) break;
     }
-    applyUnitsToLayer(layer, units, totalW);
-    return true;
+    return isStandardLayerValid(getWidths(), totalW);
 }
 
 function canAddModuleInLayer(layer, model) {
     const mods = layer?.modules || [];
-    const totalW = Number(model?.width) || 1620;
-    const maxCount = getBayCount(totalW) * 2;
-    if (mods.length >= maxCount) return false;
-    const units = getLayerModuleUnits(layer, totalW);
-    if (units.some((u) => u >= MAX_UNIT)) return true;
-    const shrinkable = units.filter((u) => u >= MIN_UNIT + UNIT_STEP).length;
-    return shrinkable >= 2;
+    if (mods.length >= 7) return false;
+    const clone = JSON.parse(JSON.stringify(layer));
+    return addModuleInLayer(clone, model, 0) >= 0;
 }
 
 function addModuleInLayer(layer, model, preferredIndex = -1) {
-    const mods = layer.modules || [];
-    const totalW = Number(model.width) || 1620;
-    const maxCount = getBayCount(totalW) * 2;
-    if (mods.length >= maxCount) return -1;
-    const units = getLayerModuleUnits(layer, totalW);
+    const mods = layer?.modules || [];
+    if (mods.length >= 7) return -1;
+    const totalW = Number(model?.width) || 1620;
+    mods.forEach((m) => { m.width = normalizeToStandardPanelWidth(m.width); });
 
-    // Option 1: split the selected 4-unit module (or first 4-unit module) into 2 + 2
-    const idxMax = (preferredIndex >= 0 && units[preferredIndex] >= MAX_UNIT)
-        ? preferredIndex
-        : units.findIndex((u) => u >= MAX_UNIT);
-    if (idxMax >= 0) {
-        units[idxMax] -= MIN_UNIT;
-        const insertIdx = idxMax + 1;
-        mods.splice(insertIdx, 0, createAutoModule(0, layer, model));
-        units.splice(insertIdx, 0, MIN_UNIT);
-        applyUnitsToLayer(layer, units, totalW);
-        return insertIdx;
+    const anchor = (preferredIndex >= 0 && preferredIndex < mods.length) ? preferredIndex : 0;
+    const insertIdx = anchor + 1;
+
+    // Probeer een nieuw 300mm of 450mm standaardpaneel in te voegen en pas zonodig buren 1 stap aan
+    for (const candidateW of [300, 450]) {
+        const testMods = mods.map((m) => ({ ...m }));
+        testMods.splice(insertIdx, 0, createAutoModule(candidateW, layer, model));
+        const getWidths = () => testMods.map((m) => m.width);
+        let guard = 0;
+        while (!isStandardLayerValid(getWidths(), totalW) && guard++ < 16) {
+            const sum = testMods.reduce((s, m) => s + m.width, 0);
+            const ov = (sum - totalW) / (testMods.length - 1);
+            const order = [anchor, ...getNeighborIndices(testMods.length, anchor)].filter((i) => i !== insertIdx);
+            let changed = false;
+            if (ov > MAX_SEAM_OVERLAP || testMods.some((m, i) => i > 0 && i < testMods.length - 1 && m.width - 2 * ov < 10)) {
+                for (const ni of order) {
+                    if (testMods[ni].width > MIN_PANEL_WIDTH) {
+                        testMods[ni].width -= PANEL_STEP;
+                        changed = true;
+                        break;
+                    }
+                }
+            } else if (ov < MIN_SEAM_OVERLAP) {
+                for (const ni of order) {
+                    if (testMods[ni].width < MAX_PANEL_WIDTH) {
+                        testMods[ni].width += PANEL_STEP;
+                        changed = true;
+                        break;
+                    }
+                }
+            }
+            if (!changed) break;
+        }
+        if (isStandardLayerValid(getWidths(), totalW)) {
+            layer.modules = testMods;
+            return insertIdx;
+        }
     }
-
-    // Option 2: shrink two 3-unit modules by 1 each to make room for a 2-unit module
-    const idxMid = [];
-    units.forEach((u, i) => { if (u >= MIN_UNIT + UNIT_STEP) idxMid.push(i); });
-    if (idxMid.length >= 2) {
-        units[idxMid[0]] -= UNIT_STEP;
-        units[idxMid[1]] -= UNIT_STEP;
-        const insertIdx = idxMid[0] + 1;
-        mods.splice(insertIdx, 0, createAutoModule(0, layer, model));
-        units.splice(insertIdx, 0, MIN_UNIT);
-        applyUnitsToLayer(layer, units, totalW);
-        return insertIdx;
-    }
-
     return -1;
 }
 
@@ -1417,7 +1388,7 @@ function syncRadioButtonsVisibility() {
 }
 
 function updateFeaturedModel(model) {
-    import('/projects/tripledesign-system01/threeModel.js?v=20261221a')
+    import('/projects/tripledesign-system01/threeModel.js?v=20261221c')
         .then((main) => {
             const viewer = document.getElementById('modelviewer');
             if (!mainModule) {
@@ -1802,12 +1773,12 @@ function bindControlEvents(model) {
 
             document.querySelectorAll('.mod-width-btn').forEach((btn) => {
                 btn.addEventListener('click', () => {
-                    const newUnit = parseInt(btn.dataset.unit, 10);
-                    if (!newUnit || !canResizeModuleReachably(layer, SELECTED_MODULE.moduleIndex, newUnit, model)) return;
+                    const newW = parseInt(btn.dataset.width, 10);
+                    if (!newW || !canResizeModuleReachably(layer, SELECTED_MODULE.moduleIndex, newW, model)) return;
                     SELECTED_MODULE.moduleIndex = resizeModuleInLayer(
                         layer,
                         SELECTED_MODULE.moduleIndex,
-                        newUnit,
+                        newW,
                         model
                     );
                     refreshAll(model, 'romp');
@@ -2168,20 +2139,19 @@ function initSettings(model) {
         if (mod) {
             const canDeleteMod = canDeleteModuleInLayer(layer, SELECTED_MODULE.moduleIndex, model);
             const canAddMod = canAddModuleInLayer(layer, model);
-            const layerUnits = getLayerModuleUnits(layer, model.width);
-            const activeUnit = layerUnits[SELECTED_MODULE.moduleIndex] || 4;
+            const activeW = normalizeToStandardPanelWidth(mod.width);
 
-            const widthBtns = getModuleUnitWidthsMm(model.width).map(({ unit, mm }) => {
-                const active = activeUnit === unit;
-                const reachable = active || canResizeModuleReachably(layer, SELECTED_MODULE.moduleIndex, unit, model);
-                const titleAttr = reachable ? '' : ' title="Dit paneel kan op deze plek niet volledig openschuiven"';
+            const widthBtns = STANDARD_PANEL_WIDTHS.map((w) => {
+                const active = activeW === w;
+                const reachable = active || canResizeModuleReachably(layer, SELECTED_MODULE.moduleIndex, w, model);
+                const titleAttr = reachable ? '' : ' title="Past niet met de huidige kastbreedte"';
                 const btnClass = !reachable
                     ? 'btn-light text-muted'
                     : active
                         ? 'btn-dark'
                         : 'btn-outline-dark';
                 const disStyle = !reachable ? ' style="background-color: #e9ecef; color: #8c939a; border-color: #ced4da; opacity: 1;"' : '';
-                return `<button type="button" class="btn rounded-0 px-3 mod-width-btn ${btnClass}" data-unit="${unit}" data-width="${mm}"${disStyle} ${reachable ? '' : 'disabled'}${titleAttr}>${mm}</button>`;
+                return `<button type="button" class="btn rounded-0 px-3 mod-width-btn ${btnClass}" data-width="${w}"${disStyle} ${reachable ? '' : 'disabled'}${titleAttr}>${w}</button>`;
             }).join('');
 
             const selKey = `${SELECTED_MODULE.layerIndex}:${SELECTED_MODULE.moduleIndex}`;

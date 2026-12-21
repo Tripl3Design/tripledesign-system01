@@ -26,7 +26,7 @@
         "height": 360,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -36,7 +36,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -46,7 +46,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -61,7 +61,7 @@
         "height": 270,
         "modules": [
           {
-            "width": 405,
+            "width": 450,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -72,7 +72,7 @@
             }
           },
           {
-            "width": 405,
+            "width": 450,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -82,7 +82,7 @@
             }
           },
           {
-            "width": 405,
+            "width": 450,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -92,7 +92,7 @@
             }
           },
           {
-            "width": 405,
+            "width": 450,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -107,7 +107,7 @@
         "height": 180,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -117,7 +117,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -127,7 +127,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -166,7 +166,7 @@
         "height": 270,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -176,7 +176,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -186,7 +186,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -196,7 +196,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -211,7 +211,7 @@
         "height": 270,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -221,7 +221,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -231,7 +231,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -241,7 +241,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -280,7 +280,7 @@
         "height": 360,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -290,7 +290,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -301,7 +301,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -316,7 +316,7 @@
         "height": 270,
         "modules": [
           {
-            "width": 405,
+            "width": 450,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -326,7 +326,7 @@
             }
           },
           {
-            "width": 405,
+            "width": 450,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -337,7 +337,7 @@
             }
           },
           {
-            "width": 405,
+            "width": 450,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -347,7 +347,7 @@
             }
           },
           {
-            "width": 405,
+            "width": 450,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -362,7 +362,7 @@
         "height": 180,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -372,7 +372,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -382,7 +382,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -421,7 +421,7 @@
         "height": 360,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -431,7 +431,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -447,7 +447,7 @@
         "height": 360,
         "modules": [
           {
-            "width": 270,
+            "width": 300,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -457,7 +457,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -467,7 +467,7 @@
             }
           },
           {
-            "width": 270,
+            "width": 300,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -483,7 +483,7 @@
         "height": 270,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -493,7 +493,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -508,7 +508,7 @@
         "height": 180,
         "modules": [
           {
-            "width": 270,
+            "width": 300,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -518,7 +518,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -528,7 +528,7 @@
             }
           },
           {
-            "width": 270,
+            "width": 300,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -567,7 +567,7 @@
         "height": 270,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -577,7 +577,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -587,7 +587,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -597,7 +597,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -612,7 +612,7 @@
         "height": 180,
         "modules": [
           {
-            "width": 270,
+            "width": 300,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -622,7 +622,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -632,7 +632,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -643,7 +643,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -653,7 +653,7 @@
             }
           },
           {
-            "width": 270,
+            "width": 300,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -693,7 +693,7 @@
         "height": 360,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -703,7 +703,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -713,7 +713,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -728,7 +728,7 @@
         "height": 270,
         "modules": [
           {
-            "width": 405,
+            "width": 450,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -738,7 +738,7 @@
             }
           },
           {
-            "width": 405,
+            "width": 450,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -748,7 +748,7 @@
             }
           },
           {
-            "width": 405,
+            "width": 450,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -758,7 +758,7 @@
             }
           },
           {
-            "width": 405,
+            "width": 450,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -797,7 +797,7 @@
         "height": 360,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -807,7 +807,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -818,7 +818,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -828,7 +828,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -843,7 +843,7 @@
         "height": 270,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -853,7 +853,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -863,7 +863,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -874,7 +874,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -889,7 +889,7 @@
         "height": 180,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -900,7 +900,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -910,7 +910,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -920,7 +920,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -959,7 +959,7 @@
         "height": 360,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -969,7 +969,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -984,7 +984,7 @@
         "height": 270,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -994,7 +994,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -1009,7 +1009,7 @@
         "height": 270,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1019,7 +1019,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -1034,7 +1034,7 @@
         "height": 180,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1044,7 +1044,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -1084,7 +1084,7 @@
         "height": 270,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1094,7 +1094,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -1104,7 +1104,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1114,7 +1114,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -1129,7 +1129,7 @@
         "height": 270,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1139,7 +1139,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -1150,7 +1150,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1160,7 +1160,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -1199,7 +1199,7 @@
         "height": 270,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1209,7 +1209,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -1219,7 +1219,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1234,7 +1234,7 @@
         "height": 270,
         "modules": [
           {
-            "width": 270,
+            "width": 300,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1245,7 +1245,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -1255,7 +1255,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1265,7 +1265,7 @@
             }
           },
           {
-            "width": 270,
+            "width": 300,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -1280,7 +1280,7 @@
         "height": 180,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1290,7 +1290,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -1300,7 +1300,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1339,7 +1339,7 @@
         "height": 360,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1349,7 +1349,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -1359,7 +1359,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1374,7 +1374,7 @@
         "height": 270,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1384,7 +1384,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -1394,7 +1394,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1409,7 +1409,7 @@
         "height": 180,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1419,7 +1419,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -1429,7 +1429,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1468,7 +1468,7 @@
         "height": 360,
         "modules": [
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1478,7 +1478,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -1489,7 +1489,7 @@
             }
           },
           {
-            "width": 540,
+            "width": 600,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1504,7 +1504,7 @@
         "height": 270,
         "modules": [
           {
-            "width": 405,
+            "width": 450,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1514,7 +1514,7 @@
             }
           },
           {
-            "width": 405,
+            "width": 450,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -1524,7 +1524,7 @@
             }
           },
           {
-            "width": 405,
+            "width": 450,
             "type": "sliding",
             "rail": 0,
             "frontColor": {
@@ -1535,7 +1535,7 @@
             }
           },
           {
-            "width": 405,
+            "width": 450,
             "type": "sliding",
             "rail": 1,
             "frontColor": {

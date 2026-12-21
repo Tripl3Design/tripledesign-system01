@@ -920,7 +920,7 @@ function addRoundedBoxMesh(parent, w, h, d, x, y, z, material, radius = 0.0016, 
     return mesh;
 }
 
-function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex, moduleIndex, carcassMat, hasShelfBelow = true, hasShelfAbove = true, includeOverlays = true, leftNeighborColor = null, rightNeighborColor = null, cabinetWidthM = 1.5) {
+function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex, moduleIndex, carcassMat, hasShelfBelow = true, hasShelfAbove = true, includeOverlays = true, leftNeighborColor = null, rightNeighborColor = null, cabinetWidthM = 1.5, isOverlapMode = false) {
     const gap = 0.0015; // 1.5mm crisp seam between adjacent modules
     const w = mod.width / 1000 - gap * 2;
     const h = layerHeightMm / 1000;
@@ -1111,17 +1111,19 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
             d / 2 - 0.008  // Spoor 2 (voorste rail)
         ];
         const panelZ = railZs[railIdx] ?? railZs[0];
-        // Eén vaste productiemaat per rompbreedte (+20mm -> 320 / 470 / 620mm) voor 100% uitwisselbaarheid (links, midden en rechts identiek).
-        // Randpanelen liggen met hun buitenkant strak tegen het 18mm zijframe; binnenzijden overlappen elkaar 20–30mm vóór de 36mm tussenwand.
+        // In overlapMode gebruiken we de exacte fysieke standaard paneelbreedte (300 / 450 / 600 mm)
+        // zonder extra +20mm; de 2 sporen vangen het verschil op via gelijkmatig verdeelde overlap.
         const isLeftEdge = xStartM <= -cabinetWidthM / 2 + 0.002;
         const isRightEdge = (xStartM + mod.width / 1000) >= cabinetWidthM / 2 - 0.002;
-        const extraW = 0.020; // Altijd +20mm
+        const extraW = isOverlapMode ? 0 : 0.020;
         const panelW = mod.width / 1000 + extraW;
-        const panelOffsetX = isLeftEdge && !isRightEdge
-            ? extraW / 2
-            : isRightEdge && !isLeftEdge
-                ? -extraW / 2
-                : 0;
+        const panelOffsetX = isOverlapMode
+            ? 0
+            : (isLeftEdge && !isRightEdge
+                ? extraW / 2
+                : isRightEdge && !isLeftEdge
+                    ? -extraW / 2
+                    : 0);
         const panelH = h + 0.006; // Steekt 3mm in boven- en ondergroef
 
         const slideGroup = new THREE.Group();
@@ -1945,11 +1947,16 @@ function buildCabinet(model, includeHighlight = true) {
             }
         }
 
+        const isAllSlidingLayer = modules.length > 0 && modules.every((m) => m.type === 'sliding');
+        const sumModW = modules.reduce((s, m) => s + (Number(m.width) || 450), 0);
+        const isOverlapMode = isAllSlidingLayer && modules.length > 1 && sumModW > widthMm + 2;
+        const overlapPerSeamM = isOverlapMode ? ((sumModW - widthMm) / (modules.length - 1)) / 1000 : 0;
+
         let cursorX = -widthM / 2;
         modules.forEach((mod, moduleIndex) => {
-            const modW = Number(mod.width) || 405;
-            // Only render if it fits within cabinet width
-            if (cursorX + modW / 1000 <= widthM / 2 + 0.001) {
+            const modW = Number(mod.width) || 450;
+            const modWM = modW / 1000;
+            if (isOverlapMode || cursorX + modWM <= widthM / 2 + 0.001) {
                 const leftNeighbor = modules[moduleIndex - 1];
                 const rightNeighbor = modules[moduleIndex + 1];
                 const leftNeighborColor = leftNeighbor && leftNeighbor.type !== 'open' ? leftNeighbor.frontColor : null;
@@ -1969,11 +1976,12 @@ function buildCabinet(model, includeHighlight = true) {
                     includeHighlight,
                     leftNeighborColor,
                     rightNeighborColor,
-                    widthM
+                    widthM,
+                    isOverlapMode
                 );
                 group.add(modGroup);
                 renderedMods.push(mod);
-                cursorX += modW / 1000;
+                cursorX += isOverlapMode ? (modWM - overlapPerSeamM) : modWM;
             }
         });
 
