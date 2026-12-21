@@ -152,10 +152,12 @@ exports.sharePage = onRequest(
                 const snap = await getFirestore().collection("clientModels").doc(fsid).get();
                 if (snap.exists) {
                     const data = snap.data();
+                    const docBrand = data?.brand || "tripledesign";
+                    const docProduct = data?.product || "system01";
                     if (typeof data?.from === "string" && /^https?:\/\//i.test(data.from)) {
                         try {
                             const fromUrl = new URL(data.from);
-                            targetUrl = `${fromUrl.origin}${fromUrl.pathname}?fsid=${encodeURIComponent(fsid)}`;
+                            targetUrl = `${fromUrl.origin}${fromUrl.pathname}?brand=${encodeURIComponent(docBrand)}&product=${encodeURIComponent(docProduct)}&fsid=${encodeURIComponent(fsid)}`;
                         } catch { /* ignore invalid from URL */ }
                     }
                     const model = data?.model || {};

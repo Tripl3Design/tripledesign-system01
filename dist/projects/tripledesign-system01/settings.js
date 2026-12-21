@@ -1348,7 +1348,7 @@ async function buildShareableUrl(model, includeThumb = false) {
             const savePromise = window.addDoc(window.collection(window.db, 'clientModels'), payload);
             const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error('Firestore timeout')), 6000));
             const docRef = await Promise.race([savePromise, timeoutPromise]);
-            return `${hostUrl}?fsid=${encodeURIComponent(docRef.id)}`;
+            return `${hostUrl}?brand=${encodeURIComponent(brand)}&product=${encodeURIComponent(product)}&fsid=${encodeURIComponent(docRef.id)}`;
         }
     } catch (dbErr) {
         console.warn('Firestore save skipped during share, using inline link:', dbErr);
