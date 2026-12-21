@@ -4,7 +4,7 @@ let currentTotalPrice = "0";
 
 function getSystem01HeightMm(model) {
     const baseH = model.floating ? 0 : (model.baseType === 'low' ? 60 : 180);
-    const shelfT = Number(model.shelfThickness ?? 25);
+    const shelfT = Number(model.shelfThickness ?? 19);
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const layersH = layers.reduce((sum, l) => sum + (Number(l.height) || 270), 0);
     const shelfCount = layers.length + 1;
@@ -137,7 +137,7 @@ function flattenConfigForOrder(model) {
     const bayCount = Math.max(2, Math.ceil(widthMm / 600));
     const bayW = Math.round(widthMm / bayCount);
     const is3Ply = model.shelfColor?.finish === '3ply';
-    flatConfig['Frame'] = `${is3Ply ? '27 mm 3-laags vuren' : '25 mm Valchromat'} · incl. ${bayCount - 1} tussenschot(ten) per laag (${bayCount} vakken à ${bayW} mm) · ${model.shelfColor?.name || 'crèmewit'}`;
+    flatConfig['Frame'] = `${is3Ply ? '19 mm 3-laags vuren' : '19 mm Valchromat'} · incl. ${bayCount - 1} tussenschot(ten) per laag (${bayCount} vakken à ${bayW} mm) · ${model.shelfColor?.name || 'crèmewit'}`;
     if (model.topPanel?.enabled) {
         flatConfig['Bovenblad'] = `HPL ultra-mat toplaag · ${model.topPanel.name || 'gekozen kleur'}`;
     }

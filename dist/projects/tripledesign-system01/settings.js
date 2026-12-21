@@ -102,7 +102,7 @@ function getBaseHeightMm(model) {
 
 function getTotalCabinetHeightMm(model) {
     const baseH = getBaseHeightMm(model);
-    const shelfT = Number(model.shelfThickness ?? 25);
+    const shelfT = Number(model.shelfThickness ?? 19);
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const layersHeight = layers.reduce((sum, l) => sum + (Number(l.height) || 270), 0);
     const shelfCount = layers.length + 1;
@@ -1399,7 +1399,7 @@ function syncRadioButtonsVisibility() {
 }
 
 function updateFeaturedModel(model) {
-    import('/projects/tripledesign-system01/threeModel.js?v=20261221f')
+    import('/projects/tripledesign-system01/threeModel.js?v=20261221g')
         .then((main) => {
             const viewer = document.getElementById('modelviewer');
             if (!mainModule) {
@@ -2384,13 +2384,13 @@ function initSettings(model) {
         code: /*html*/ `
             <div class="pb-3">
                 <div class="mb-3">
-                    <div class="text-muted mb-2" style="font-size: 12px;">gekleurd mdf · valchromat (25 mm)</div>
+                    <div class="text-muted mb-2" style="font-size: 12px;">gekleurd mdf · valchromat (19 mm)</div>
                     <div class="d-flex flex-wrap gap-2">
                         ${mdfSwatchesHtml}
                     </div>
                 </div>
                 <div class="mb-3">
-                    <div class="text-muted mb-2" style="font-size: 12px;">3-laags vuren (27 mm)</div>
+                    <div class="text-muted mb-2" style="font-size: 12px;">3-laags vuren (19 mm)</div>
                     <div class="d-flex flex-wrap gap-2">
                         ${plySwatchesHtml}
                     </div>

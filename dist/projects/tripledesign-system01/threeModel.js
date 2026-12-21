@@ -1842,7 +1842,7 @@ function buildCabinet(model, includeHighlight = true) {
 
     const widthMm = Number(model.width) || 1500;
     const depthMm = Number(model.depth) || 385;
-    const shelfTmm = Number(model.shelfThickness) || 25;
+    const shelfTmm = Number(model.shelfThickness) || 19;
     const overhangMm = 0; // Strak gelijk met de buitenrand; bovenblad & schijven lopen door over de 18mm zijkanten heen
     const isFloating = !!model.floating;
     const isLowPlinth = !isFloating && model.baseType === 'low';
@@ -1865,7 +1865,7 @@ function buildCabinet(model, includeHighlight = true) {
     const widthM = widthMm / 1000;
     const depthM = depthMm / 1000;
     const shelfTM = shelfTmm / 1000;
-    const sidePanelT = shelfTM; // 25mm Valchromat / 3-laags vuren zijwanden
+    const sidePanelT = shelfTM; // 19mm Valchromat & 3-laags vuren zijwanden
     const outerWidthM = widthM + sidePanelT * 2;
     const overhangM = overhangMm / 1000;
     // Exact dezelfde plaatafmeting voor horizontale schijven in alle varianten (+2cm links en rechts, voorkant blijft strak gelijk)
@@ -2055,7 +2055,7 @@ function buildCabinet(model, includeHighlight = true) {
             const backInset = 0.012; // 12mm terugliggend vanaf de achterrand (ruimte voor wand/ophanging/kabels)
             const grooveDepth = 0.004; // 4mm groefdiepte in zijwanden & tussenschotten
             const railZoneD = 0.028;
-            const dividerT = shelfTM; // 25mm Valchromat / 3-laags vuren tussenschotten
+            const dividerT = shelfTM; // 19mm Valchromat & 3-laags vuren tussenschotten
             const dividerD = Math.max(0.05, depthM - railZoneD); // Loopt helemaal door tot aan de achterrand
             const dividerZ = -depthM / 2 + dividerD / 2;
             const backZ = -depthM / 2 + backInset + backT / 2;
