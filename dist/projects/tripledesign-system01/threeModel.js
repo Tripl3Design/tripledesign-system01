@@ -531,39 +531,179 @@ function applyWorldScaleBoxUVs(geo, tileSize = 0.13) {
     uv.needsUpdate = true;
 }
 
-function createShelfMaterial(shelfColor) {
-    const hex = (shelfColor?.hex || 'EFEFED').replace('#', '');
-    if (shelfColor?.finish === '3ply') {
-        return get3PlyPbrMaterialSet(hex);
+const birchPlyCache = new Map();
+
+function createBirchNaturalFaceTexture() {
+    const w = 512, h = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#e7d5b9';
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtiele, fijne Scandinavische berkennerf (rustig en gelijkmatig)
+    for (let y = 0; y < h; y += 2) {
+        const wave = Math.sin(y * 0.045) * 6 + Math.sin(y * 0.13) * 3;
+        const alpha = 0.03 + 0.03 * Math.sin(y * 0.09 + 0.7);
+        ctx.fillStyle = (y % 4 === 0) ? `rgba(176, 138, 92, ${alpha.toFixed(3)})` : `rgba(255, 246, 230, ${(alpha * 0.7).toFixed(3)})`;
+        ctx.fillRect(0, y, w, 2);
+        if (y % 14 === 0) {
+            ctx.strokeStyle = 'rgba(164, 124, 78, 0.09)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            for (let x = 0; x <= w; x += 16) {
+                const dy = Math.sin((x / w) * Math.PI * 2 + y * 0.03) * 2.2 + wave * 0.15;
+                if (x === 0) ctx.moveTo(x, y + dy);
+                else ctx.lineTo(x, y + dy);
+            }
+            ctx.stroke();
+        }
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = renderer?.capabilities?.getMaxAnisotropy ? Math.min(16, renderer.capabilities.getMaxAnisotropy()) : 8;
+    return tex;
+}
+
+function createBirchPlyEdgeTexture(vertical = false, topCoatHex = null) {
+    // 24mm berken multiplex = 17 dunne kruislings verlijmde berkenfineerlagen (+ optioneel 0.8mm gekleurde HPL toplaag)
+    const lengthPx = 512;
+    const thickPx = 136;
+    const w = vertical ? thickPx : lengthPx;
+    const h = vertical ? lengthPx : thickPx;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+
+    const numPlies = 17;
+    const hplPx = topCoatHex ? 5 : 0; // ~0.8mm HPL toplaag aan beide buitenzijden
+    const coreThick = thickPx - hplPx * 2;
+    const plyPx = coreThick / numPlies;
+
+    const lightPlies = ['#ebd9bc', '#e5d1b1', '#ecdcc2', '#e2cca9'];
+    const darkPlies = ['#cfa978', '#c8a06e', '#d5b284', '#c59c69'];
+
+    for (let i = 0; i < numPlies; i++) {
+        const isCross = i % 2 === 1;
+        const palette = isCross ? darkPlies : lightPlies;
+        const baseColor = palette[i % palette.length];
+        const pos = hplPx + i * plyPx;
+
+        ctx.fillStyle = baseColor;
+        if (vertical) {
+            ctx.fillRect(pos, 0, Math.ceil(plyPx) + 1, lengthPx);
+        } else {
+            ctx.fillRect(0, pos, lengthPx, Math.ceil(plyPx) + 1);
+        }
+
+        // Fijne houtnerf/poriën binnen elke fineerlaag
+        ctx.fillStyle = isCross ? 'rgba(115, 76, 38, 0.14)' : 'rgba(145, 106, 62, 0.08)';
+        for (let s = 0; s < lengthPx; s += 6) {
+            const jitter = ((s * 37 + i * 19) % 10) / 10;
+            if (jitter > 0.45) {
+                const segLen = 4 + ((s + i * 7) % 10);
+                if (vertical) {
+                    ctx.fillRect(pos + plyPx * 0.25, s, Math.max(1, plyPx * 0.5), segLen);
+                } else {
+                    ctx.fillRect(s, pos + plyPx * 0.25, segLen, Math.max(1, plyPx * 0.5));
+                }
+            }
+        }
+
+        // Subtiele donkere lijmlijn tussen de fineerlagen
+        if (i > 0) {
+            ctx.fillStyle = 'rgba(98, 66, 34, 0.36)';
+            if (vertical) {
+                ctx.fillRect(pos - 0.5, 0, 1.1, lengthPx);
+            } else {
+                ctx.fillRect(0, pos - 0.5, lengthPx, 1.1);
+            }
+        }
     }
 
-    const valTex = getValchromatPbrTextures();
-    const faceMat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color('#' + hex),
-        map: valTex.albedoMap,
-        bumpMap: valTex.bumpMap,
-        bumpScale: 0.0012,
-        roughnessMap: valTex.roughnessMap,
-        roughness: 0.98, // Multiplies roughnessMap (~0.78-0.82 matte pressed wood-fiber)
+    // Optionele gekleurde HPL/melamine toplaag (0.8mm) aan boven- en onderzijde van de 24mm plaat
+    if (topCoatHex) {
+        ctx.fillStyle = '#' + topCoatHex.replace('#', '');
+        if (vertical) {
+            ctx.fillRect(0, 0, hplPx, lengthPx);
+            ctx.fillRect(thickPx - hplPx, 0, hplPx, lengthPx);
+        } else {
+            ctx.fillRect(0, 0, lengthPx, hplPx);
+            ctx.fillRect(0, thickPx - hplPx, lengthPx, hplPx);
+        }
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = vertical ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+    tex.wrapT = vertical ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = renderer?.capabilities?.getMaxAnisotropy ? Math.min(16, renderer.capabilities.getMaxAnisotropy()) : 8;
+    return tex;
+}
+
+function getBirchPlyMaterialSet(shelfColor) {
+    const isNatural = shelfColor?.finish === 'birch-natural' || shelfColor?.finish === '3ply';
+    const hex = (shelfColor?.hex || (isNatural ? 'E6D4B8' : 'EFEFED')).replace('#', '').toUpperCase();
+    const cacheKey = `${isNatural ? 'natural' : 'hpl'}:${hex}`;
+    if (birchPlyCache.has(cacheKey)) return birchPlyCache.get(cacheKey);
+
+    let faceMat;
+    if (isNatural) {
+        const faceTex = createBirchNaturalFaceTexture();
+        faceMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color('#ffffff'),
+            map: faceTex,
+            roughness: 0.62,
+            metalness: 0.02,
+            envMapIntensity: 0.55
+        });
+    } else {
+        // Matte HPL/melamine toplaag op 24mm berken multiplex (strak & egaal, geen MDF-vezels)
+        faceMat = new THREE.MeshStandardMaterial({
+            color: new THREE.Color('#' + hex),
+            roughness: shelfColor?.roughness ?? 0.76,
+            metalness: 0.02,
+            envMapIntensity: 0.45
+        });
+    }
+
+    const edgeHMap = createBirchPlyEdgeTexture(false, isNatural ? null : hex);
+    const edgeVMap = createBirchPlyEdgeTexture(true, isNatural ? null : hex);
+
+    const edgeHMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#ffffff'),
+        map: edgeHMap,
+        roughness: 0.68,
+        metalness: 0.02,
+        envMapIntensity: 0.45
+    });
+    const edgeVMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#ffffff'),
+        map: edgeVMap,
+        roughness: 0.68,
         metalness: 0.02,
         envMapIntensity: 0.45
     });
 
-    if (shelfColor?.edgeHex && shelfColor.edgeHex.toUpperCase() !== hex.toUpperCase()) {
-        const edgeMat = new THREE.MeshStandardMaterial({
-            color: new THREE.Color('#' + shelfColor.edgeHex.replace('#', '')),
-            map: valTex.albedoMap,
-            bumpMap: valTex.bumpMap,
-            bumpScale: 0.0012,
-            roughnessMap: valTex.roughnessMap,
-            roughness: 0.95,
-            metalness: shelfColor?.edgeMetalness ?? 0.04,
-            envMapIntensity: 0.45
-        });
-        return [edgeMat, edgeMat, faceMat, faceMat, edgeMat, edgeMat];
-    }
+    const matSet = {
+        is3Ply: true,
+        faceMat,
+        edgeHMat,
+        edgeVMat,
+        horizontal: [edgeHMat, edgeHMat, faceMat, faceMat, edgeHMat, edgeHMat],
+        vertical: [faceMat, faceMat, edgeVMat, edgeVMat, edgeVMat, edgeVMat],
+        front: [edgeVMat, edgeVMat, edgeHMat, edgeHMat, faceMat, faceMat]
+    };
+    birchPlyCache.set(cacheKey, matSet);
+    return matSet;
+}
 
-    return faceMat;
+function createShelfMaterial(shelfColor) {
+    return getBirchPlyMaterialSet(shelfColor);
 }
 
 function createCarcassMaterial(carcassHex) {
@@ -1687,7 +1827,7 @@ function buildCabinet(model, includeHighlight = true) {
 
     const widthMm = Number(model.width) || 1500;
     const depthMm = Number(model.depth) || 385;
-    const shelfTmm = Number(model.shelfThickness) || 19;
+    const shelfTmm = Number(model.shelfThickness) || 24;
     const overhangMm = 0; // Strak gelijk met de buitenrand; bovenblad & schijven lopen door over de 18mm zijkanten heen
     const isFloating = !!model.floating;
     const isLowPlinth = !isFloating && model.baseType === 'low';
@@ -1710,7 +1850,7 @@ function buildCabinet(model, includeHighlight = true) {
     const widthM = widthMm / 1000;
     const depthM = depthMm / 1000;
     const shelfTM = shelfTmm / 1000;
-    const sidePanelT = 0.019; // 19mm zij-afdekplaten (standaard Valchromat & 3-laags vuren)
+    const sidePanelT = shelfTM; // 24mm berken multiplex zijwanden
     const outerWidthM = widthM + sidePanelT * 2;
     const overhangM = overhangMm / 1000;
     // Exact dezelfde plaatafmeting voor horizontale schijven in alle varianten (+2cm links en rechts, voorkant blijft strak gelijk)
@@ -1900,7 +2040,7 @@ function buildCabinet(model, includeHighlight = true) {
             const backInset = 0.012; // 12mm terugliggend vanaf de achterrand (ruimte voor wand/ophanging/kabels)
             const grooveDepth = 0.004; // 4mm groefdiepte in zijwanden & tussenschotten
             const railZoneD = 0.028;
-            const dividerT = 0.019;
+            const dividerT = shelfTM; // 24mm berken multiplex tussenschotten
             const dividerD = Math.max(0.05, depthM - railZoneD); // Loopt helemaal door tot aan de achterrand
             const dividerZ = -depthM / 2 + dividerD / 2;
             const backZ = -depthM / 2 + backInset + backT / 2;

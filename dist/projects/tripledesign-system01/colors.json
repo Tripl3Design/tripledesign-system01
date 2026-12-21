@@ -73,11 +73,11 @@
             "roughness": 0.8
         },
         {
-            "id": "3ply-naturel",
-            "name": "3-laags vuren",
-            "hex": "E3CFA8",
-            "roughness": 0.72,
-            "finish": "3ply"
+            "id": "berken-naturel",
+            "name": "berken naturel",
+            "hex": "E6D4B8",
+            "roughness": 0.62,
+            "finish": "birch-natural"
         }
     ],
     "fenix": [

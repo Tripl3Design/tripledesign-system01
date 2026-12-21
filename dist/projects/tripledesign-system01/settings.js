@@ -102,7 +102,7 @@ function getBaseHeightMm(model) {
 
 function getTotalCabinetHeightMm(model) {
     const baseH = getBaseHeightMm(model);
-    const shelfT = Number(model.shelfThickness ?? 19);
+    const shelfT = Number(model.shelfThickness ?? 24);
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const layersHeight = layers.reduce((sum, l) => sum + (Number(l.height) || 270), 0);
     const shelfCount = layers.length + 1;
@@ -1399,7 +1399,7 @@ function syncRadioButtonsVisibility() {
 }
 
 function updateFeaturedModel(model) {
-    import('/projects/tripledesign-system01/threeModel.js?v=20261221d')
+    import('/projects/tripledesign-system01/threeModel.js?v=20261221e')
         .then((main) => {
             const viewer = document.getElementById('modelviewer');
             if (!mainModule) {
@@ -2310,23 +2310,24 @@ function initSettings(model) {
         code: modCode
     };
 
-    // 4. Framekleur — helemaal onderaan
+    // 4. Framekleur — helemaal onderaan (24 mm berken multiplex: gekleurd HPL & naturel)
     const renderShelfSwatch = (c) => {
-        const active = model.shelfColor?.id === c.id;
-        const bgStyle = c.finish === '3ply'
-            ? `background: linear-gradient(180deg, #${c.hex} 0%, #${c.hex} 26%, #9b7e58 28%, #${c.hex} 31%, rgba(165,130,85,0.88) 50%, #${c.hex} 69%, #9b7e58 72%, #${c.hex} 74%, #${c.hex} 100%);`
+        const isNatural = c.finish === 'birch-natural' || c.finish === '3ply';
+        const active = model.shelfColor?.id === c.id || (isNatural && (model.shelfColor?.finish === '3ply' || model.shelfColor?.id === '3ply-naturel'));
+        const bgStyle = isNatural
+            ? `background: repeating-linear-gradient(180deg, #ebd9bc 0px, #ebd9bc 2px, #cfa978 3px, #ebd9bc 4px);`
             : `background-color: #${c.hex};`;
         return /*html*/ `
             <button type="button"
                 class="btn p-0 border-0 shelf-color-btn"
                 data-shelf-id="${c.id}"
-                title="${c.name}"
+                title="${c.name} (24 mm berken multiplex)"
                 style="width: 34px; height: 34px; border-radius: 50%; ${bgStyle} border: ${active ? '3px solid #111' : '1px solid #bbb'} !important; box-shadow: ${active ? '0 0 0 2px #fff inset' : 'none'};">
             </button>
         `;
     };
-    const mdfSwatchesHtml = (ALLCOLORS?.shelfColors || []).filter((c) => c.finish !== '3ply').map(renderShelfSwatch).join('');
-    const plySwatchesHtml = (ALLCOLORS?.shelfColors || []).filter((c) => c.finish === '3ply').map(renderShelfSwatch).join('');
+    const coloredBirchHtml = (ALLCOLORS?.shelfColors || []).filter((c) => c.finish !== 'birch-natural' && c.finish !== '3ply').map(renderShelfSwatch).join('');
+    const naturalBirchHtml = (ALLCOLORS?.shelfColors || []).filter((c) => c.finish === 'birch-natural' || c.finish === '3ply').map(renderShelfSwatch).join('');
 
     accordions.kast = {
         title: 'framekleur',
@@ -2336,18 +2337,18 @@ function initSettings(model) {
         code: /*html*/ `
             <div class="pb-3">
                 <div class="mb-3">
-                    <div class="text-muted mb-2" style="font-size: 12px;">gekleurd mdf (valchromat)</div>
+                    <div class="text-muted mb-2" style="font-size: 12px;">berken multiplex · gekleurd (24 mm)</div>
                     <div class="d-flex flex-wrap gap-2">
-                        ${mdfSwatchesHtml}
+                        ${coloredBirchHtml}
                     </div>
                 </div>
                 <div class="mb-3">
-                    <div class="text-muted mb-2" style="font-size: 12px;">3-laags vuren</div>
+                    <div class="text-muted mb-2" style="font-size: 12px;">berken multiplex · naturel (24 mm)</div>
                     <div class="d-flex flex-wrap gap-2">
-                        ${plySwatchesHtml}
+                        ${naturalBirchHtml}
                     </div>
                 </div>
-                <div class="text-muted" style="font-size: 12px;">gekozen: <strong class="text-dark">${(model.shelfColor?.name || 'crèmewit').toLowerCase()}</strong></div>
+                <div class="text-muted" style="font-size: 12px;">gekozen: <strong class="text-dark">${(model.shelfColor?.name || 'crèmewit').toLowerCase()}</strong> <span class="text-muted">· zichtbare multiplex rand</span></div>
             </div>
         `
     };

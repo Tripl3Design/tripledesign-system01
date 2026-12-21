@@ -4,7 +4,7 @@ let currentTotalPrice = "0";
 
 function getSystem01HeightMm(model) {
     const baseH = model.floating ? 0 : (model.baseType === 'low' ? 60 : 180);
-    const shelfT = Number(model.shelfThickness ?? 19);
+    const shelfT = Number(model.shelfThickness ?? 24);
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const layersH = layers.reduce((sum, l) => sum + (Number(l.height) || 270), 0);
     const shelfCount = layers.length + 1;
@@ -131,7 +131,7 @@ function flattenConfigForOrder(model) {
     const widthMm = Number(model.width) || 1620;
     const bayCount = Math.max(2, Math.ceil(widthMm / 600));
     const bayW = Math.round(widthMm / bayCount);
-    flatConfig['Frame (19 mm)'] = `Rondom incl. ${bayCount - 1} tussenschot(ten) per laag (${bayCount} vakken à ${bayW} mm) · ${model.shelfColor?.name || 'crèmewit'}`;
+    flatConfig['Frame (24 mm berken multiplex)'] = `Rondom incl. ${bayCount - 1} tussenschot(ten) per laag (${bayCount} vakken à ${bayW} mm) · ${model.shelfColor?.name || 'crèmewit'}`;
     flatConfig['Onderstel'] = model.floating
         ? 'Hangend (wandmontage)'
         : model.baseType === 'low'
