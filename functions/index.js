@@ -163,7 +163,7 @@ exports.sharePage = onRequest(
                     const model = data?.model || {};
                     const layers = Array.isArray(model.layers) ? model.layers : [];
                     const shelfT = Number(model.shelfThickness || 19);
-                    const plinth = model.floating ? 0 : (model.baseType === "high" ? 200 : 120);
+                    const plinth = model.floating ? 0 : (model.baseType === "low" ? 60 : 180);
                     const totalH = plinth + (layers.length + 1) * shelfT + layers.reduce((s, l) => s + (Number(l.height) || 270), 0);
                     const w = Number(model.width) || 1620;
                     const frame = model.shelfColor?.name || "valchromat";
@@ -199,6 +199,14 @@ exports.sharePage = onRequest(
   <meta name="twitter:title" content="${escapeHtml(title)}">
   <meta name="twitter:description" content="${escapeHtml(desc)}">
   <meta name="twitter:image" content="${escapeHtml(imgUrl)}">
+  <script type="application/ld+json">${JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Product",
+            name: title,
+            description: desc,
+            image: imgUrl,
+            url: targetUrl
+        })}</script>
   <meta http-equiv="refresh" content="0;url=${escapeHtml(targetUrl)}">
 </head>
 <body style="font-family:sans-serif;padding:24px;color:#222;">
