@@ -4,7 +4,7 @@ let currentTotalPrice = "0";
 
 function getSystem01HeightMm(model) {
     const baseH = model.floating ? 0 : (model.baseType === 'low' ? 60 : 180);
-    const shelfT = Number(model.shelfThickness ?? 24);
+    const shelfT = Number(model.shelfThickness ?? 25);
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const layersH = layers.reduce((sum, l) => sum + (Number(l.height) || 270), 0);
     const shelfCount = layers.length + 1;
@@ -20,9 +20,14 @@ function pricing(model) {
     // Onderstel / wandmontage basisprijs (100% CNC uit hetzelfde 19mm framemateriaal)
     totalPrice += model.floating ? 60 : (model.baseType === 'high' ? 95 : 85);
 
-    // Horizontale 12mm schijven (met of zonder tussenschijven): €45 per strekkende meter
+    // Horizontale schijven: €45 per strekkende meter
     const shelfCount = layers.length + 1;
     totalPrice += shelfCount * (widthMm / 1000) * 45;
+
+    // Optioneel slijtvast HPL bovenblad (+€95)
+    if (model.topPanel && model.topPanel.enabled) {
+        totalPrice += 95;
+    }
 
     // Adaptieve vakken (max 600 mm overspanning) & standaard schuifpanelen (300 / 450 / 600 mm)
     const heightFactorMap = { 180: 0.8, 270: 1.0, 360: 1.25 };
@@ -131,7 +136,11 @@ function flattenConfigForOrder(model) {
     const widthMm = Number(model.width) || 1620;
     const bayCount = Math.max(2, Math.ceil(widthMm / 600));
     const bayW = Math.round(widthMm / bayCount);
-    flatConfig['Frame (24 mm berken multiplex)'] = `Rondom incl. ${bayCount - 1} tussenschot(ten) per laag (${bayCount} vakken à ${bayW} mm) · ${model.shelfColor?.name || 'crèmewit'}`;
+    const is3Ply = model.shelfColor?.finish === '3ply';
+    flatConfig['Frame'] = `${is3Ply ? '27 mm 3-laags vuren' : '25 mm Valchromat'} · incl. ${bayCount - 1} tussenschot(ten) per laag (${bayCount} vakken à ${bayW} mm) · ${model.shelfColor?.name || 'crèmewit'}`;
+    if (model.topPanel?.enabled) {
+        flatConfig['Bovenblad'] = `HPL ultra-mat toplaag · ${model.topPanel.name || 'gekozen kleur'}`;
+    }
     flatConfig['Onderstel'] = model.floating
         ? 'Hangend (wandmontage)'
         : model.baseType === 'low'

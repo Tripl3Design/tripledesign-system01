@@ -703,7 +703,22 @@ function getBirchPlyMaterialSet(shelfColor) {
 }
 
 function createShelfMaterial(shelfColor) {
-    return getBirchPlyMaterialSet(shelfColor);
+    const hex = (shelfColor?.hex || 'EFEFED').replace('#', '');
+    if (shelfColor?.finish === '3ply') {
+        return get3PlyPbrMaterialSet(hex);
+    }
+
+    const valTex = getValchromatPbrTextures();
+    return new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#' + hex),
+        map: valTex.albedoMap,
+        bumpMap: valTex.bumpMap,
+        bumpScale: 0.0012,
+        roughnessMap: valTex.roughnessMap,
+        roughness: 0.98,
+        metalness: 0.02,
+        envMapIntensity: 0.45
+    });
 }
 
 function createCarcassMaterial(carcassHex) {
@@ -1827,7 +1842,7 @@ function buildCabinet(model, includeHighlight = true) {
 
     const widthMm = Number(model.width) || 1500;
     const depthMm = Number(model.depth) || 385;
-    const shelfTmm = Number(model.shelfThickness) || 24;
+    const shelfTmm = Number(model.shelfThickness) || 25;
     const overhangMm = 0; // Strak gelijk met de buitenrand; bovenblad & schijven lopen door over de 18mm zijkanten heen
     const isFloating = !!model.floating;
     const isLowPlinth = !isFloating && model.baseType === 'low';
@@ -1850,7 +1865,7 @@ function buildCabinet(model, includeHighlight = true) {
     const widthM = widthMm / 1000;
     const depthM = depthMm / 1000;
     const shelfTM = shelfTmm / 1000;
-    const sidePanelT = shelfTM; // 24mm berken multiplex zijwanden
+    const sidePanelT = shelfTM; // 25mm Valchromat / 3-laags vuren zijwanden
     const outerWidthM = widthM + sidePanelT * 2;
     const overhangM = overhangMm / 1000;
     // Exact dezelfde plaatafmeting voor horizontale schijven in alle varianten (+2cm links en rechts, voorkant blijft strak gelijk)
@@ -2040,7 +2055,7 @@ function buildCabinet(model, includeHighlight = true) {
             const backInset = 0.012; // 12mm terugliggend vanaf de achterrand (ruimte voor wand/ophanging/kabels)
             const grooveDepth = 0.004; // 4mm groefdiepte in zijwanden & tussenschotten
             const railZoneD = 0.028;
-            const dividerT = shelfTM; // 24mm berken multiplex tussenschotten
+            const dividerT = shelfTM; // 25mm Valchromat / 3-laags vuren tussenschotten
             const dividerD = Math.max(0.05, depthM - railZoneD); // Loopt helemaal door tot aan de achterrand
             const dividerZ = -depthM / 2 + dividerD / 2;
             const backZ = -depthM / 2 + backInset + backT / 2;
@@ -2144,6 +2159,24 @@ function buildCabinet(model, includeHighlight = true) {
             }
         }
     });
+
+    // Optionele slijtvaste HPL / FENIX toplaag op het bovenblad (1.4mm toplaag met zichtbare 25mm rand eronder)
+    if (model.topPanel && model.topPanel.enabled && model.topPanel.hex) {
+        const topSheetT = 0.0014;
+        const topHex = String(model.topPanel.hex).replace('#', '');
+        const topMat = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color('#' + topHex),
+            roughness: 0.78,
+            metalness: 0.01,
+            clearcoat: 0.04,
+            clearcoatRoughness: 0.65,
+            envMapIntensity: 0.55
+        });
+        const topSheetMesh = addBoxMesh(group, shelfWidthM - 0.0004, topSheetT, shelfDepthM - 0.0004, 0, currentY + topSheetT / 2, shelfZ, topMat);
+        topSheetMesh.castShadow = false;
+        topSheetMesh.receiveShadow = true;
+        currentY += topSheetT;
+    }
 
     // Minimalist 3D editorial styling (books, stoneware vases & organic branch on top + books inside carcasses)
     if (model.showStyling !== false) {

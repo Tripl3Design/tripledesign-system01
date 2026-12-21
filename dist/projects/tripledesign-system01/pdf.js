@@ -61,7 +61,8 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
                         [{ text: 'Breedte', fontSize: 10, bold: true }, { text: `${model.width} mm`, fontSize: 10 }],
                         [{ text: 'Totale hoogte', fontSize: 10, bold: true }, { text: `${totalH} mm`, fontSize: 10 }],
                         [{ text: 'Diepte', fontSize: 10, bold: true }, { text: `${model.depth} mm`, fontSize: 10 }],
-                        [{ text: 'Frame', fontSize: 10, bold: true }, { text: `Berken multiplex (${shelfT} mm, ${shelfCount} schijven + ${Math.max(2, Math.ceil((Number(model.width) || 1620) / 600))} vakken à ${Math.round((Number(model.width) || 1620) / Math.max(2, Math.ceil((Number(model.width) || 1620) / 600)))} mm) · ${model.shelfColor?.name || 'crèmewit'}`, fontSize: 10 }],
+                        [{ text: 'Frame', fontSize: 10, bold: true }, { text: `${model.shelfColor?.finish === '3ply' ? '3-laags vuren (27 mm' : `Valchromat (${shelfT} mm`}, ${shelfCount} schijven + ${Math.max(2, Math.ceil((Number(model.width) || 1620) / 600))} vakken à ${Math.round((Number(model.width) || 1620) / Math.max(2, Math.ceil((Number(model.width) || 1620) / 600)))} mm) · ${model.shelfColor?.name || 'crèmewit'}`, fontSize: 10 }],
+                        ...(model.topPanel?.enabled ? [[{ text: 'Bovenblad', fontSize: 10, bold: true }, { text: `HPL ultra-mat toplaag · ${model.topPanel.name || ''}`, fontSize: 10 }]] : []),
                         [{ text: 'Onderstel', fontSize: 10, bold: true }, { text: model.floating ? 'Hangend (wandmontage)' : model.baseType === 'low' ? 'Lage dichte plint in framemateriaal (60 mm)' : `Open 180 mm onderstel met boogpoten (${Math.max(2, Math.ceil((Number(model.width) || 1620) / 600)) + 1} dragers)`, fontSize: 10 }],
                         [{ text: 'Achterwand', fontSize: 10, bold: true }, { text: '8 mm warmwit (in groef)', fontSize: 10 }],
                         ...(() => {

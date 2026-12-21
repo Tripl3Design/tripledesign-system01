@@ -102,7 +102,7 @@ function getBaseHeightMm(model) {
 
 function getTotalCabinetHeightMm(model) {
     const baseH = getBaseHeightMm(model);
-    const shelfT = Number(model.shelfThickness ?? 24);
+    const shelfT = Number(model.shelfThickness ?? 25);
     const layers = Array.isArray(model.layers) ? model.layers : [];
     const layersHeight = layers.reduce((sum, l) => sum + (Number(l.height) || 270), 0);
     const shelfCount = layers.length + 1;
@@ -1399,7 +1399,7 @@ function syncRadioButtonsVisibility() {
 }
 
 function updateFeaturedModel(model) {
-    import('/projects/tripledesign-system01/threeModel.js?v=20261221e')
+    import('/projects/tripledesign-system01/threeModel.js?v=20261221f')
         .then((main) => {
             const viewer = document.getElementById('modelviewer');
             if (!mainModule) {
@@ -1498,7 +1498,9 @@ function updateControlPanel(model, selectedLayer, expandedLayer) {
     }
     const shelfText = document.getElementById('shelfColorText');
     if (shelfText) {
-        shelfText.innerHTML = (model.shelfColor?.name || 'crèmewit').toLowerCase();
+        const baseName = (model.shelfColor?.name || 'crèmewit').toLowerCase();
+        const topSuffix = model.topPanel?.enabled ? ` | hpl bovenblad` : '';
+        shelfText.innerHTML = `${baseName}${topSuffix}`;
     }
     const layersText = document.getElementById('layersSummaryText');
     if (layersText) {
@@ -1620,7 +1622,7 @@ function bindControlEvents(model) {
         });
     });
 
-    // 2. Shelf color swatches & divider shelves toggle
+    // 2. Shelf color swatches & optional HPL top panel
     document.querySelectorAll('.shelf-color-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
             const id = btn.dataset.shelfId;
@@ -1629,6 +1631,36 @@ function bindControlEvents(model) {
                 model.shelfColor = { ...found };
                 refreshAll(model, 'kast');
             }
+        });
+    });
+
+    document.querySelectorAll('.top-panel-toggle-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const enable = btn.dataset.topPanel === 'hpl';
+            if (enable) {
+                const fenixList = ALLCOLORS?.fenix || [];
+                const frameHex = (model.shelfColor?.hex || '').toUpperCase();
+                const matching = fenixList.find((c) => c.colorHex.toUpperCase() === frameHex) || fenixList[0];
+                model.topPanel = {
+                    enabled: true,
+                    hex: model.topPanel?.hex || matching?.colorHex || 'EFEFED',
+                    name: model.topPanel?.name || matching?.colorNameNL || matching?.colorName || 'bianco kos'
+                };
+            } else {
+                model.topPanel = { enabled: false };
+            }
+            refreshAll(model, 'kast');
+        });
+    });
+
+    document.querySelectorAll('.top-panel-color-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            model.topPanel = {
+                enabled: true,
+                hex: btn.dataset.hex,
+                name: btn.dataset.name
+            };
+            refreshAll(model, 'kast');
         });
     });
 
@@ -2310,24 +2342,39 @@ function initSettings(model) {
         code: modCode
     };
 
-    // 4. Framekleur — helemaal onderaan (24 mm berken multiplex: gekleurd HPL & naturel)
+    // 4. Framekleur & optioneel HPL bovenblad — helemaal onderaan
     const renderShelfSwatch = (c) => {
-        const isNatural = c.finish === 'birch-natural' || c.finish === '3ply';
-        const active = model.shelfColor?.id === c.id || (isNatural && (model.shelfColor?.finish === '3ply' || model.shelfColor?.id === '3ply-naturel'));
-        const bgStyle = isNatural
-            ? `background: repeating-linear-gradient(180deg, #ebd9bc 0px, #ebd9bc 2px, #cfa978 3px, #ebd9bc 4px);`
+        const active = model.shelfColor?.id === c.id;
+        const bgStyle = c.finish === '3ply'
+            ? `background: linear-gradient(180deg, #${c.hex} 0%, #${c.hex} 26%, #9b7e58 28%, #${c.hex} 31%, rgba(165,130,85,0.88) 50%, #${c.hex} 69%, #9b7e58 72%, #${c.hex} 74%, #${c.hex} 100%);`
             : `background-color: #${c.hex};`;
         return /*html*/ `
             <button type="button"
                 class="btn p-0 border-0 shelf-color-btn"
                 data-shelf-id="${c.id}"
-                title="${c.name} (24 mm berken multiplex)"
+                title="${c.name}"
                 style="width: 34px; height: 34px; border-radius: 50%; ${bgStyle} border: ${active ? '3px solid #111' : '1px solid #bbb'} !important; box-shadow: ${active ? '0 0 0 2px #fff inset' : 'none'};">
             </button>
         `;
     };
-    const coloredBirchHtml = (ALLCOLORS?.shelfColors || []).filter((c) => c.finish !== 'birch-natural' && c.finish !== '3ply').map(renderShelfSwatch).join('');
-    const naturalBirchHtml = (ALLCOLORS?.shelfColors || []).filter((c) => c.finish === 'birch-natural' || c.finish === '3ply').map(renderShelfSwatch).join('');
+    const mdfSwatchesHtml = (ALLCOLORS?.shelfColors || []).filter((c) => c.finish !== '3ply').map(renderShelfSwatch).join('');
+    const plySwatchesHtml = (ALLCOLORS?.shelfColors || []).filter((c) => c.finish === '3ply').map(renderShelfSwatch).join('');
+
+    const topPanelEnabled = Boolean(model.topPanel?.enabled);
+    const topPanelSwatchesHtml = topPanelEnabled
+        ? (ALLCOLORS?.fenix || []).map((c) => {
+            const active = (model.topPanel?.hex || '').toUpperCase() === c.colorHex.toUpperCase();
+            return /*html*/ `
+                <button type="button"
+                    class="btn p-0 border-0 top-panel-color-btn"
+                    data-hex="${c.colorHex}"
+                    data-name="${c.colorNameNL || c.colorName}"
+                    title="${c.colorNameNL || c.colorName} (HPL bovenblad)"
+                    style="width: 30px; height: 30px; border-radius: 50%; background-color: #${c.colorHex}; border: ${active ? '3px solid #111' : '1px solid #bbb'} !important; box-shadow: ${active ? '0 0 0 2px #fff inset' : 'none'};">
+                </button>
+            `;
+        }).join('')
+        : '';
 
     accordions.kast = {
         title: 'framekleur',
@@ -2337,18 +2384,31 @@ function initSettings(model) {
         code: /*html*/ `
             <div class="pb-3">
                 <div class="mb-3">
-                    <div class="text-muted mb-2" style="font-size: 12px;">berken multiplex · gekleurd (24 mm)</div>
+                    <div class="text-muted mb-2" style="font-size: 12px;">gekleurd mdf · valchromat (25 mm)</div>
                     <div class="d-flex flex-wrap gap-2">
-                        ${coloredBirchHtml}
+                        ${mdfSwatchesHtml}
                     </div>
                 </div>
                 <div class="mb-3">
-                    <div class="text-muted mb-2" style="font-size: 12px;">berken multiplex · naturel (24 mm)</div>
+                    <div class="text-muted mb-2" style="font-size: 12px;">3-laags vuren (27 mm)</div>
                     <div class="d-flex flex-wrap gap-2">
-                        ${naturalBirchHtml}
+                        ${plySwatchesHtml}
                     </div>
                 </div>
-                <div class="text-muted" style="font-size: 12px;">gekozen: <strong class="text-dark">${(model.shelfColor?.name || 'crèmewit').toLowerCase()}</strong> <span class="text-muted">· zichtbare multiplex rand</span></div>
+                <div class="pt-2 mt-2 border-top">
+                    <div class="text-muted mb-1" style="font-size: 12px;">bovenblad (kras- &amp; vochtbestendige toplaag)</div>
+                    <div class="btn-group btn-group-sm mb-2" role="group" aria-label="Bovenblad HPL">
+                        <button type="button" class="btn rounded-0 top-panel-toggle-btn ${!topPanelEnabled ? 'btn-dark' : 'btn-outline-dark'}" data-top-panel="none">standaard (frame)</button>
+                        <button type="button" class="btn rounded-0 top-panel-toggle-btn ${topPanelEnabled ? 'btn-dark' : 'btn-outline-dark'}" data-top-panel="hpl">hpl toplaag (+€95)</button>
+                    </div>
+                    ${topPanelEnabled ? `
+                    <div class="d-flex flex-wrap gap-2 mb-2">
+                        ${topPanelSwatchesHtml}
+                    </div>
+                    <div class="text-muted" style="font-size: 11px;">bovenblad: <strong class="text-dark">hpl ultra-mat · ${(model.topPanel?.name || '').toLowerCase()}</strong></div>
+                    ` : ''}
+                </div>
+                <div class="text-muted mt-2" style="font-size: 12px;">frame: <strong class="text-dark">${(model.shelfColor?.name || 'crèmewit').toLowerCase()}</strong></div>
             </div>
         `
     };
