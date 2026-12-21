@@ -1878,42 +1878,30 @@ function buildCabinet(model, includeHighlight = true) {
     });
 
     const addShelfRails = (ySurface, isTopFace) => {
-        // 2 losse geanodiseerde aluminium U-profielen (buitenmaat 12mm, wanddikte 1.5mm -> 9mm binnenmaat voor 8mm HPL)
-        // met een strakke zichtbare 5mm strook rompplaat ertussen (voorlip 10mm, spoor 1 hart 16mm, spoor 0 hart 33mm)
+        // Symmetrisch 4mm / 4mm railsysteem met 2 losse geanodiseerde aluminium U-profielen (12mm breed, 1.5mm wand):
+        // - Onder: 12×6×1.5mm (2mm ingefreesd -> 4mm zichtbaar uitstekend)
+        // - Boven: 12×10×1.5mm (6mm ingefreesd -> 4mm zichtbaar uitstekend)
+        // Resultaat: 11mm massieve kern in de 19mm schijf + 5mm zichtbare rompplaat tussen de 2 sporen
         const uWidth = 0.012;
         const wallT = 0.0015;
+        const visibleH = 0.004; // Exact 4mm symmetrische uitsteek boven én onder
         const trackCenters = [depthM / 2 - 0.033, depthM / 2 - 0.016];
+        const dir = isTopFace ? 1 : -1;
 
-        if (isTopFace) {
-            // Onderkant van de schuiflaag: 2 losse 12×6×1.5mm alu U-profielen (opbouw) met 5mm zichtbare plaat ertussen
-            const railH = 0.006;
-            const baseT = 0.0015;
-            for (const cz of trackCenters) {
-                const bottomBar = new THREE.Mesh(new THREE.BoxGeometry(widthM, baseT, uWidth), aluGrooveBaseMat);
-                bottomBar.position.set(0, ySurface + baseT / 2, cz);
-                bottomBar.receiveShadow = true;
-                group.add(bottomBar);
+        for (const cz of trackCenters) {
+            // Verzonken aluminium bodem/dak van het spoor (ligt net gelijk met het plaatoppervlak)
+            const grooveBase = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0008, uWidth - wallT * 2), aluGrooveBaseMat);
+            grooveBase.position.set(0, ySurface + dir * 0.0004, cz);
+            grooveBase.receiveShadow = true;
+            group.add(grooveBase);
 
-                for (const side of [-1, 1]) {
-                    const wall = new THREE.Mesh(new THREE.BoxGeometry(widthM, railH, wallT), aluTopRailMat);
-                    wall.position.set(0, ySurface + railH / 2, cz + side * (uWidth / 2 - wallT / 2));
-                    wall.castShadow = true;
-                    wall.receiveShadow = true;
-                    group.add(wall);
-                }
-            }
-        } else {
-            // Bovenkant van de schuiflaag: 2 losse vlak ingefreesde 12×10×1.5mm alu U-profielen met 5mm rompplaat ertussen
-            for (const cz of trackCenters) {
-                const topGroove = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0008, uWidth - wallT * 2), aluGrooveBaseMat);
-                topGroove.position.set(0, ySurface - 0.0004, cz);
-                group.add(topGroove);
-
-                for (const side of [-1, 1]) {
-                    const lip = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0010, wallT), aluTopRailMat);
-                    lip.position.set(0, ySurface - 0.0005, cz + side * (uWidth / 2 - wallT / 2));
-                    group.add(lip);
-                }
+            // 2 slanke 4mm uitstekende aluminium U-profiel wandjes per spoor
+            for (const side of [-1, 1]) {
+                const wall = new THREE.Mesh(new THREE.BoxGeometry(widthM, visibleH, wallT), aluTopRailMat);
+                wall.position.set(0, ySurface + dir * (visibleH / 2), cz + side * (uWidth / 2 - wallT / 2));
+                wall.castShadow = true;
+                wall.receiveShadow = true;
+                group.add(wall);
             }
         }
     };
