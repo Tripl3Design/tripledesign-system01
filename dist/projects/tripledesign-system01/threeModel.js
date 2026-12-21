@@ -1289,7 +1289,7 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
                 : isRightEdge && !isLeftEdge
                     ? -extraW / 2
                     : 0);
-        const panelH = h - 0.001; // Valt onder in de groef en schuift boven netjes binnen het aluminium opbouwprofiel
+        const panelH = h + 0.002; // Rust onderin in het 5mm aluminium opbouwprofiel en steekt boven in de ingefreesde 9mm groef
 
         const slideGroup = new THREE.Group();
 
@@ -1886,36 +1886,29 @@ function buildCabinet(model, includeHighlight = true) {
         const zCenter = (zFront + zBack) / 2;
 
         if (isTopFace) {
-            // Onderkant van de schuiflaag: ingefreesd geanodiseerd aluminium 2-sporen inbouwprofiel
-            const grooveBase = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0008, totalD - 0.0008), aluGrooveBaseMat);
-            grooveBase.position.set(0, ySurface + 0.0004, zCenter);
-            grooveBase.receiveShadow = true;
-            group.add(grooveBase);
+            // Onderkant van de schuiflaag: slank 5mm geanodiseerd aluminium 2-sporen opbouwprofiel (1mm bodem + 4mm kanaal)
+            const railH = 0.005;
+            const baseT = 0.0010;
 
-            const lipH = 0.0012;
-            for (const fz of [zFront, zMid, zBack]) {
-                const lip = new THREE.Mesh(new THREE.BoxGeometry(widthM, lipH, finT), aluTopRailMat);
-                lip.position.set(0, ySurface + lipH / 2, fz);
-                lip.receiveShadow = true;
-                group.add(lip);
-            }
-        } else {
-            // Bovenkant van de schuiflaag: slank geanodiseerd aluminium 2-sporen opbouwprofiel (7mm hoog)
-            const railH = 0.007;
-            const topFlangeT = 0.0012;
+            const bottomBar = new THREE.Mesh(new THREE.BoxGeometry(widthM, baseT, totalD), aluGrooveBaseMat);
+            bottomBar.position.set(0, ySurface + baseT / 2, zCenter);
+            bottomBar.receiveShadow = true;
+            group.add(bottomBar);
 
-            // Bovenflens strak tegen onderkant 19mm schijf
-            const topBar = new THREE.Mesh(new THREE.BoxGeometry(widthM, topFlangeT, totalD), aluTopRailMat);
-            topBar.position.set(0, ySurface - topFlangeT / 2, zCenter);
-            group.add(topBar);
-
-            // 3 slanke verticale geleideflenzen (voor, midden, achter) voor de 2 schuifsporen
             for (const fz of [zFront, zMid, zBack]) {
                 const fin = new THREE.Mesh(new THREE.BoxGeometry(widthM, railH, finT), aluTopRailMat);
-                fin.position.set(0, ySurface - railH / 2, fz);
+                fin.position.set(0, ySurface + railH / 2, fz);
                 fin.castShadow = true;
                 fin.receiveShadow = true;
                 group.add(fin);
+            }
+        } else {
+            // Bovenkant van de schuiflaag: vlak ingefreesde 2-sporen groef (9mm diep in onderkant 19mm schijf, onzichtbaar van voren)
+            const grooveZs = [depthM / 2 - 0.020, depthM / 2 - 0.008];
+            for (const gz of grooveZs) {
+                const groove = new THREE.Mesh(new THREE.BoxGeometry(widthM, 0.0008, 0.0085), aluGrooveBaseMat);
+                groove.position.set(0, ySurface - 0.0004, gz);
+                group.add(groove);
             }
         }
     };
