@@ -73,6 +73,18 @@
             canvas.push(obj);
         };
 
+        const polygon = (ptsMm, lw = 0.6, color = '#111111', fill = null) => {
+            const obj = {
+                type: 'polyline',
+                closePath: true,
+                points: ptsMm.map(([x, y]) => ({ x: x * MM, y: y * MM })),
+                lineWidth: lw,
+                lineColor: color
+            };
+            if (fill) obj.color = fill;
+            canvas.push(obj);
+        };
+
         const text = (str, x, y, opts = {}) => {
             texts.push({
                 text: String(str),
@@ -129,7 +141,7 @@
             }
         };
 
-        return { canvas, texts, line, rect, circle, text, dimH, dimV, hatchRect };
+        return { canvas, texts, line, rect, circle, polygon, text, dimH, dimV, hatchRect };
     }
 
     function computeLayerPanelPositions(modules, cabinetWidthMm) {
@@ -353,10 +365,10 @@
         // 3. VOORAANZICHT (linksboven, schaal 1:10)
         // ============================================================
         const fx = 36;
-        const fyTop = 29;
+        const fyTop = 36;
         const fyBot = fyTop + drawH;
 
-        d.text(`VOORAANZICHT  (schaal 1:${scaleDenom})`, fx, 15, { size: 8, bold: true });
+        d.text('VOORAANZICHT', fx, 13.5, { size: 8, bold: true });
 
         // Loop van onder naar boven:
         let curYmm = 0;
@@ -454,31 +466,82 @@
         d.dimH(fx, fx + drawW, fyTop - 13, fyTop, `${outerW} (buitenmaat)`, true);
         d.dimV(fyTop, fyBot, fx - 16, fx, `${totalH}`, true);
 
+        // Helper om de exacte taps toelopende CNC-boogpoot (180mm) of dichte 60mm plint te tekenen in zijaanzicht / doorsnede
+        const drawSideBase = (originX, baseBotY, showSectionRails) => {
+            if (isFloating || baseH <= 0) return;
+            const inset = 22;
+            const legD = depthMm - inset * 2;
+            const legH = baseH - 4; // 4mm steldopjes eronder
+            const xLeft = originX + inset * S;
+            const xRight = originX + (depthMm - inset) * S;
+            const yTop = baseBotY - baseH * S;
+            const yBot = baseBotY - 4 * S;
+
+            if (isLowPlinth) {
+                d.rect(xLeft, yTop, legD * S, legH * S, 0.65, '#111111', '#efefef');
+            } else {
+                // Exacte boogpoot-geometrie (gelijk aan threeModel.js createCutoutSlabLegGeometry):
+                // bovenbrug 48mm, voetbreedte 40mm, taps toelopende binnenbenen, binnenronding R=22mm
+                const bridgeH = 48;
+                const footW = 40;
+                const innerTopX = 72; // Start van taps toelopend been op hoogte yTop + bridgeH
+                const r = 22;
+                const pts = [];
+                const px = (mm) => xLeft + mm * S;
+                const py = (mm) => yTop + mm * S;
+
+                // Buitencontour (linksboven -> rechtsboven -> rechtsonder -> rechtervoet -> boog -> linkervoet -> linksonder)
+                pts.push([px(0), py(0)]);
+                pts.push([px(legD), py(0)]);
+                pts.push([px(legD), py(legH)]);
+                pts.push([px(legD - footW), py(legH)]);
+                // Rechter binnenhoek met ronding (kwartcirkel van onder-rechts naar boven-links onder de brug)
+                const rCx = legD - innerTopX - r;
+                const rCy = bridgeH + r;
+                for (let k = 0; k <= 6; k++) {
+                    const ang = (k / 6) * (Math.PI / 2); // 0 -> pi/2
+                    pts.push([px(rCx + Math.cos(ang) * r), py(rCy - Math.sin(ang) * r)]);
+                }
+                // Linker binnenhoek met ronding (kwartcirkel van boven-rechts naar onder-links)
+                const lCx = innerTopX + r;
+                const lCy = bridgeH + r;
+                for (let k = 0; k <= 6; k++) {
+                    const ang = (Math.PI / 2) + (k / 6) * (Math.PI / 2); // pi/2 -> pi
+                    pts.push([px(lCx + Math.cos(ang) * r), py(lCy - Math.sin(ang) * r)]);
+                }
+                pts.push([px(footW), py(legH)]);
+                pts.push([px(0), py(legH)]);
+
+                d.polygon(pts, 0.65, '#111111', '#efefef');
+            }
+
+            if (showSectionRails) {
+                const railH = isLowPlinth ? legH : 48;
+                d.rect(xLeft, yTop, shelfT * S, railH * S, 0.55, '#111111', '#d8d8d8');
+                d.hatchRect(xLeft, yTop, shelfT * S, railH * S, 2.0);
+                d.rect(xRight - shelfT * S, yTop, shelfT * S, railH * S, 0.55, '#111111', '#d8d8d8');
+                d.hatchRect(xRight - shelfT * S, yTop, shelfT * S, railH * S, 2.0);
+            }
+
+            // Steldopjes 4mm (voor & achter)
+            d.rect(originX + (inset + 12) * S, yBot, 16 * S, 4 * S, 0.4, '#111111', '#222222');
+            d.rect(originX + (depthMm - inset - 28) * S, yBot, 16 * S, 4 * S, 0.4, '#111111', '#222222');
+        };
+
         // ============================================================
-        // 4. DOORSNEDE A-A / ZIJAANZICHT (rechts naast vooraanzicht, 1:10)
+        // 4. DOORSNEDE A-A (rechts naast vooraanzicht)
         // ============================================================
-        const sx = fx + drawW + 24;
+        const sx = fx + drawW + 22;
         const syTop = fyTop;
         const syBot = fyBot;
 
-        d.text(`DOORSNEDE A-A  (1:${scaleDenom})`, sx, 15, { size: 8, bold: true });
+        d.text('DOORSNEDE A-A', sx, 13.5, { size: 8, bold: true });
 
         let sCurY = 0;
         if (!isFloating && baseH > 0) {
-            const inset = 22;
-            const legD = depthMm - inset * 2;
-            const pTop = syBot - baseH * S;
-            d.rect(sx + inset * S, pTop, legD * S, (baseH - 4) * S, 0.6, '#111111', '#efefef');
-            // Voor- en achterregel in doorsnede (gearceerd)
-            const railH = isLowPlinth ? (baseH - 4) : 48;
-            d.rect(sx + inset * S, pTop, shelfT * S, railH * S, 0.5, '#111111', '#dcdcdc');
-            d.rect(sx + (depthMm - inset - shelfT) * S, pTop, shelfT * S, railH * S, 0.5, '#111111', '#dcdcdc');
-            // Steldopjes
-            d.rect(sx + (inset + 14) * S, syBot - 4 * S, 16 * S, 4 * S, 0.4, '#111111', '#222222');
-            d.rect(sx + (depthMm - inset - 30) * S, syBot - 4 * S, 16 * S, 4 * S, 0.4, '#111111', '#222222');
-            // Maat terugligging voor & achter (22mm)
-            d.dimH(sx, sx + inset * S, syBot + 5, syBot, '22', false);
-            d.dimH(sx + (depthMm - inset) * S, sx + drawD, syBot + 5, syBot, '22', false);
+            drawSideBase(sx, syBot, true);
+            d.dimH(sx, sx + 22 * S, syBot + 5, syBot, '22', false);
+            d.dimH(sx + (depthMm - 22) * S, sx + drawD, syBot + 5, syBot, '22', false);
             sCurY += baseH;
         }
 
@@ -508,7 +571,7 @@
             }
 
             // 5mm alu onderprofiel + 2 schuifpanelen (8mm op 14mm & 27mm vanaf voorkant)
-            d.rect(sx + 8 * S, yBot - 5 * S, 25 * S, 5 * S, 0.4, '#333333', '#cfd4d8');
+            d.rect(sx + 9 * S, yBot - 5 * S, 25 * S, 5 * S, 0.4, '#333333', '#cfd4d8');
             d.rect(sx + 10 * S, yTop - 6 * S, 8 * S, (lh + 5) * S, 0.65, '#111111', '#ffffff');
             d.rect(sx + 23 * S, yTop - 6 * S, 8 * S, (lh + 5) * S, 0.65, '#111111', '#efefef');
 
@@ -524,18 +587,49 @@
 
         // Maatvoering doorsnede (boven)
         d.dimH(sx, sx + 34 * S, syTop - 6, syTop, '34', true);
-        d.dimH(sx, sx + drawD, syTop - 13, syTop, `${depthMm} (diepte)`, true);
-        d.text('voorzijde', sx - 2, syTop - 2.6, { size: 5.2, color: '#666666' });
+        d.dimH(sx, sx + drawD, syTop - 13, syTop, String(depthMm), true);
 
         // ============================================================
-        // 5. BOVENAANZICHT / HORIZONTALE DOORSNEDE (linksonder, 1:10)
+        // 4B. ZIJAANZICHT (rechts naast doorsnede A-A)
+        // ============================================================
+        const zx = sx + drawD + 16;
+        const zyTop = fyTop;
+        const zyBot = fyBot;
+
+        d.text('ZIJAANZICHT', zx, 13.5, { size: 8, bold: true });
+
+        let zCurY = 0;
+        if (!isFloating && baseH > 0) {
+            drawSideBase(zx, zyBot, false);
+            zCurY += baseH;
+        }
+        // Onderste 19mm schijf (buitenaanzicht)
+        d.rect(zx, zyBot - (zCurY + shelfT) * S, drawD, shelfT * S, 0.7, '#111111', '#e8e8e8');
+        zCurY += shelfT;
+
+        layers.forEach((layer) => {
+            const lh = Number(layer.height) || 270;
+            const yTop = zyBot - (zCurY + lh) * S;
+            // Dichte 19mm zijwand
+            d.rect(zx, yTop, drawD, lh * S, 0.7, '#111111', '#f7f7f7');
+            zCurY += lh;
+            // Bovenliggende 19mm schijf
+            d.rect(zx, zyBot - (zCurY + shelfT) * S, drawD, shelfT * S, 0.7, '#111111', '#e8e8e8');
+            zCurY += shelfT;
+        });
+
+        if (hasTopOverlay) {
+            d.rect(zx, zyBot - (zCurY + 8) * S, drawD, 8 * S, 0.65, '#111111', '#dcdcdc');
+        }
+        d.dimH(zx, zx + drawD, zyTop - 13, zyTop, String(depthMm), true);
+
+        // ============================================================
+        // 5. BOVENAANZICHT (dicht onder het vooraanzicht)
         // ============================================================
         const bx = fx;
-        const by = Math.min(PAGE_H_MM - M - 52 - drawD - 12, Math.max(fyBot + 22, 178));
-        const planH = Math.min(drawD, 62);
-        const pScaleY = planH / depthMm; // Behoud 1:1 schaal tenzij extreem hoog
+        const by = fyBot + 20;
 
-        d.text(`BOVENAANZICHT / VAKINDELING  (1:${scaleDenom})`, bx, by - 13, { size: 8, bold: true });
+        d.text('BOVENAANZICHT', bx, by - 6.5, { size: 8, bold: true });
 
         // Buitenkader kast (boven = achterwand, onder = voorzijde met schuifsporen)
         d.rect(bx, by, drawW, drawD, 0.75, '#111111', '#ffffff');
