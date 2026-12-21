@@ -17,14 +17,14 @@ const MAX_CABINET_WIDTH = 2400;  // 240 cm
 const CABINET_WIDTH_STEP = 10;   // 1 cm = 10 mm
 const MAX_BAY_SPAN = 600;        // Constructieve max. vakbreedte voor 19mm planken
 
-// Vaste standaard schuifpaneel-breedtes (fysieke zaagmaat in mm, op voorraad / restpartijen)
-// Op 2 sporen vangen de onderlinge overlappen elke centimeterbreedte van de kast op.
-const STANDARD_PANEL_WIDTHS = [300, 450, 600];
+// Vaste standaard schuifpaneel-breedtes (fysieke zaagmaat in mm incl. +20mm overlap-toeslag)
+// Hierdoor passen exact 2 / 3 / 4 panelen van 620 mm op 120 / 180 / 240 cm (60 cm vakken).
+const STANDARD_PANEL_WIDTHS = [320, 470, 620];
 const PANEL_STEP = 150;
-const MIN_PANEL_WIDTH = 300;
-const MAX_PANEL_WIDTH = 600;
+const MIN_PANEL_WIDTH = 320;
+const MAX_PANEL_WIDTH = 620;
 const MIN_SEAM_OVERLAP = 15;     // Min. overlap per naad (altijd lichtdicht)
-const MAX_SEAM_OVERLAP = 150;    // Max. overlap per naad (vingergaten vrij & rustig beeld)
+const MAX_SEAM_OVERLAP = 160;    // Max. overlap per naad (vingergat midden blijft altijd vrij)
 
 function getBayCount(totalWidthMm) {
     const w = Number(totalWidthMm) || 1620;
@@ -37,10 +37,10 @@ function getBayWidthMm(totalWidthMm) {
 }
 
 function normalizeToStandardPanelWidth(w) {
-    const n = Number(w) || 450;
-    if (n <= 375) return 300;
-    if (n <= 525) return 450;
-    return 600;
+    const n = Number(w) || 470;
+    if (n <= 395) return 320;
+    if (n <= 545) return 470;
+    return 620;
 }
 
 function isStandardLayerValid(widths, totalWidthMm) {
@@ -397,7 +397,7 @@ function getSalesReadyWidths(totalWidthMm, layerIndex) {
     const w = Number(totalWidthMm) || 1620;
     const cands = getCandidateSymStandardPatterns(w);
     if (!cands.length) {
-        return Array(getBayCount(w)).fill(600);
+        return Array(getBayCount(w)).fill(620);
     }
     const idealN = getBayCount(w);
     // Rustigste compositie (dicht bij vakkenaantal, liefst gelijke brede standaardpanelen, overlap ~60mm)
@@ -849,8 +849,8 @@ function addModuleInLayer(layer, model, preferredIndex = -1) {
     const anchor = (preferredIndex >= 0 && preferredIndex < mods.length) ? preferredIndex : 0;
     const insertIdx = anchor + 1;
 
-    // Probeer een nieuw 300mm of 450mm standaardpaneel in te voegen en pas zonodig buren 1 stap aan
-    for (const candidateW of [300, 450]) {
+    // Probeer een nieuw 320mm of 470mm standaardpaneel in te voegen en pas zonodig buren 1 stap aan
+    for (const candidateW of [320, 470]) {
         const testMods = mods.map((m) => ({ ...m }));
         testMods.splice(insertIdx, 0, createAutoModule(candidateW, layer, model));
         const getWidths = () => testMods.map((m) => m.width);

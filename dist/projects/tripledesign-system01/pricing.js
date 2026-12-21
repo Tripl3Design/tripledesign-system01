@@ -30,15 +30,15 @@ function pricing(model) {
         totalPrice += 95;
     }
 
-    // Adaptieve vakken (max 600 mm overspanning) & standaard schuifpanelen (300 / 450 / 600 mm)
+    // Adaptieve vakken (max 600 mm overspanning) & standaard schuifpanelen (320 / 470 / 620 mm)
     const heightFactorMap = { 180: 0.8, 270: 1.0, 360: 1.25 };
-    const widthBaseMap = { 300: 85, 450: 105, 600: 125 };
+    const widthBaseMap = { 320: 85, 470: 105, 620: 125 };
     const typeSurchargeMap = { open: 0, sliding: 25, door: 45, drawer: 75 };
 
     for (const layer of layers) {
         const hFactor = heightFactorMap[Number(layer.height)] ?? 1.0;
         for (const mod of layer.modules || []) {
-            const wBase = widthBaseMap[Number(mod.width)] ?? Math.round(45 + (Number(mod.width) || 450) * (80 / 600));
+            const wBase = widthBaseMap[Number(mod.width)] ?? Math.round(45 + (Number(mod.width) || 470) * (80 / 620));
             const tExtra = typeSurchargeMap[mod.type] ?? 0;
             const extraDrawers =
                 mod.type === 'drawer'
