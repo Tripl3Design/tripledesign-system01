@@ -1,8 +1,10 @@
 function getPdfDocDefinition(model, mainImage, title, fsid) {
-    const MAIN_SITE_URL = 'https://furnitisemain.web.app/';
+    const hostUrl = typeof window.getConfiguratorHostUrl === 'function'
+        ? window.getConfiguratorHostUrl()
+        : (window.location.origin + window.location.pathname);
     const configuratorUrl = fsid && fsid !== 'preview'
-        ? `${MAIN_SITE_URL}?brand=${brand}&product=${product}&fsid=${encodeURIComponent(fsid)}`
-        : MAIN_SITE_URL;
+        ? `${hostUrl}?brand=${brand}&product=${product}&fsid=${encodeURIComponent(fsid)}`
+        : hostUrl;
     const price = document.querySelector('.productInfoPrice')?.textContent || '';
 
     const plinth = model.floating ? 0 : (model.baseType === 'low' ? 60 : 180);
@@ -123,7 +125,7 @@ function getPdfDocDefinition(model, mainImage, title, fsid) {
                             width: '*',
                             alignment: 'left',
                             text: 'Deze offerte is gegenereerd door de TripleDesign System01 Configurator',
-                            link: 'https://furnitisemain.web.app/',
+                            link: hostUrl,
                             fontSize: 8,
                             margin: [0, -20, 0, 0]
                         }

@@ -1284,15 +1284,60 @@ async function captureCompactShareThumb() {
     }
 }
 
+function getConfiguratorHostUrl() {
+    const cleanBase = (raw) => {
+        try {
+            const u = new URL(raw);
+            if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+            return u.origin + u.pathname;
+        } catch {
+            return null;
+        }
+    };
+
+    // 1. Explicit host/return URL parameter (for embeds with strict referrer policy)
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const explicit = params.get('hostUrl') || params.get('returnUrl');
+        if (explicit) {
+            const cleaned = cleanBase(explicit);
+            if (cleaned) return cleaned;
+        }
+    } catch { /* ignore */ }
+
+    // 2. Parent page URL via document.referrer when embedded in an iframe
+    const inIframe = (() => {
+        try { return window.self !== window.top; } catch { return true; }
+    })();
+    if (inIframe && document.referrer) {
+        const refBase = cleanBase(document.referrer);
+        if (refBase && !refBase.startsWith(window.location.origin)) {
+            return refBase;
+        }
+    }
+
+    // 3. Fallback to ancestorOrigins[0] when Referrer-Policy strips document.referrer
+    if (inIframe && window.location.ancestorOrigins && window.location.ancestorOrigins.length > 0) {
+        const ancBase = cleanBase(window.location.ancestorOrigins[0] + '/');
+        if (ancBase && !ancBase.startsWith(window.location.origin)) {
+            return ancBase;
+        }
+    }
+
+    // 4. Standalone fallback: current configurator URL
+    return window.location.origin + window.location.pathname;
+}
+window.getConfiguratorHostUrl = getConfiguratorHostUrl;
+
 async function buildShareableUrl(model, includeThumb = false) {
-    const mainSiteUrl = 'https://furnitisemain.web.app/';
+    const hostUrl = getConfiguratorHostUrl();
     const cleanModel = JSON.parse(JSON.stringify(model));
     try {
         if (window.addDoc && window.collection && window.db && window.serverTimestamp) {
             const payload = {
                 brand: brand,
                 product: product,
-                from: document.referrer || '',
+                from: hostUrl,
                 model: cleanModel,
                 timestamp: window.serverTimestamp()
             };
@@ -1303,12 +1348,12 @@ async function buildShareableUrl(model, includeThumb = false) {
             const savePromise = window.addDoc(window.collection(window.db, 'clientModels'), payload);
             const timeoutPromise = new Promise((_, rej) => setTimeout(() => rej(new Error('Firestore timeout')), 6000));
             const docRef = await Promise.race([savePromise, timeoutPromise]);
-            return `${mainSiteUrl}?fsid=${encodeURIComponent(docRef.id)}`;
+            return `${hostUrl}?fsid=${encodeURIComponent(docRef.id)}`;
         }
     } catch (dbErr) {
         console.warn('Firestore save skipped during share, using inline link:', dbErr);
     }
-    return `${mainSiteUrl}?brand=${encodeURIComponent(brand)}&product=${encodeURIComponent(product)}&data=${encodeURIComponent(JSON.stringify(cleanModel))}`;
+    return `${hostUrl}?brand=${encodeURIComponent(brand)}&product=${encodeURIComponent(product)}&data=${encodeURIComponent(JSON.stringify(cleanModel))}`;
 }
 
 async function shareWithWhatsApp() {
@@ -1425,15 +1470,15 @@ function updateFeaturedModel(model) {
 
 window.saveConfiguration = async function (model) {
     try {
+        const hostUrl = getConfiguratorHostUrl();
         const docRef = await addDoc(collection(db, 'clientModels'), {
             brand: brand,
             product: product,
-            from: document.referrer,
+            from: hostUrl,
             model: model,
             timestamp: serverTimestamp()
         });
-        const mainSiteUrl = 'https://furnitisemain.web.app/';
-        return `${mainSiteUrl}?brand=${brand}&product=${product}&fsid=${docRef.id}`;
+        return `${hostUrl}?brand=${brand}&product=${product}&fsid=${docRef.id}`;
     } catch (e) {
         console.error('Error saving configuration for checkout:', e);
         return null;

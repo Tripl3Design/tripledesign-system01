@@ -145,14 +145,19 @@ exports.sharePage = onRequest(
         let title = "System01 kastontwerp — TripleDesign";
         let desc = "Bekijk en pas dit modulaire kastontwerp aan in de 3D-configurator.";
         let imgUrl = `${origin}/projects/tripledesign-system01/img/thumbnails/preset-1.jpg`;
-        const mainSiteOrigin = "https://furnitisemain.web.app";
-        const targetUrl = fsid ? `${mainSiteOrigin}/?fsid=${encodeURIComponent(fsid)}` : `${mainSiteOrigin}/`;
+        let targetUrl = fsid ? `${origin}/?fsid=${encodeURIComponent(fsid)}` : `${origin}/`;
 
         if (fsid) {
             try {
                 const snap = await getFirestore().collection("clientModels").doc(fsid).get();
                 if (snap.exists) {
                     const data = snap.data();
+                    if (typeof data?.from === "string" && /^https?:\/\//i.test(data.from)) {
+                        try {
+                            const fromUrl = new URL(data.from);
+                            targetUrl = `${fromUrl.origin}${fromUrl.pathname}?fsid=${encodeURIComponent(fsid)}`;
+                        } catch { /* ignore invalid from URL */ }
+                    }
                     const model = data?.model || {};
                     const layers = Array.isArray(model.layers) ? model.layers : [];
                     const shelfT = Number(model.shelfThickness || 19);

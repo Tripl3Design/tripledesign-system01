@@ -1,5 +1,6 @@
 function createPdf(model, mainImage, title, fsid) {
-    const configuratorUrl = `https://furnitisemain.web.app/?brand=${brand}&product=${product}&fsid=${fsid}`;
+    const hostUrl = typeof window.getConfiguratorHostUrl === 'function' ? window.getConfiguratorHostUrl() : (document.referrer || (window.location.origin + window.location.pathname));
+    const configuratorUrl = `${hostUrl}?brand=${brand}&product=${product}&fsid=${fsid}`;
     const now = new Date();
     const padToTwoDigits = (number) => (number < 10 ? '0' + number : number);
     // Datum en tijd formatteren als DD-MM-YYYY_HH-MM
