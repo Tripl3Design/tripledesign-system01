@@ -2112,16 +2112,16 @@ function buildCabinet(model, includeHighlight = true) {
                 metalness: 0.0
             });
 
-            // Vertical 19mm dividers on adaptive bay boundaries (max 600mm span -> 2, 3, or 4 equal bays) running flush to the back
+            // Vertical 19mm dividers on adaptive bay boundaries (warmwit interieur, gelijk aan achterwand)
             const bayCount = Math.max(2, Math.ceil(widthMm / 600));
             const actualBayW = widthM / bayCount;
             for (let b = 1; b < bayCount; b++) {
                 const divX = -widthM / 2 + b * actualBayW;
-                const divMesh = addFrameBoard(dividerT, layerHM, dividerD, divX, panelY, dividerZ, 'vertical');
+                const divMesh = addBoxMesh(group, dividerT, layerHM, dividerD, divX, panelY, dividerZ, warmWhiteBackMat);
                 divMesh.userData.isCabinetInterior = true;
             }
 
-            // Per-bay recessed 8mm warm-white back panel (in groove) + optional 14mm shelf on 360mm layers + styling slots
+            // Per-bay recessed 8mm warm-white back panel (in groove) + optional 14mm warm-white shelf on 360mm layers + styling slots
             for (let b = 0; b < bayCount; b++) {
                 const leftEdge = -widthM / 2 + b * actualBayW + (b > 0 ? dividerT / 2 : 0);
                 const rightEdge = -widthM / 2 + (b + 1) * actualBayW - (b < bayCount - 1 ? dividerT / 2 : 0);
@@ -2133,7 +2133,7 @@ function buildCabinet(model, includeHighlight = true) {
                 backMesh.userData.isBackPanel = true;
 
                 if (layerH >= 360) {
-                    const midShelf = addFrameBoard(bayInnerW, 0.014, usableInnerD - 0.012, bayCenterX, panelY, usableInnerZ - 0.004, 'horizontal');
+                    const midShelf = addBoxMesh(group, bayInnerW, 0.014, usableInnerD - 0.012, bayCenterX, panelY, usableInnerZ - 0.004, warmWhiteBackMat);
                     midShelf.userData.isCabinetInterior = true;
                     const halfUsableH = (layerHM / 2) - 0.007;
                     interiorSlots.push({ xCenter: bayCenterX, yFloor: currentY, w: bayInnerW, usableH: halfUsableH });

@@ -214,7 +214,7 @@
                     `${cnt * (bays - 1)}x`,
                     `Tussenschot laag H${h}`,
                     `${dividerD} × ${h} × ${shelfT}`,
-                    frameMatName
+                    'Melamine warmwit 19mm'
                 ]);
             }
             rows.push([
@@ -232,7 +232,7 @@
                 `${tallLayers * bays}x`,
                 'Tussenlegplank (in 360mm laag)',
                 `${bayW - shelfT} × ${dividerD - 32} × 14`,
-                frameMatName
+                'Melamine warmwit 14mm'
             ]);
         }
 
