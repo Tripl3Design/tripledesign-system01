@@ -1,12 +1,51 @@
 /**
  * TripleDesign System 01 — A3 Technische Werktekening (PDF via pdfmake vector canvas)
- * Genereert een schaalvaste A3-liggende productietekening met ISO-kader, onderhoek,
- * vooraanzicht, doorsnede, bovenaanzicht, detail 1:2 (2-sporen rail) en zaaglijst/stuklijst.
+ * Blad 1 (A3 liggend): Vooraanzicht (met snijlijnen A-A & B-B), Doorsnede A-A (met detail-rondjes 1 & 2),
+ * Zijaanzicht, Horizontale Doorsnede B-B, uitvergrote Detail-rondjes 1 & 2 (1:2), en onderhoek met SVG-logo.
+ * Blad 2 (A4 staand): Complete zaaglijst & stuklijst (BOM) met CNC-productieaantekeningen.
  */
 (function () {
     const MM = 72 / 25.4; // 1 mm in PDF points (2.83464567 pt)
     const PAGE_W_MM = 420;
     const PAGE_H_MM = 297;
+
+    let cachedLogoDataUrl = null;
+
+    async function loadBrandLogoDataUrl() {
+        if (cachedLogoDataUrl) return cachedLogoDataUrl;
+        try {
+            const resp = await fetch('img/logo_tripledesign.svg');
+            if (!resp.ok) return null;
+            let svgText = await resp.text();
+            // Zet witte letters (#FFFFFF) om naar diepzwart (#111111) voor haarscherpe weergave op wit A3-papier
+            svgText = svgText.replace(/#FFFFFF/gi, '#111111').replace(/#fff\b/gi, '#111111');
+            const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const dataUrl = await new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const scale = 4;
+                    const c = document.createElement('canvas');
+                    c.width = Math.round(341 * scale);
+                    c.height = Math.round(90 * scale);
+                    const ctx = c.getContext('2d');
+                    ctx.drawImage(img, 0, 0, c.width, c.height);
+                    URL.revokeObjectURL(url);
+                    resolve(c.toDataURL('image/png'));
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    resolve(null);
+                };
+                img.src = url;
+            });
+            cachedLogoDataUrl = dataUrl;
+            return dataUrl;
+        } catch (e) {
+            console.warn('Kon SVG-logo niet laden voor A3-tekening:', e);
+            return null;
+        }
+    }
 
     function getBayCount(widthMm) {
         return Math.max(2, Math.ceil((Number(widthMm) || 1620) / 600));
@@ -26,7 +65,6 @@
         return baseH + (layers.length + 1) * shelfT + layersH + topOverlay;
     }
 
-    // Vector helpers (coordinates in mm from top-left of A3 sheet)
     function makeDrawingCtx() {
         const canvas = [];
         const texts = [];
@@ -59,7 +97,7 @@
             canvas.push(obj);
         };
 
-        const circle = (cx, cy, r, lw = 0.5, color = '#111111', fill = null) => {
+        const circle = (cx, cy, r, lw = 0.5, color = '#111111', fill = null, dash = null) => {
             const obj = {
                 type: 'ellipse',
                 x: cx * MM,
@@ -70,6 +108,7 @@
                 lineColor: color
             };
             if (fill) obj.color = fill;
+            if (dash) obj.dash = dash;
             canvas.push(obj);
         };
 
@@ -96,7 +135,6 @@
             });
         };
 
-        // Horizontale maatlijn (yDim = positie van de maatlijn, yRef = start van hulplijnen)
         const dimH = (x1, x2, yDim, yRef, label, textAbove = true) => {
             const extColor = '#666666';
             const dimColor = '#222222';
@@ -104,16 +142,14 @@
             line(x1, yRef + dir * 1.2, x1, yDim + dir * 2.2, 0.35, extColor);
             line(x2, yRef + dir * 1.2, x2, yDim + dir * 2.2, 0.35, extColor);
             line(x1, yDim, x2, yDim, 0.45, dimColor);
-            // Architectonische 45° maatstreepjes (ticks)
             line(x1 - 1.2, yDim + 1.2, x1 + 1.2, yDim - 1.2, 0.7, dimColor);
             line(x2 - 1.2, yDim + 1.2, x2 + 1.2, yDim - 1.2, 0.7, dimColor);
             const midX = (x1 + x2) / 2;
             const labelW = String(label).length * 1.45;
             const ty = textAbove ? yDim - 3.0 : yDim + 0.8;
-            text(label, midX - labelW / 2, ty, { size: 6.5, color: '#111111' });
+            text(label, midX - labelW / 2, ty, { size: 6.4, color: '#111111' });
         };
 
-        // Verticale maatlijn (xDim = positie van de maatlijn, xRef = start van hulplijnen)
         const dimV = (y1, y2, xDim, xRef, label, textLeft = true) => {
             const extColor = '#666666';
             const dimColor = '#222222';
@@ -126,28 +162,62 @@
             const midY = (y1 + y2) / 2;
             const labelW = String(label).length * 1.5;
             const tx = textLeft ? xDim - labelW - 1.8 : xDim + 1.8;
-            text(label, tx, midY - 1.3, { size: 6.5, color: '#111111' });
+            text(label, tx, midY - 1.3, { size: 6.4, color: '#111111' });
         };
 
-        // Hatching lines inside a rectangle (for sectioned 19mm boards)
         const hatchRect = (x, y, w, h, step = 1.8) => {
             const maxD = w + h;
-            for (let d = step; d < maxD; d += step) {
-                const x1 = x + Math.max(0, d - h);
-                const y1 = y + Math.min(h, d);
-                const x2 = x + Math.min(w, d);
-                const y2 = y + Math.max(0, d - w);
+            for (let dd = step; dd < maxD; dd += step) {
+                const x1 = x + Math.max(0, dd - h);
+                const y1 = y + Math.min(h, dd);
+                const x2 = x + Math.min(w, dd);
+                const y2 = y + Math.max(0, dd - w);
                 line(x1, y1, x2, y2, 0.25, '#777777');
             }
         };
 
-        return { canvas, texts, line, rect, circle, polygon, text, dimH, dimV, hatchRect };
+        // Snijlijn-pijltje voor A-A of B-B
+        const sectionCutV = (x, yTop, yBot, label) => {
+            line(x, yTop - 4, x, yBot + 4, 0.55, '#c4161c', { length: 5, space: 2 });
+            // Eindstrepen + pijltjes naar rechts
+            line(x, yTop - 4, x + 5, yTop - 4, 0.9, '#c4161c');
+            line(x, yBot + 4, x + 5, yBot + 4, 0.9, '#c4161c');
+            polygon([[x + 5, yTop - 4], [x + 2.8, yTop - 5.1], [x + 2.8, yTop - 2.9]], 0.4, '#c4161c', '#c4161c');
+            polygon([[x + 5, yBot + 4], [x + 2.8, yBot + 2.9], [x + 2.8, yBot + 5.1]], 0.4, '#c4161c', '#c4161c');
+            text(label, x + 6, yTop - 5.6, { size: 7, bold: true, color: '#c4161c' });
+            text(label, x + 6, yBot + 2.5, { size: 7, bold: true, color: '#c4161c' });
+        };
+
+        const sectionCutH = (y, xLeft, xRight, label) => {
+            line(xLeft - 4, y, xRight + 4, y, 0.55, '#c4161c', { length: 5, space: 2 });
+            line(xLeft - 4, y, xLeft - 4, y + 5, 0.9, '#c4161c');
+            line(xRight + 4, y, xRight + 4, y + 5, 0.9, '#c4161c');
+            polygon([[xLeft - 4, y + 5], [xLeft - 5.1, y + 2.8], [xLeft - 2.9, y + 2.8]], 0.4, '#c4161c', '#c4161c');
+            polygon([[xRight + 4, y + 5], [xRight + 2.9, y + 2.8], [xRight + 5.1, y + 2.8]], 0.4, '#c4161c', '#c4161c');
+            text(label, xLeft - 6.8, y + 5.5, { size: 7, bold: true, color: '#c4161c' });
+            text(label, xRight + 2.2, y + 5.5, { size: 7, bold: true, color: '#c4161c' });
+        };
+
+        // Detail-rondje met aanhaallijn + nummer op een doorsnede
+        const detailCallout = (cx, cy, r, labelX, labelY, num) => {
+            circle(cx, cy, r, 0.75, '#c4161c', null, { length: 2.5, space: 1.5 });
+            const dx = labelX - cx;
+            const dy = labelY - cy;
+            const dist = Math.hypot(dx, dy) || 1;
+            const sx = cx + (dx / dist) * r;
+            const sy = cy + (dy / dist) * r;
+            line(sx, sy, labelX, labelY, 0.6, '#c4161c');
+            circle(labelX, labelY, 3.0, 0.7, '#c4161c', '#ffffff');
+            text(String(num), labelX - 0.95, labelY - 1.35, { size: 6.5, bold: true, color: '#c4161c' });
+        };
+
+        return { canvas, texts, line, rect, circle, polygon, text, dimH, dimV, hatchRect, sectionCutV, sectionCutH, detailCallout };
     }
 
     function computeLayerPanelPositions(modules, cabinetWidthMm) {
         const n = modules.length;
         if (!n) return [];
-        const widths = modules.map((m) => Number(m.width) || 450);
+        const widths = modules.map((m) => Number(m.width) || 470);
         const sumW = widths.reduce((a, b) => a + b, 0);
         const isOverlap = n > 1 && sumW > cabinetWidthMm + 2;
         const overlap = isOverlap ? (sumW - cabinetWidthMm) / (n - 1) : 0;
@@ -240,7 +310,7 @@
         if (!model.floating) {
             const isLow = model.baseType === 'low';
             const baseH = isLow ? 56 : 176;
-            const legD = depthMm - 44; // 22mm terugliggend voor & achter
+            const legD = depthMm - 44;
             rows.push([
                 `${bays + 1}x`,
                 isLow ? 'Plint drager (22mm terugliggend)' : 'CNC boogpoot (22mm terugliggend)',
@@ -286,7 +356,7 @@
         layers.forEach((l) => {
             const h = Number(l.height) || 270;
             (l.modules || []).forEach((m) => {
-                const w = Number(m.width) || 450;
+                const w = Number(m.width) || 470;
                 const matLabel = matShort[m.frontColor?.material] || 'HPL';
                 const colName = m.frontColor?.name || 'standaard';
                 const key = `${w}×${h + 2}|${matLabel} ${colName}`;
@@ -307,7 +377,7 @@
         return rows;
     }
 
-    function generateTechnicalDrawingPdf(model) {
+    function generateTechnicalDrawingPdf(model, logoDataUrl) {
         if (typeof pdfMake === 'undefined') {
             alert('PDF-generator is nog niet geladen. Probeer het over een paar seconden opnieuw.');
             return;
@@ -329,114 +399,77 @@
         const d = makeDrawingCtx();
 
         // ============================================================
-        // 1. ISO A3 KADER (420 × 297 mm) + ZONES
+        // 1. STRAK KADER: 1 DIKKE ZWARTE LIJN 1 CM (10 MM) VANAF DE RAND
         // ============================================================
-        const M = 10; // 10mm marge rondom
-        d.rect(M - 3, M - 3, PAGE_W_MM - (M - 3) * 2, PAGE_H_MM - (M - 3) * 2, 0.4, '#888888');
-        d.rect(M, M, PAGE_W_MM - M * 2, PAGE_H_MM - M * 2, 1.2, '#111111');
-
-        // Zone-aanduidingen langs de rand (1..6 horizontaal, A..D verticaal)
-        const cols = 6;
-        const rowsZ = 4;
-        const innerW = PAGE_W_MM - M * 2;
-        const innerH = PAGE_H_MM - M * 2;
-        for (let i = 1; i < cols; i++) {
-            const zx = M + (innerW / cols) * i;
-            d.line(zx, M - 3, zx, M, 0.4, '#888888');
-            d.line(zx, PAGE_H_MM - M, zx, PAGE_H_MM - M + 3, 0.4, '#888888');
-        }
-        for (let i = 0; i < cols; i++) {
-            const cx = M + (innerW / cols) * (i + 0.5);
-            d.text(String(i + 1), cx - 0.8, M - 2.6, { size: 5.5, color: '#666666' });
-            d.text(String(i + 1), cx - 0.8, PAGE_H_MM - M + 0.5, { size: 5.5, color: '#666666' });
-        }
-        const letters = ['A', 'B', 'C', 'D'];
-        for (let j = 1; j < rowsZ; j++) {
-            const zy = M + (innerH / rowsZ) * j;
-            d.line(M - 3, zy, M, zy, 0.4, '#888888');
-            d.line(PAGE_W_MM - M, zy, PAGE_W_MM - M + 3, zy, 0.4, '#888888');
-        }
-        for (let j = 0; j < rowsZ; j++) {
-            const cy = M + (innerH / rowsZ) * (j + 0.5);
-            d.text(letters[j], M - 2.4, cy - 1.2, { size: 5.5, color: '#666666' });
-            d.text(letters[j], PAGE_W_MM - M + 0.8, cy - 1.2, { size: 5.5, color: '#666666' });
-        }
+        const M = 10;
+        d.rect(M, M, PAGE_W_MM - M * 2, PAGE_H_MM - M * 2, 1.8, '#111111');
 
         // ============================================================
-        // 2. SCHAAL 1:10 (automatisch 1:15 bij extreem hoge 5-6 laags kasten > 178cm)
+        // 2. SCHAAL 1:10 (automatisch 1:15 bij brede >185cm of hoge >165cm kasten zodat details rechts altijd vrij passen)
         // ============================================================
-        const scaleDenom = totalH > 1780 ? 15 : 10;
-        const S = 1 / scaleDenom; // 1:10 -> 1cm echt = 1mm op A3
+        const scaleDenom = (outerW > 1850 || totalH > 1650) ? 15 : 10;
+        const S = 1 / scaleDenom;
 
         const drawW = outerW * S;
         const drawH = totalH * S;
         const drawD = depthMm * S;
 
         // ============================================================
-        // 3. VOORAANZICHT (linksboven, schaal 1:10)
+        // 3. VOORAANZICHT (linksboven)
         // ============================================================
-        const fx = 36;
+        const fx = 34;
         const fyTop = 36;
         const fyBot = fyTop + drawH;
 
-        d.text('VOORAANZICHT', fx, 13.5, { size: 8, bold: true });
+        d.text('VOORAANZICHT', fx, 14, { size: 8, bold: true });
 
-        // Loop van onder naar boven:
         let curYmm = 0;
-
-        // Onderstel
         if (!isFloating && baseH > 0) {
             const legT = shelfT;
             const railH = isLowPlinth ? (baseH - 4) : 48;
-            // Posities van dragers (onder buitenwanden + tussenschotten)
             const legLefts = [0];
             for (let b = 1; b < bays; b++) {
                 legLefts.push(shelfT + b * bayW - legT / 2);
             }
             legLefts.push(outerW - legT);
 
-            // Horizontale voorregel
             const railYTop = fyBot - baseH * S;
             d.rect(fx + legT * S, railYTop, (outerW - legT * 2) * S, railH * S, 0.5, '#333333', '#f4f4f4');
-
-            // Poten / plintdragers
             for (const lx of legLefts) {
                 d.rect(fx + lx * S, railYTop, legT * S, (baseH - 4) * S, 0.6, '#111111', '#eaeaea');
-                // Steldopje 4mm
                 d.rect(fx + (lx + 2) * S, fyBot - 4 * S, (legT - 4) * S, 4 * S, 0.4, '#111111', '#222222');
             }
-            // Maat onderstel
             d.dimV(fyBot - baseH * S, fyBot, fx - 6, fx, String(baseH), true);
             curYmm += baseH;
         } else {
-            // Hangend: vloerlijn / referentie onderaan
             d.line(fx - 4, fyBot + 4, fx + drawW + 4, fyBot + 4, 0.35, '#888888', { length: 3, space: 2 });
             d.text('wandmontage (hangend)', fx + drawW / 2 - 14, fyBot + 5.2, { size: 5.5, color: '#666666' });
         }
 
-        // Onderste doorlopende 19mm schijf (volle buitenbreedte)
+        // Onderste doorlopende 19mm schijf
         d.rect(fx, fyBot - (curYmm + shelfT) * S, drawW, shelfT * S, 0.7, '#111111', '#e8e8e8');
         curYmm += shelfT;
         const frontSideStartMm = curYmm;
+        let firstLayerMidY = fyBot - (curYmm + 120) * S;
 
-        // Lagen van onder naar boven (tussenschijven vallen tussen de 2 doorlopende zijwanden)
         layers.forEach((layer, li) => {
             const lh = Number(layer.height) || 270;
             const yLayerTop = fyBot - (curYmm + lh) * S;
             const yLayerBot = fyBot - curYmm * S;
+            if (li === 0) firstLayerMidY = (yLayerTop + yLayerBot) / 2;
 
-            // Gestippelde verticale tussenschotten (19mm op vakstramien)
+            // Gestippelde verticale tussenschotten
             for (let b = 1; b < bays; b++) {
                 const divX = fx + (shelfT + b * bayW - shelfT / 2) * S;
                 d.line(divX, yLayerTop, divX, yLayerBot, 0.4, '#777777', { length: 2, space: 1.5 });
                 d.line(divX + shelfT * S, yLayerTop, divX + shelfT * S, yLayerBot, 0.4, '#777777', { length: 2, space: 1.5 });
             }
 
-            // Symmetrische 4mm aluminium rails boven én onder (onder 2mm verzonken, boven 6mm verzonken)
+            // Symmetrische 4mm aluminium rails boven én onder
             d.rect(fx + shelfT * S, yLayerBot - 4 * S, widthMm * S, 4 * S, 0.35, '#555555', '#d5d9dd');
             d.rect(fx + shelfT * S, yLayerTop, widthMm * S, 4 * S, 0.35, '#555555', '#d5d9dd');
 
-            // Schuifpanelen (eerst spoor 0 achter, dan spoor 1 voor!)
+            // Schuifpanelen (spoor 0 achter, spoor 1 voor)
             const positioned = computeLayerPanelPositions(layer.modules || [], widthMm);
             for (const passRail of [0, 1]) {
                 positioned.filter((p) => p.rail === passRail).forEach((p) => {
@@ -444,25 +477,19 @@
                     const pw = p.w * S;
                     const fillCol = passRail === 1 ? '#ffffff' : '#f5f5f5';
                     d.rect(px, yLayerTop, pw, (lh - 2) * S, passRail === 1 ? 0.75 : 0.55, '#111111', fillCol);
-                    // Centraal Ø 25mm vingergat
                     const holeCx = px + pw / 2;
                     const holeCy = yLayerTop + (lh * S) / 2;
                     d.circle(holeCx, holeCy, Math.max(0.8, 12.5 * S), 0.5, '#111111', '#dcdcdc');
-                    // Maatlabel + spoornummer
                     const lbl = `${p.w} (S${p.rail + 1})`;
                     d.text(lbl, holeCx - lbl.length * 0.62, yLayerTop + 1.8, { size: 5.2, color: '#333333' });
                 });
             }
 
-            // Maatvoering laaghoogte (links)
             d.dimV(yLayerTop, yLayerBot, fx - 6, fx, String(lh), true);
-
             curYmm += lh;
 
-            // Bovenliggende 19mm schijf: bovenblad doorlopend (drawW), tussenschijven tussen zijwanden (widthMm * S)
             const isTopBoard = li === layers.length - 1;
             if (isTopBoard) {
-                // Teken eerst de 2 doorlopende zijwanden uit 1 stuk van onderblad tot bovenblad
                 const sideH = curYmm - frontSideStartMm;
                 d.rect(fx, fyBot - curYmm * S, shelfT * S, sideH * S, 0.75, '#111111', '#e8e8e8');
                 d.rect(fx + (outerW - shelfT) * S, fyBot - curYmm * S, shelfT * S, sideH * S, 0.75, '#111111', '#e8e8e8');
@@ -473,23 +500,26 @@
             curYmm += shelfT;
         });
 
-        // Optioneel 8mm HPL oplegblad
         if (hasTopOverlay) {
             d.rect(fx, fyBot - (curYmm + 8) * S, drawW, 8 * S, 0.65, '#111111', '#d9d9d9');
             curYmm += 8;
         }
 
-        // Hoofdmaatlijnen Vooraanzicht (boven & links)
+        // Snijlijnen A-A (verticaal door vak 1) en B-B (horizontaal door laag 1) op het Vooraanzicht
+        d.sectionCutV(fx + (shelfT + bayW * 0.5) * S, fyTop, fyBot, 'A');
+        d.sectionCutH(firstLayerMidY, fx, fx + drawW, 'B');
+
+        // Hoofdmaatlijnen Vooraanzicht
         d.dimH(fx + shelfT * S, fx + (outerW - shelfT) * S, fyTop - 6, fyTop, `${widthMm} (binnenmaat)`, true);
         d.dimH(fx, fx + drawW, fyTop - 13, fyTop, `${outerW} (buitenmaat)`, true);
-        d.dimV(fyTop, fyBot, fx - 16, fx, `${totalH}`, true);
+        d.dimV(fyTop, fyBot, fx - 16, fx, String(totalH), true);
 
-        // Helper om de exacte taps toelopende CNC-boogpoot (180mm) of dichte 60mm plint te tekenen in zijaanzicht / doorsnede
+        // Helper voor exacte boogpoot / plint
         const drawSideBase = (originX, baseBotY, showSectionRails) => {
             if (isFloating || baseH <= 0) return;
             const inset = 22;
             const legD = depthMm - inset * 2;
-            const legH = baseH - 4; // 4mm steldopjes eronder
+            const legH = baseH - 4;
             const xLeft = originX + inset * S;
             const xRight = originX + (depthMm - inset) * S;
             const yTop = baseBotY - baseH * S;
@@ -498,33 +528,28 @@
             if (isLowPlinth) {
                 d.rect(xLeft, yTop, legD * S, legH * S, 0.65, '#111111', '#efefef');
             } else {
-                // Exacte boogpoot-geometrie (gelijk aan threeModel.js createCutoutSlabLegGeometry):
-                // bovenbrug 48mm, voetbreedte 40mm, taps toelopende binnenbenen, binnenronding R=22mm
                 const bridgeH = 48;
                 const footW = 40;
-                const innerTopX = 72; // Start van taps toelopend been op hoogte yTop + bridgeH
+                const innerTopX = 72;
                 const r = 22;
                 const pts = [];
                 const px = (mm) => xLeft + mm * S;
                 const py = (mm) => yTop + mm * S;
 
-                // Buitencontour (linksboven -> rechtsboven -> rechtsonder -> rechtervoet -> boog -> linkervoet -> linksonder)
                 pts.push([px(0), py(0)]);
                 pts.push([px(legD), py(0)]);
                 pts.push([px(legD), py(legH)]);
                 pts.push([px(legD - footW), py(legH)]);
-                // Rechter binnenhoek met ronding (kwartcirkel van onder-rechts naar boven-links onder de brug)
                 const rCx = legD - innerTopX - r;
                 const rCy = bridgeH + r;
                 for (let k = 0; k <= 6; k++) {
-                    const ang = (k / 6) * (Math.PI / 2); // 0 -> pi/2
+                    const ang = (k / 6) * (Math.PI / 2);
                     pts.push([px(rCx + Math.cos(ang) * r), py(rCy - Math.sin(ang) * r)]);
                 }
-                // Linker binnenhoek met ronding (kwartcirkel van boven-rechts naar onder-links)
                 const lCx = innerTopX + r;
                 const lCy = bridgeH + r;
                 for (let k = 0; k <= 6; k++) {
-                    const ang = (Math.PI / 2) + (k / 6) * (Math.PI / 2); // pi/2 -> pi
+                    const ang = (Math.PI / 2) + (k / 6) * (Math.PI / 2);
                     pts.push([px(lCx + Math.cos(ang) * r), py(lCy - Math.sin(ang) * r)]);
                 }
                 pts.push([px(footW), py(legH)]);
@@ -541,19 +566,18 @@
                 d.hatchRect(xRight - shelfT * S, yTop, shelfT * S, railH * S, 2.0);
             }
 
-            // Steldopjes 4mm (voor & achter)
             d.rect(originX + (inset + 12) * S, yBot, 16 * S, 4 * S, 0.4, '#111111', '#222222');
             d.rect(originX + (depthMm - inset - 28) * S, yBot, 16 * S, 4 * S, 0.4, '#111111', '#222222');
         };
 
         // ============================================================
-        // 4. DOORSNEDE A-A (rechts naast vooraanzicht)
+        // 4. DOORSNEDE A-A (met detail-rondjes 1 & 2)
         // ============================================================
-        const sx = fx + drawW + 22;
+        const sx = fx + drawW + 18;
         const syTop = fyTop;
         const syBot = fyBot;
 
-        d.text('DOORSNEDE A-A', sx, 13.5, { size: 8, bold: true });
+        d.text('DOORSNEDE A-A', sx, 14, { size: 8, bold: true });
 
         let sCurY = 0;
         if (!isFloating && baseH > 0) {
@@ -563,26 +587,27 @@
             sCurY += baseH;
         }
 
-        // Onderste 19mm schijf (gearceerd)
         const drawSectionShelf = (yBottomMm) => {
             const ry = syBot - (yBottomMm + shelfT) * S;
             d.rect(sx, ry, drawD, shelfT * S, 0.7, '#111111', '#f2f2f2');
-            d.hatchRect(sx, ry, drawD, shelfT * S, 2.2);
+            d.hatchRect(sx, ry, drawD, shelfT * S, 2.0);
         };
         drawSectionShelf(sCurY);
         sCurY += shelfT;
 
-        layers.forEach((layer) => {
+        let detail1Y = syTop + 10;
+        let detail2Y = syTop + 10;
+
+        layers.forEach((layer, li) => {
             const lh = Number(layer.height) || 270;
             const yTop = syBot - (sCurY + lh) * S;
             const yBot = syBot - sCurY * S;
 
-            // Tussenschot achter 40mm railzone
+            // Tussenschot (warmwit) achter 40mm railzone
             d.rect(sx + 40 * S, yTop, (depthMm - 40) * S, lh * S, 0.45, '#555555', '#fafafa');
-            // 8mm achterwand (12mm vanaf achterzijde)
-            d.rect(sx + (depthMm - 20) * S, yTop - 4 * S, 8 * S, (lh + 8) * S, 0.5, '#111111', '#dddddd');
+            // 8mm achterwand in 5mm groef (12mm vanaf achterzijde)
+            d.rect(sx + (depthMm - 20) * S, yTop - 5 * S, 8 * S, (lh + 10) * S, 0.55, '#111111', '#dddddd');
 
-            // Optionele tussenlegplank bij 360mm laag
             if (lh >= 360) {
                 const midY = (yTop + yBot) / 2 - 7 * S;
                 d.rect(sx + 50 * S, midY, (depthMm - 74) * S, 14 * S, 0.5, '#111111', '#eeeeee');
@@ -598,6 +623,11 @@
 
             sCurY += lh;
             drawSectionShelf(sCurY);
+            // Kies de eerste tussenschijf (of bovenblad bij 1 laag) voor Detail 1 (rails) en Detail 2 (achterwand)
+            if (li === 0) {
+                detail1Y = syBot - (sCurY + shelfT / 2) * S;
+                detail2Y = syBot - (sCurY + shelfT / 2) * S;
+            }
             sCurY += shelfT;
         });
 
@@ -606,7 +636,10 @@
             d.rect(sx, ry, drawD, 8 * S, 0.65, '#111111', '#dcdcdc');
         }
 
-        // Maatvoering doorsnede (boven)
+        // Detail-rondjes (1) voor rails en (2) voor achterwand-groef op Doorsnede A-A
+        d.detailCallout(sx + 24 * S, detail1Y, 4.5, sx - 5.5, detail1Y - 6, 1);
+        d.detailCallout(sx + (depthMm - 14) * S, detail2Y, 4.0, sx + drawD + 5.5, detail2Y - 5, 2);
+
         d.dimH(sx, sx + 40 * S, syTop - 6, syTop, '40', true);
         d.dimH(sx, sx + drawD, syTop - 13, syTop, String(depthMm), true);
 
@@ -617,91 +650,161 @@
         const zyTop = fyTop;
         const zyBot = fyBot;
 
-        d.text('ZIJAANZICHT', zx, 13.5, { size: 8, bold: true });
+        d.text('ZIJAANZICHT', zx, 14, { size: 8, bold: true });
 
         let zCurY = 0;
         if (!isFloating && baseH > 0) {
             drawSideBase(zx, zyBot, false);
             zCurY += baseH;
         }
-        // Onderste 19mm schijf (doorlopend)
         d.rect(zx, zyBot - (zCurY + shelfT) * S, drawD, shelfT * S, 0.7, '#111111', '#e8e8e8');
         zCurY += shelfT;
-
-        // Één doorlopende naadloze 19mm zijwand tussen onder- en bovenblad
         const zSideH = layers.reduce((s, l) => s + (Number(l.height) || 270), 0) + Math.max(0, layers.length - 1) * shelfT;
         d.rect(zx, zyBot - (zCurY + zSideH) * S, drawD, zSideH * S, 0.7, '#111111', '#f7f7f7');
         zCurY += zSideH;
-
-        // Bovenste 19mm schijf (doorlopend)
         d.rect(zx, zyBot - (zCurY + shelfT) * S, drawD, shelfT * S, 0.7, '#111111', '#e8e8e8');
         zCurY += shelfT;
-
         if (hasTopOverlay) {
             d.rect(zx, zyBot - (zCurY + 8) * S, drawD, 8 * S, 0.65, '#111111', '#dcdcdc');
         }
         d.dimH(zx, zx + drawD, zyTop - 13, zyTop, String(depthMm), true);
 
         // ============================================================
-        // 5. BOVENAANZICHT (dicht onder het vooraanzicht)
+        // 5. HORIZONTALE DOORSNEDE B-B (dicht onder het vooraanzicht)
         // ============================================================
         const bx = fx;
         const by = fyBot + 20;
 
-        d.text('BOVENAANZICHT', bx, by - 6.5, { size: 8, bold: true });
+        d.text('HORIZONTALE DOORSNEDE B-B', bx, by - 6.5, { size: 8, bold: true });
 
-        // Buitenkader kast (boven = achterwand, onder = voorzijde met schuifsporen)
-        d.rect(bx, by, drawW, drawD, 0.75, '#111111', '#ffffff');
-        // 19mm zijwanden
-        d.rect(bx, by, shelfT * S, drawD, 0.6, '#111111', '#e8e8e8');
-        d.rect(bx + (outerW - shelfT) * S, by, shelfT * S, drawD, 0.6, '#111111', '#e8e8e8');
-        // 8mm achterwand (12mm vanaf achterrand)
-        d.rect(bx + shelfT * S, by + 12 * S, widthMm * S, 8 * S, 0.45, '#555555', '#e4e4e4');
+        // Buitencontour (boven = achterwand, onder = voorzijde met 2 sporen)
+        d.rect(bx, by, drawW, drawD, 0.7, '#111111', '#ffffff');
+        // Doorgesneden 19mm zijwanden (gearceerd!)
+        d.rect(bx, by, shelfT * S, drawD, 0.7, '#111111', '#eeeeee');
+        d.hatchRect(bx, by, shelfT * S, drawD, 2.0);
+        d.rect(bx + (outerW - shelfT) * S, by, shelfT * S, drawD, 0.7, '#111111', '#eeeeee');
+        d.hatchRect(bx + (outerW - shelfT) * S, by, shelfT * S, drawD, 2.0);
 
-        // Verticale tussenschotten (19mm) + vakmaatvoering
+        // Doorgesneden 8mm achterwand (12mm vanaf achterrand)
+        d.rect(bx + (shelfT - 5) * S, by + 12 * S, (widthMm + 10) * S, 8 * S, 0.5, '#111111', '#dddddd');
+
+        // Doorgesneden 19mm tussenschotten (gearceerd!)
         for (let b = 1; b < bays; b++) {
             const divX = bx + (shelfT + b * bayW - shelfT / 2) * S;
-            d.rect(divX, by, shelfT * S, (depthMm - 40) * S, 0.6, '#111111', '#e8e8e8');
+            d.rect(divX, by, shelfT * S, (depthMm - 40) * S, 0.65, '#111111', '#f0f0f0');
+            d.hatchRect(divX, by, shelfT * S, (depthMm - 40) * S, 2.0);
         }
-        // Vakbreedtes onder het bovenaanzicht
+
+        // Vakbreedtes onder Doorsnede B-B
         for (let b = 0; b < bays; b++) {
             const vx1 = bx + (shelfT + b * bayW) * S;
             const vx2 = bx + (shelfT + (b + 1) * bayW) * S;
-            d.dimH(vx1, vx2, by + drawD + 6, by + drawD, `${Math.round(bayW)}`, false);
+            d.dimH(vx1, vx2, by + drawD + 6, by + drawD, String(Math.round(bayW)), false);
         }
 
-        // 2 schuifsporen van onderste laag zichtbaar aan voorzijde (onderkant van bovenaanzicht)
+        // 2 schuifsporen (onderste laag) aan voorzijde
         const baseLayerMods = layers[0]?.modules || [];
         const planPanels = computeLayerPanelPositions(baseLayerMods, widthMm);
         planPanels.forEach((p) => {
             const px = bx + (shelfT + p.x) * S;
             const py = by + (depthMm - (p.rail === 1 ? 20 : 37)) * S;
-            d.rect(px, py, p.w * S, 8 * S, 0.6, '#111111', p.rail === 1 ? '#ffffff' : '#dddddd');
+            d.rect(px, py, p.w * S, 8 * S, 0.65, '#111111', p.rail === 1 ? '#ffffff' : '#dddddd');
         });
         d.dimV(by, by + drawD, bx - 6, bx, String(depthMm), true);
-        d.text('voorzijde (2 sporen)', bx + drawW + 2, by + drawD - 3, { size: 5.2, color: '#666666' });
+        d.text('voorzijde (2 sporen)', bx + drawW + 2, by + drawD - 3, { size: 5.4, color: '#555555' });
 
         // ============================================================
-        // 6. ZAAGLIJST VOORBEREIDEN VOOR BLAD 2 (A4)
+        // 6. UITVERGROTE DETAIL-RONDJES 1 & 2 (schaal 1:2, rechts op de A3)
+        // ============================================================
+        const DS = 0.5; // Schaal 1:2 (1mm echt = 0.5mm op A3 -> super scherp en compact)
+
+        // --- DETAIL 1 (1:2): Symmetrische 4mm aluminium U-rails in 19mm tussenschijf ---
+        const d1Cx = 362;
+        const d1Cy = 72;
+        const d1R = 42;
+        d.circle(d1Cx, d1Cy, d1R, 0.85, '#c4161c', '#ffffff');
+        d.circle(d1Cx - d1R + 6, d1Cy - d1R + 6, 3.8, 0.8, '#c4161c', '#c4161c');
+        d.text('1', d1Cx - d1R + 4.9, d1Cy - d1R + 4.4, { size: 7.5, bold: true, color: '#ffffff' });
+        d.text('DETAIL 1 — RAILS (1:2)', d1Cx - 20, d1Cy - d1R - 5.5, { size: 7.2, bold: true, color: '#111111' });
+
+        const d1X = d1Cx - 24;
+        const d1Y = d1Cy - (shelfT * DS) / 2;
+        const d1W = 52 * DS;
+        const d1H = shelfT * DS;
+
+        // 19mm schijf (gearceerd)
+        d.rect(d1X, d1Y, d1W, d1H, 0.8, '#111111', '#f3f3f3');
+        d.hatchRect(d1X, d1Y, d1W, d1H, 2.0);
+
+        // Bovenste laag (op de schijf): 2× 12×6×1.5 alu U-profiel (2mm verzonken -> 4mm uitsteek, 5mm plaat ertussen!)
+        for (const ux of [10, 27]) {
+            d.rect(d1X + ux * DS, d1Y - 4 * DS, 12 * DS, 6 * DS, 0.55, '#111111', '#cfd4d8');
+            d.rect(d1X + (ux + 1.5) * DS, d1Y - 4 * DS, 9 * DS, 4.5 * DS, 0.4, '#111111', '#ffffff');
+            // 8mm paneel
+            d.rect(d1X + (ux + 2) * DS, d1Y - 26 * DS, 8 * DS, 26.5 * DS, 0.7, '#111111', ux === 10 ? '#eaeaea' : '#dcdcdc');
+        }
+        // Onderste laag (onder de schijf): 2× 12×10×1.5 alu U-profiel (6mm verzonken -> 4mm uitsteek)
+        for (const ux of [10, 27]) {
+            d.rect(d1X + ux * DS, d1Y + (shelfT - 6) * DS, 12 * DS, 10 * DS, 0.55, '#111111', '#cfd4d8');
+            d.rect(d1X + (ux + 1.5) * DS, d1Y + (shelfT - 4.5) * DS, 9 * DS, 8.5 * DS, 0.4, '#111111', '#ffffff');
+            // 8mm paneel
+            d.rect(d1X + (ux + 2) * DS, d1Y + (shelfT - 2) * DS, 8 * DS, 26 * DS, 0.7, '#111111', ux === 10 ? '#eaeaea' : '#dcdcdc');
+        }
+
+        // Compacte CNC-maten in Detail 1
+        d.dimH(d1X, d1X + 10 * DS, d1Y + d1H + 17, d1Y + d1H, '10', false);
+        d.dimH(d1X + 22 * DS, d1X + 27 * DS, d1Y + d1H + 17, d1Y + d1H, '5', false);
+        d.dimV(d1Y, d1Y + d1H, d1X + d1W + 4, d1X + d1W, String(shelfT), false);
+        d.dimV(d1Y - 4 * DS, d1Y, d1X - 4, d1X, '4', true);
+        d.dimV(d1Y + d1H, d1Y + d1H + 4 * DS, d1X - 4, d1X, '4', true);
+        d.text('kern 11mm', d1X + d1W + 1.5, d1Y + d1H + 7, { size: 5.2, color: '#444444' });
+
+        // --- DETAIL 2 (1:2): 8mm Achterwand in 5mm CNC-groef op 12mm vanaf achterzijde ---
+        const d2Cx = 362;
+        const d2Cy = 166;
+        const d2R = 34;
+        d.circle(d2Cx, d2Cy, d2R, 0.85, '#c4161c', '#ffffff');
+        d.circle(d2Cx - d2R + 5, d2Cy - d2R + 5, 3.8, 0.8, '#c4161c', '#c4161c');
+        d.text('2', d2Cx - d2R + 3.9, d2Cy - d2R + 3.4, { size: 7.5, bold: true, color: '#ffffff' });
+        d.text('DETAIL 2 — ACHTERWAND (1:2)', d2Cx - 24, d2Cy - d2R - 5.5, { size: 7.2, bold: true, color: '#111111' });
+
+        const d2X = d2Cx - 16;
+        const d2Y = d2Cy - (shelfT * DS) / 2;
+        const d2W = 40 * DS; // Laatste 40mm van 19mm schijf (rechts = achterrand)
+        const d2H = shelfT * DS;
+
+        // 19mm schijf (gearceerd)
+        d.rect(d2X, d2Y, d2W, d2H, 0.8, '#111111', '#f3f3f3');
+        d.hatchRect(d2X, d2Y, d2W, d2H, 2.0);
+
+        // 8.5×5mm groef boven & onder op 12mm vanaf achterrand (x = 40 - 12 - 8.5 = 19.5..28mm)
+        const gStart = 19.5;
+        d.rect(d2X + gStart * DS, d2Y, 8.5 * DS, 5 * DS, 0.55, '#111111', '#ffffff');
+        d.rect(d2X + gStart * DS, d2Y + (shelfT - 5) * DS, 8.5 * DS, 5 * DS, 0.55, '#111111', '#ffffff');
+        // 8mm warmwitte achterwanden erin
+        d.rect(d2X + (gStart + 0.25) * DS, d2Y - 22 * DS, 8 * DS, 26.5 * DS, 0.7, '#111111', '#e6e4de');
+        d.rect(d2X + (gStart + 0.25) * DS, d2Y + (shelfT - 4.5) * DS, 8 * DS, 26.5 * DS, 0.7, '#111111', '#e6e4de');
+
+        d.dimH(d2X + 28 * DS, d2X + d2W, d2Y + d2H + 13, d2Y + d2H, '12', false);
+        d.dimH(d2X + gStart * DS, d2X + 28 * DS, d2Y + d2H + 13, d2Y + d2H, '8.5', false);
+        d.dimV(d2Y, d2Y + 5 * DS, d2X + d2W + 4, d2X + d2W, '5', false);
+        d.dimV(d2Y, d2Y + d2H, d2X - 4, d2X, String(shelfT), true);
+
+        // ============================================================
+        // 7. ONDERHOEK / TITLE BLOCK (rechtsonder, met SVG-logo)
         // ============================================================
         const cutRows = buildCutListRows(model);
-
-        // ============================================================
-        // 8. ONDERHOEK / TITLE BLOCK (rechtsonder, 162 × 52 mm)
-        // ============================================================
         const tbW = 162;
         const tbH = 52;
         const tbX = PAGE_W_MM - M - tbW;
         const tbY = PAGE_H_MM - M - tbH;
 
-        d.rect(tbX, tbY, tbW, tbH, 1.1, '#111111', '#ffffff');
-        // Horizontale lijnen in onderhoek
-        d.line(tbX, tbY + 14, tbX + tbW, tbY + 14, 0.7, '#111111');
+        d.rect(tbX, tbY, tbW, tbH, 1.2, '#111111', '#ffffff');
+        d.line(tbX, tbY + 15, tbX + tbW, tbY + 15, 0.75, '#111111');
         d.line(tbX, tbY + 28, tbX + tbW, tbY + 28, 0.5, '#111111');
         d.line(tbX, tbY + 40, tbX + tbW, tbY + 40, 0.5, '#111111');
-        // Verticale scheidingen in onderhoek
         d.line(tbX + 98, tbY, tbX + 98, tbY + tbH, 0.6, '#111111');
-        d.line(tbX + 130, tbY + 14, tbX + 130, tbY + tbH, 0.5, '#111111');
+        d.line(tbX + 130, tbY + 15, tbX + 130, tbY + tbH, 0.5, '#111111');
 
         const today = new Date().toISOString().slice(0, 10);
         const drawingNo = `TD-S01-${widthMm}x${totalH}`;
@@ -717,20 +820,30 @@
             ? `8mm HPL oplegblad (${model.topPanel.name || ''})`
             : 'Standaard (gelijk aan frame)';
 
-        d.text('TRIPLE DESIGN  ·  SYSTEM 01', tbX + 3, tbY + 2.5, { size: 9.5, bold: true });
-        d.text('TECHNISCHE WERKTEKENING / PRODUCTIE', tbX + 3, tbY + 8.5, { size: 6.2, color: '#555555' });
+        const extraImages = [];
+        if (logoDataUrl) {
+            extraImages.push({
+                image: logoDataUrl,
+                width: 36 * MM,
+                absolutePosition: { x: (tbX + 3) * MM, y: (tbY + 2.6) * MM }
+            });
+            d.text('SYSTEM 01 · WERKTEKENING', tbX + 43, tbY + 5.8, { size: 7.2, bold: true, color: '#222222' });
+        } else {
+            d.text('TRIPLE DESIGN  ·  SYSTEM 01', tbX + 3, tbY + 2.8, { size: 9.5, bold: true });
+            d.text('TECHNISCHE WERKTEKENING / PRODUCTIE', tbX + 3, tbY + 9.0, { size: 6.2, color: '#555555' });
+        }
 
-        d.text('TEK. NR.', tbX + 100, tbY + 2, { size: 5.2, color: '#666666' });
-        d.text(drawingNo, tbX + 100, tbY + 6.5, { size: 7.5, bold: true });
+        d.text('TEK. NR.', tbX + 100, tbY + 2.2, { size: 5.2, color: '#666666' });
+        d.text(drawingNo, tbX + 100, tbY + 7.0, { size: 7.5, bold: true });
 
-        d.text('ROMPMATERIAAL', tbX + 3, tbY + 15.5, { size: 5.2, color: '#666666' });
-        d.text(frameDesc, tbX + 3, tbY + 20.2, { size: 7.2, bold: true });
+        d.text('ROMPMATERIAAL', tbX + 3, tbY + 16.5, { size: 5.2, color: '#666666' });
+        d.text(frameDesc, tbX + 3, tbY + 21.0, { size: 7.2, bold: true });
 
-        d.text('SCHAAL', tbX + 100, tbY + 15.5, { size: 5.2, color: '#666666' });
-        d.text(`1:${scaleDenom}`, tbX + 100, tbY + 20.2, { size: 7.5, bold: true });
+        d.text('SCHAAL', tbX + 100, tbY + 16.5, { size: 5.2, color: '#666666' });
+        d.text(`1:${scaleDenom} / 1:2`, tbX + 100, tbY + 21.0, { size: 7.2, bold: true });
 
-        d.text('FORMAAT', tbX + 132, tbY + 15.5, { size: 5.2, color: '#666666' });
-        d.text('A3 (mm)', tbX + 132, tbY + 20.2, { size: 7.2, bold: true });
+        d.text('FORMAAT', tbX + 132, tbY + 16.5, { size: 5.2, color: '#666666' });
+        d.text('A3 (mm)', tbX + 132, tbY + 21.0, { size: 7.2, bold: true });
 
         d.text('ONDERSTEL / BOVENBLAD', tbX + 3, tbY + 29.5, { size: 5.2, color: '#666666' });
         d.text(`${baseDesc}  |  ${topDesc}`, tbX + 3, tbY + 34.0, { size: 6.3 });
@@ -751,24 +864,36 @@
         d.text('1 / 2', tbX + 132, tbY + 46.0, { size: 6.8 });
 
         // ============================================================
-        // 9. BLAD 2 (APARTE A4 STAAND): ZAAGLIJST / STUKLIJST
+        // 8. BLAD 2 (APARTE A4 STAAND): ZAAGLIJST / STUKLIJST
         // ============================================================
-        const page2Content = [
-            {
-                text: 'TRIPLE DESIGN  ·  SYSTEM 01',
-                fontSize: 13,
+        const page2Header = logoDataUrl
+            ? {
+                pageBreak: 'before',
+                pageSize: 'A4',
+                pageOrientation: 'portrait',
+                margin: [34, 30, 34, 10],
+                columns: [
+                    { image: logoDataUrl, width: 115 },
+                    {
+                        stack: [
+                            { text: 'SYSTEM 01 — ZAAGLIJST & STUKLIJST', fontSize: 11, bold: true, alignment: 'right' },
+                            { text: `${drawingNo}  (${today})  ·  Blad 2 / 2`, fontSize: 8.5, color: '#555555', alignment: 'right', margin: [0, 2, 0, 0] }
+                        ]
+                    }
+                ]
+            }
+            : {
+                text: `TRIPLE DESIGN · SYSTEM 01 — ZAAGLIJST & STUKLIJST (${drawingNo})`,
+                fontSize: 12,
                 bold: true,
                 pageBreak: 'before',
                 pageSize: 'A4',
                 pageOrientation: 'portrait',
-                margin: [34, 34, 34, 2]
-            },
-            {
-                text: `ZAAGLIJST & STUKLIJST  —  ${drawingNo}  (${today})  ·  Blad 2 / 2`,
-                fontSize: 9,
-                color: '#555555',
-                margin: [34, 0, 34, 12]
-            },
+                margin: [34, 34, 34, 12]
+            };
+
+        const page2Content = [
+            page2Header,
             {
                 margin: [34, 0, 34, 14],
                 table: {
@@ -837,7 +962,7 @@
                 }
             },
             {
-                text: 'Productie-aantekeningen:\n• Constructie romp: boven- en onderblad lopen door over de volle breedte; de 2 zijwanden lopen uit één stuk daartussen, en alle tussenschijven vallen tussen de zijwanden.\n• Railgroeven boven (onderkant schijf): 2× CNC-groef 12 × 6 mm (op 10 mm en 27 mm vanaf voorzijde, 5 mm zichtbare plaat ertussen) t.b.v. alu U-profiel 12×10×1,5 mm -> steekt 4 mm uit. Op tussenschijven doorlopend frezen; in het bovenblad blind stoppen 19 mm voor de zijkanten.\n• Railgroeven onder (bovenkant schijf): 2× CNC-groef 12 × 2 mm t.b.v. alu U-profiel 12×6×1,5 mm -> steekt 4 mm uit. Massieve kern tussenschijf = 11 mm.\n• Schuifpanelen: 8 mm tweezijdig HPL op MDF (binnenmaat U-profiel = 9 mm) met 1 centraal CNC-vingergat Ø 25 mm.',
+                text: 'Productie-aantekeningen:\n• Constructie romp: boven- en onderblad lopen door over de volle breedte; de 2 zijwanden lopen uit één stuk daartussen, en alle tussenschijven vallen tussen de zijwanden.\n• Railgroeven boven (onderkant schijf): 2× CNC-groef 12 × 6 mm (op 10 mm en 27 mm vanaf voorzijde, 5 mm zichtbare plaat ertussen) t.b.v. alu U-profiel 12×10×1,5 mm -> steekt 4 mm uit. Op tussenschijven doorlopend frezen; in het bovenblad blind stoppen 19 mm voor de zijkanten.\n• Railgroeven onder (bovenkant schijf): 2× CNC-groef 12 × 2 mm t.b.v. alu U-profiel 12×6×1,5 mm -> steekt 4 mm uit. Massieve kern tussenschijf = 11 mm.\n• Achterwand-groef (Detail 2): 8,5 × 5 mm op 12 mm vanaf achterzijde t.b.v. 8 mm warmwitte achterwand.\n• Schuifpanelen: 8 mm tweezijdig HPL op MDF (binnenmaat U-profiel = 9 mm) met 1 centraal CNC-vingergat Ø 25 mm.',
                 fontSize: 7.5,
                 color: '#444444',
                 lineHeight: 1.35,
@@ -852,6 +977,7 @@
             content: [
                 { canvas: d.canvas },
                 ...d.texts,
+                ...extraImages,
                 ...page2Content
             ],
             defaultStyle: {
@@ -860,7 +986,6 @@
             }
         };
 
-        // Zorg dat Roboto fonts beschikbaar zijn (fallback als vfs_fonts niet geladen is)
         if (!pdfMake.vfs) {
             const origin = window.location.origin;
             pdfMake.fonts = {
@@ -877,14 +1002,15 @@
         pdfMake.createPdf(docDefinition).download(fileName);
     }
 
-    window.downloadTechnicalDrawing = function () {
+    window.downloadTechnicalDrawing = async function () {
         const model = window.FEATUREDMODEL || (typeof FEATUREDMODEL !== 'undefined' ? FEATUREDMODEL : null);
         if (!model) {
             alert('Geen kastconfiguratie gevonden.');
             return;
         }
         try {
-            generateTechnicalDrawingPdf(model);
+            const logoDataUrl = await loadBrandLogoDataUrl();
+            generateTechnicalDrawingPdf(model, logoDataUrl);
         } catch (err) {
             console.error('Fout bij genereren A3 werktekening:', err);
             alert('Kon de A3 technische tekening niet genereren. Bekijk de console voor details.');
