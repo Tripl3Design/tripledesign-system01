@@ -2814,7 +2814,7 @@ async function uploadArBlob(blob, format) {
     return json.url;
 }
 
-function showArLaunchOverlay(href, isQuickLook) {
+function showArLaunchOverlay(href, isQuickLook, inIframe) {
     const existing = document.getElementById('arLaunchOverlay');
     if (existing) existing.remove();
 
@@ -2835,24 +2835,25 @@ function showArLaunchOverlay(href, isQuickLook) {
 
     const link = document.createElement('a');
     link.href = href;
-    if (isQuickLook) {
+    if (isQuickLook && !inIframe) {
+        // Native iOS Safari Quick Look requires rel="ar" with an <img> child and NO target attribute
         link.setAttribute('rel', 'ar');
-        link.setAttribute('target', '_top');
         const img = document.createElement('img');
         img.src = 'img/logo_tripledesign.svg';
         img.alt = '';
         img.style.cssText = 'width:1px;height:1px;opacity:0;position:absolute;pointer-events:none;';
         link.appendChild(img);
     } else {
-        link.setAttribute('target', '_top');
-        link.setAttribute('rel', 'noopener noreferrer');
+        // Inside cross-origin iframes (and Android Scene Viewer HTTPS App Link), target="_blank" is never blocked
+        link.setAttribute('target', '_blank');
+        link.setAttribute('rel', 'noopener');
     }
     const label = document.createElement('span');
     label.textContent = 'Open in AR';
     link.appendChild(label);
     link.style.cssText = 'display:inline-block;width:100%;background:#111;color:#fff;text-decoration:none;padding:12px 18px;font-size:14px;font-weight:500;letter-spacing:0.4px;margin-bottom:10px;';
     link.addEventListener('click', () => {
-        setTimeout(() => overlay.remove(), 600);
+        setTimeout(() => overlay.remove(), 1500);
     });
 
     const closeBtn = document.createElement('button');
@@ -2885,6 +2886,7 @@ if (arButton) {
             const browserName = window.uap?.getBrowser().name || '';
             const isIOS = osName.toLowerCase().includes('ios') || (/iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream);
             const useQuickLook = isIOS || browserName.toLowerCase().includes('safari');
+            const inIframe = (() => { try { return window.self !== window.top; } catch { return true; } })();
 
             let launchHref = '';
             if (useQuickLook) {
@@ -2893,14 +2895,12 @@ if (arButton) {
             } else {
                 if (!glbURL) throw new Error('GLB URL ontbreekt.');
                 const title = encodeURIComponent('TripleDesign System 01');
-                const fallback = encodeURIComponent(typeof window.getConfiguratorHostUrl === 'function' ? window.getConfiguratorHostUrl() : 'https://tripledesign-system01.web.app');
-                launchHref = `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(glbURL)}&mode=ar_preferred&resizable=false&title=${title}#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
+                // Use official HTTPS Scene Viewer App Link (works cleanly inside cross-origin iframes AND standalone on Android)
+                launchHref = `https://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(glbURL)}&mode=ar_preferred&resizable=false&title=${title}`;
             }
 
             // Show direct user-gesture AR launch button (works reliably inside cross-origin iframes & iOS Safari)
-            const link = showArLaunchOverlay(launchHref, useQuickLook);
-            // Also attempt immediate launch when not blocked by iframe/gesture policy
-            const inIframe = (() => { try { return window.self !== window.top; } catch { return true; } })();
+            const link = showArLaunchOverlay(launchHref, useQuickLook, inIframe);
             if (!inIframe) {
                 link.click();
             }
