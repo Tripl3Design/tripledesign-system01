@@ -2,11 +2,11 @@
   {
     "id": 10,
     "name": "vuren & bauhaus",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-10.jpg?v=5",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-10.jpg?v=6",
     "background": {
       "original": "d4d4d4"
     },
-    "width": 1620,
+    "width": 1850,
     "depth": 385,
     "shelfThickness": 19,
     "verticalShelves": false,
@@ -141,13 +141,78 @@
     ]
   },
   {
-    "id": 1,
-    "name": "puur crèmewit",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-1.jpg?v=5",
+    "id": 13,
+    "name": "zwevend tv-meubel zand",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-13.jpg?v=6",
     "background": {
       "original": "d4d4d4"
     },
-    "width": 2160,
+    "width": 1800,
+    "depth": 385,
+    "shelfThickness": 19,
+    "verticalShelves": false,
+    "floating": true,
+    "baseType": "low",
+    "frontMaterial": "fenix",
+    "shelfColor": {
+      "id": "beige-luxor",
+      "name": "zand",
+      "hex": "CFC5B6",
+      "roughness": 0.8
+    },
+    "topPanel": {
+      "enabled": true,
+      "hex": "EFEFED",
+      "name": "bianco kos"
+    },
+    "carcassColor": "F7F7F5",
+    "layers": [
+      {
+        "height": 270,
+        "modules": [
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 0,
+            "frontColor": {
+              "name": "bianco kos",
+              "hex": "EFEFED",
+              "material": "fenix"
+            }
+          },
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 1,
+            "frontColor": {
+              "name": "geribbeld eiken",
+              "hex": "C4A478",
+              "material": "special",
+              "finish": "fluted"
+            }
+          },
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 0,
+            "frontColor": {
+              "name": "sabbia (zand)",
+              "hex": "CBBBA4",
+              "material": "arpa"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 1,
+    "name": "puur crèmewit",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-1.jpg?v=6",
+    "background": {
+      "original": "d4d4d4"
+    },
+    "width": 2400,
     "depth": 385,
     "shelfThickness": 19,
     "verticalShelves": false,
@@ -257,11 +322,11 @@
   {
     "id": 8,
     "name": "bosgroen & walnoot",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-8.jpg?v=5",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-8.jpg?v=6",
     "background": {
       "original": "d4d4d4"
     },
-    "width": 1620,
+    "width": 1750,
     "depth": 385,
     "shelfThickness": 19,
     "verticalShelves": false,
@@ -396,13 +461,74 @@
     ]
   },
   {
-    "id": 7,
-    "name": "antraciet & brons",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-7.jpg?v=5",
+    "id": 14,
+    "name": "vuren & olijf lowboard",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-14.jpg?v=6",
     "background": {
       "original": "d4d4d4"
     },
-    "width": 1080,
+    "width": 1400,
+    "depth": 385,
+    "shelfThickness": 19,
+    "verticalShelves": false,
+    "floating": false,
+    "baseType": "high",
+    "frontMaterial": "gloss",
+    "shelfColor": {
+      "id": "3ply-naturel",
+      "name": "3-laags vuren",
+      "hex": "E3CFA8",
+      "roughness": 0.72,
+      "finish": "3ply"
+    },
+    "carcassColor": "F7F7F5",
+    "layers": [
+      {
+        "height": 360,
+        "modules": [
+          {
+            "width": 470,
+            "type": "sliding",
+            "rail": 0,
+            "frontColor": {
+              "name": "olijfgroen",
+              "hex": "4F5E3C",
+              "material": "gloss"
+            }
+          },
+          {
+            "width": 470,
+            "type": "sliding",
+            "rail": 1,
+            "frontColor": {
+              "name": "kvadrat steelcut sand",
+              "hex": "D2C6B2",
+              "material": "special",
+              "finish": "kvadrat"
+            }
+          },
+          {
+            "width": 470,
+            "type": "sliding",
+            "rail": 0,
+            "frontColor": {
+              "name": "mosterdgeel",
+              "hex": "D19B2A",
+              "material": "gloss"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "name": "antraciet & brons",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-7.jpg?v=6",
+    "background": {
+      "original": "d4d4d4"
+    },
+    "width": 1000,
     "depth": 385,
     "shelfThickness": 19,
     "verticalShelves": false,
@@ -457,7 +583,7 @@
             }
           },
           {
-            "width": 620,
+            "width": 470,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -518,7 +644,7 @@
             }
           },
           {
-            "width": 620,
+            "width": 470,
             "type": "sliding",
             "rail": 1,
             "frontColor": {
@@ -544,11 +670,11 @@
   {
     "id": 5,
     "name": "terracotta & eiken",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-5.jpg?v=5",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-5.jpg?v=6",
     "background": {
       "original": "d4d4d4"
     },
-    "width": 2160,
+    "width": 2100,
     "depth": 385,
     "shelfThickness": 19,
     "verticalShelves": false,
@@ -669,11 +795,11 @@
   {
     "id": 2,
     "name": "vuren & salie",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-2.jpg?v=5",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-2.jpg?v=6",
     "background": {
       "original": "d4d4d4"
     },
-    "width": 1620,
+    "width": 1800,
     "depth": 385,
     "shelfThickness": 19,
     "verticalShelves": false,
@@ -772,13 +898,82 @@
     ]
   },
   {
-    "id": 11,
-    "name": "taupe & brons",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-11.jpg?v=5",
+    "id": 15,
+    "name": "monochroom antraciet laag",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-15.jpg?v=6",
     "background": {
       "original": "d4d4d4"
     },
-    "width": 2160,
+    "width": 2200,
+    "depth": 385,
+    "shelfThickness": 19,
+    "verticalShelves": false,
+    "floating": false,
+    "baseType": "low",
+    "frontMaterial": "fenix",
+    "shelfColor": {
+      "id": "grigio-bromo",
+      "name": "antraciet",
+      "hex": "454749",
+      "roughness": 0.82
+    },
+    "carcassColor": "F7F7F5",
+    "layers": [
+      {
+        "height": 270,
+        "modules": [
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 0,
+            "frontColor": {
+              "name": "grigio bromo",
+              "hex": "454749",
+              "material": "fenix"
+            }
+          },
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 1,
+            "frontColor": {
+              "name": "grigio bromo",
+              "hex": "454749",
+              "material": "fenix"
+            }
+          },
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 0,
+            "frontColor": {
+              "name": "grigio bromo",
+              "hex": "454749",
+              "material": "fenix"
+            }
+          },
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 1,
+            "frontColor": {
+              "name": "grigio bromo",
+              "hex": "454749",
+              "material": "fenix"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "name": "taupe & brons",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-11.jpg?v=6",
+    "background": {
+      "original": "d4d4d4"
+    },
+    "width": 2300,
     "depth": 385,
     "shelfThickness": 19,
     "verticalShelves": false,
@@ -931,16 +1126,21 @@
           }
         ]
       }
-    ]
+    ],
+    "topPanel": {
+      "enabled": true,
+      "hex": "EAE2D2",
+      "name": "ivoor"
+    }
   },
   {
     "id": 4,
     "name": "hoogglans kobalt",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-4.jpg?v=5",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-4.jpg?v=6",
     "background": {
       "original": "d4d4d4"
     },
-    "width": 1080,
+    "width": 1200,
     "depth": 385,
     "shelfThickness": 19,
     "verticalShelves": false,
@@ -1060,11 +1260,11 @@
   {
     "id": 6,
     "name": "vuren & nachtblauw",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-6.jpg?v=5",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-6.jpg?v=6",
     "background": {
       "original": "d4d4d4"
     },
-    "width": 2160,
+    "width": 2000,
     "depth": 385,
     "shelfThickness": 19,
     "verticalShelves": false,
@@ -1174,13 +1374,67 @@
     ]
   },
   {
-    "id": 9,
-    "name": "crèmewit & bordeaux",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-9.jpg?v=5",
+    "id": 16,
+    "name": "compact dressoir terracotta",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-16.jpg?v=6",
     "background": {
       "original": "d4d4d4"
     },
-    "width": 1620,
+    "width": 1200,
+    "depth": 385,
+    "shelfThickness": 19,
+    "verticalShelves": false,
+    "floating": false,
+    "baseType": "high",
+    "frontMaterial": "arpa",
+    "shelfColor": {
+      "id": "bianco-kos",
+      "name": "crèmewit",
+      "hex": "EFEFED",
+      "roughness": 0.8
+    },
+    "topPanel": {
+      "enabled": true,
+      "hex": "B4654A",
+      "name": "terracotta"
+    },
+    "carcassColor": "F7F7F5",
+    "layers": [
+      {
+        "height": 360,
+        "modules": [
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 0,
+            "frontColor": {
+              "name": "terracotta",
+              "hex": "B4654A",
+              "material": "arpa"
+            }
+          },
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 1,
+            "frontColor": {
+              "name": "crema",
+              "hex": "E5DCCB",
+              "material": "arpa"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "name": "crèmewit & bordeaux",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-9.jpg?v=6",
+    "background": {
+      "original": "d4d4d4"
+    },
+    "width": 1550,
     "depth": 385,
     "shelfThickness": 19,
     "verticalShelves": false,
@@ -1316,11 +1570,11 @@
   {
     "id": 3,
     "name": "monochroom zwart",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-3.jpg?v=5",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-3.jpg?v=6",
     "background": {
       "original": "d4d4d4"
     },
-    "width": 1620,
+    "width": 1600,
     "depth": 385,
     "shelfThickness": 19,
     "verticalShelves": false,
@@ -1445,11 +1699,11 @@
   {
     "id": 12,
     "name": "diepblauw & oker",
-    "image": "projects/tripledesign-system01/img/thumbnails/preset-12.jpg?v=5",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-12.jpg?v=6",
     "background": {
       "original": "d4d4d4"
     },
-    "width": 1620,
+    "width": 1650,
     "depth": 385,
     "shelfThickness": 19,
     "verticalShelves": false,
