@@ -2705,31 +2705,35 @@ export function captureScreenshot() {
 
 function downscaleTextureForAr(tex, maxSize = 256) {
     if (!tex || !tex.image) return null;
-    const img = tex.image;
-    const w = img.width || img.naturalWidth || 0;
-    const h = img.height || img.naturalHeight || 0;
-    if (!w || !h) return null;
-    const scale = Math.min(1, maxSize / Math.max(w, h));
-    const tw = Math.max(16, Math.round(w * scale));
-    const th = Math.max(16, Math.round(h * scale));
-    const c = document.createElement('canvas');
-    c.width = tw;
-    c.height = th;
-    const ctx = c.getContext('2d');
-    if (!ctx) return null;
-    ctx.drawImage(img, 0, 0, tw, th);
-    const smallTex = new THREE.CanvasTexture(c);
-    smallTex.wrapS = tex.wrapS;
-    smallTex.wrapT = tex.wrapT;
-    smallTex.repeat.copy(tex.repeat);
-    smallTex.offset.copy(tex.offset);
-    smallTex.rotation = tex.rotation || 0;
-    smallTex.colorSpace = tex.colorSpace || THREE.SRGBColorSpace;
-    smallTex.needsUpdate = true;
-    return smallTex;
+    try {
+        const img = tex.image;
+        const w = img.width || img.naturalWidth || 0;
+        const h = img.height || img.naturalHeight || 0;
+        if (!w || !h) return null;
+        const scale = Math.min(1, maxSize / Math.max(w, h));
+        const tw = Math.max(16, Math.round(w * scale));
+        const th = Math.max(16, Math.round(h * scale));
+        const c = document.createElement('canvas');
+        c.width = tw;
+        c.height = th;
+        const ctx = c.getContext('2d');
+        if (!ctx) return null;
+        ctx.drawImage(img, 0, 0, tw, th);
+        const smallTex = new THREE.CanvasTexture(c);
+        smallTex.wrapS = tex.wrapS;
+        smallTex.wrapT = tex.wrapT;
+        smallTex.repeat.copy(tex.repeat);
+        smallTex.offset.copy(tex.offset);
+        smallTex.rotation = tex.rotation || 0;
+        smallTex.colorSpace = tex.colorSpace || THREE.SRGBColorSpace;
+        smallTex.needsUpdate = true;
+        return smallTex;
+    } catch {
+        return null;
+    }
 }
 
-function sanitizeSceneForAr(rootGroup, stripTextures = false) {
+function sanitizeSceneForAr(rootGroup, stripTextures = false, flattenMultiMat = false) {
     const toRemove = [];
     const matCache = new Map();
     const texCache = new Map();
@@ -2769,7 +2773,7 @@ function sanitizeSceneForAr(rootGroup, stripTextures = false) {
             return;
         }
         if (Array.isArray(mat)) {
-            obj.material = mat.map(convertMaterial);
+            obj.material = flattenMultiMat ? convertMaterial(mat[0]) : mat.map(convertMaterial);
         } else if (mat) {
             obj.material = convertMaterial(mat);
         }
@@ -2810,6 +2814,63 @@ async function uploadArBlob(blob, format) {
     return json.url;
 }
 
+function showArLaunchOverlay(href, isQuickLook) {
+    const existing = document.getElementById('arLaunchOverlay');
+    if (existing) existing.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'arLaunchOverlay';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;padding:24px;';
+
+    const card = document.createElement('div');
+    card.style.cssText = 'background:#fff;padding:24px 20px;max-width:320px;width:100%;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,0.25);';
+
+    const title = document.createElement('div');
+    title.textContent = '3D-model staat klaar';
+    title.style.cssText = 'font-weight:600;font-size:16px;margin-bottom:8px;color:#111;';
+
+    const sub = document.createElement('div');
+    sub.textContent = 'Tik op de knop om de kast op ware grootte in je ruimte te plaatsen.';
+    sub.style.cssText = 'font-size:13px;color:#555;margin-bottom:18px;line-height:1.4;';
+
+    const link = document.createElement('a');
+    link.href = href;
+    if (isQuickLook) {
+        link.setAttribute('rel', 'ar');
+        link.setAttribute('target', '_top');
+        const img = document.createElement('img');
+        img.src = 'img/logo_tripledesign.svg';
+        img.alt = '';
+        img.style.cssText = 'width:1px;height:1px;opacity:0;position:absolute;pointer-events:none;';
+        link.appendChild(img);
+    } else {
+        link.setAttribute('target', '_top');
+        link.setAttribute('rel', 'noopener noreferrer');
+    }
+    const label = document.createElement('span');
+    label.textContent = 'Open in AR';
+    link.appendChild(label);
+    link.style.cssText = 'display:inline-block;width:100%;background:#111;color:#fff;text-decoration:none;padding:12px 18px;font-size:14px;font-weight:500;letter-spacing:0.4px;margin-bottom:10px;';
+    link.addEventListener('click', () => {
+        setTimeout(() => overlay.remove(), 600);
+    });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.textContent = 'Sluiten';
+    closeBtn.style.cssText = 'background:transparent;border:none;color:#666;font-size:13px;padding:6px 12px;cursor:pointer;';
+    closeBtn.addEventListener('click', () => overlay.remove());
+
+    card.appendChild(title);
+    card.appendChild(sub);
+    card.appendChild(link);
+    card.appendChild(closeBtn);
+    overlay.appendChild(card);
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+    document.body.appendChild(overlay);
+    return link;
+}
+
 const arButton = document.getElementById('arButton');
 if (arButton) {
     arButton.addEventListener('click', async () => {
@@ -2823,31 +2884,29 @@ if (arButton) {
             const osName = window.uap?.getOS().name || '';
             const browserName = window.uap?.getBrowser().name || '';
             const isIOS = osName.toLowerCase().includes('ios') || (/iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream);
+            const useQuickLook = isIOS || browserName.toLowerCase().includes('safari');
 
-            if (isIOS || browserName.toLowerCase().includes('safari')) {
+            let launchHref = '';
+            if (useQuickLook) {
                 if (!usdzURL) throw new Error('USDZ URL ontbreekt.');
-                const a = document.createElement('a');
-                a.href = `${usdzURL}#allowsContentScaling=0`;
-                a.setAttribute('rel', 'ar');
-                const img = document.createElement('img');
-                img.src = 'img/logo_tripledesign.svg';
-                img.alt = 'Bekijk in AR';
-                img.style.width = '1px';
-                img.style.height = '1px';
-                a.appendChild(img);
-                document.body.appendChild(a);
-                a.click();
-                setTimeout(() => a.remove(), 1000);
+                launchHref = `${usdzURL}#allowsContentScaling=0`;
             } else {
                 if (!glbURL) throw new Error('GLB URL ontbreekt.');
                 const title = encodeURIComponent('TripleDesign System 01');
-                const fallback = encodeURIComponent('https://tripledesign-system01.web.app');
-                const intentUrl = `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(glbURL)}&mode=ar_preferred&resizable=false&title=${title}#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
-                window.location.href = intentUrl;
+                const fallback = encodeURIComponent(typeof window.getConfiguratorHostUrl === 'function' ? window.getConfiguratorHostUrl() : 'https://tripledesign-system01.web.app');
+                launchHref = `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(glbURL)}&mode=ar_preferred&resizable=false&title=${title}#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
+            }
+
+            // Show direct user-gesture AR launch button (works reliably inside cross-origin iframes & iOS Safari)
+            const link = showArLaunchOverlay(launchHref, useQuickLook);
+            // Also attempt immediate launch when not blocked by iframe/gesture policy
+            const inIframe = (() => { try { return window.self !== window.top; } catch { return true; } })();
+            if (!inIframe) {
+                link.click();
             }
         } catch (error) {
             console.error('Error during AR setup:', error);
-            alert('AR-ervaring kon niet worden gestart. Probeer opnieuw.');
+            alert(`AR-ervaring kon niet worden gestart: ${error?.message || error}`);
         } finally {
             if (loader) loader.style.display = 'none';
         }
@@ -2860,7 +2919,7 @@ async function exportModel() {
     const model = window.FEATUREDMODEL;
     if (!model) throw new Error('Geen kastmodel gevonden.');
 
-    const buildCleanExportScene = (stripTextures) => {
+    const buildCleanExportScene = (stripTextures, flattenMultiMat) => {
         // Save live viewer interaction state so exporting never mutates the interactive scene
         const prevInteractables = [...interactables];
         const prevOverlays = [...overlayMeshes];
@@ -2870,7 +2929,7 @@ async function exportModel() {
 
         const exportScene = new THREE.Scene();
         const { group } = buildCabinet(model, false);
-        sanitizeSceneForAr(group, stripTextures);
+        sanitizeSceneForAr(group, stripTextures, flattenMultiMat);
         exportScene.add(group);
         exportScene.updateMatrixWorld(true);
 
@@ -2895,12 +2954,12 @@ async function exportModel() {
     const isSafari = browserName.toLowerCase().includes('safari');
 
     if (isIOS || isSafari) {
-        let exportScene = buildCleanExportScene(false);
+        let exportScene = buildCleanExportScene(false, true);
         let arraybuffer = await usdzExporter.parseAsync(exportScene);
         if (!arraybuffer) throw new Error('USDZ export failed');
         let usdzBlob = new Blob([arraybuffer], { type: 'model/vnd.usdz+zip' });
         if (usdzBlob.size > 900000) {
-            exportScene = buildCleanExportScene(true);
+            exportScene = buildCleanExportScene(true, true);
             arraybuffer = await usdzExporter.parseAsync(exportScene);
             usdzBlob = new Blob([arraybuffer], { type: 'model/vnd.usdz+zip' });
         }
@@ -2921,9 +2980,9 @@ async function exportModel() {
                 { binary: true }
             );
         });
-        let glbBlob = await parseGlb(buildCleanExportScene(false));
+        let glbBlob = await parseGlb(buildCleanExportScene(false, false));
         if (glbBlob.size > 900000) {
-            glbBlob = await parseGlb(buildCleanExportScene(true));
+            glbBlob = await parseGlb(buildCleanExportScene(true, false));
         }
         const glbURL = await uploadArBlob(glbBlob, 'glb');
         return { glbURL };
