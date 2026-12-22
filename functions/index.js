@@ -243,18 +243,40 @@ exports.arModel = onRequest(
                     return res.status(400).json({ error: "Missing dataBase64" });
                 }
                 const buf = Buffer.from(dataBase64, "base64");
-                if (!buf.length || buf.length > 960000) {
-                    return res.status(413).json({ error: "AR model too large or empty", bytes: buf.length });
+                const MAX_BYTES = 8 * 1024 * 1024; // 8 MB
+                if (!buf.length || buf.length > MAX_BYTES) {
+                    return res.status(413).json({ error: `AR model too large or empty (${buf.length} bytes)`, bytes: buf.length });
                 }
 
                 const id = crypto.randomBytes(8).toString("hex");
                 const contentType = format === "usdz" ? "model/vnd.usdz+zip" : "model/gltf-binary";
-                await db.collection("arModels").doc(id).set({
-                    data: buf,
-                    format,
-                    contentType,
-                    createdAt: Date.now()
-                });
+                const CHUNK_SIZE = 750000; // safely under Firestore 1 MiB doc limit
+                const docRef = db.collection("arModels").doc(id);
+
+                if (buf.length <= CHUNK_SIZE) {
+                    await docRef.set({
+                        data: buf,
+                        chunkCount: 0,
+                        format,
+                        contentType,
+                        createdAt: Date.now()
+                    });
+                } else {
+                    const chunkCount = Math.ceil(buf.length / CHUNK_SIZE);
+                    await docRef.set({
+                        chunkCount,
+                        totalBytes: buf.length,
+                        format,
+                        contentType,
+                        createdAt: Date.now()
+                    });
+                    const writes = [];
+                    for (let i = 0; i < chunkCount; i++) {
+                        const slice = buf.subarray(i * CHUNK_SIZE, Math.min((i + 1) * CHUNK_SIZE, buf.length));
+                        writes.push(docRef.collection("chunks").doc(String(i)).set({ data: slice }));
+                    }
+                    await Promise.all(writes);
+                }
 
                 // Best-effort cleanup of expired AR models (>24h old)
                 const cutoff = Date.now() - 24 * 60 * 60 * 1000;
@@ -262,7 +284,14 @@ exports.arModel = onRequest(
                     .where("createdAt", "<", cutoff)
                     .limit(10)
                     .get()
-                    .then((snap) => Promise.all(snap.docs.map((d) => d.ref.delete())))
+                    .then((snap) => Promise.all(snap.docs.map(async (d) => {
+                        const cc = d.data()?.chunkCount || 0;
+                        if (cc > 0) {
+                            const cSnap = await d.ref.collection("chunks").get();
+                            await Promise.all(cSnap.docs.map((c) => c.ref.delete()));
+                        }
+                        await d.ref.delete();
+                    })))
                     .catch(() => {});
 
                 const host = req.get("x-forwarded-host") || req.get("host") || "tripledesign-system01.web.app";
@@ -281,13 +310,27 @@ exports.arModel = onRequest(
                 if (!id) {
                     return res.status(404).send("Not found");
                 }
-                const snap = await db.collection("arModels").doc(id).get();
+                const docRef = db.collection("arModels").doc(id);
+                const snap = await docRef.get();
                 if (!snap.exists) {
                     return res.status(404).send("AR model expired or not found");
                 }
                 const docData = snap.data();
-                const raw = docData?.data;
-                const buf = Buffer.isBuffer(raw) ? raw : (raw instanceof Uint8Array ? Buffer.from(raw) : null);
+                let buf = null;
+                const chunkCount = Number(docData?.chunkCount || 0);
+                if (chunkCount > 0) {
+                    const chunkSnaps = await Promise.all(
+                        Array.from({ length: chunkCount }, (_, i) => docRef.collection("chunks").doc(String(i)).get())
+                    );
+                    const parts = chunkSnaps.map((cs) => {
+                        const r = cs.data()?.data;
+                        return Buffer.isBuffer(r) ? r : (r instanceof Uint8Array ? Buffer.from(r) : Buffer.alloc(0));
+                    });
+                    buf = Buffer.concat(parts);
+                } else {
+                    const raw = docData?.data;
+                    buf = Buffer.isBuffer(raw) ? raw : (raw instanceof Uint8Array ? Buffer.from(raw) : null);
+                }
                 if (!buf || !buf.length) {
                     return res.status(404).send("Empty AR model");
                 }

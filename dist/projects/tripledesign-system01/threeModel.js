@@ -2958,7 +2958,7 @@ async function exportModel() {
         let arraybuffer = await usdzExporter.parseAsync(exportScene);
         if (!arraybuffer) throw new Error('USDZ export failed');
         let usdzBlob = new Blob([arraybuffer], { type: 'model/vnd.usdz+zip' });
-        if (usdzBlob.size > 900000) {
+        if (usdzBlob.size > 4500000) {
             exportScene = buildCleanExportScene(true, true);
             arraybuffer = await usdzExporter.parseAsync(exportScene);
             usdzBlob = new Blob([arraybuffer], { type: 'model/vnd.usdz+zip' });
@@ -2981,7 +2981,7 @@ async function exportModel() {
             );
         });
         let glbBlob = await parseGlb(buildCleanExportScene(false, false));
-        if (glbBlob.size > 900000) {
+        if (glbBlob.size > 4500000) {
             glbBlob = await parseGlb(buildCleanExportScene(true, false));
         }
         const glbURL = await uploadArBlob(glbBlob, 'glb');
