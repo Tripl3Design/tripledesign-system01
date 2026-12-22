@@ -2814,62 +2814,109 @@ async function uploadArBlob(blob, format) {
     return json.url;
 }
 
-function showArLaunchOverlay(href, isQuickLook, inIframe) {
+let modelViewerLoadPromise = null;
+function ensureModelViewerLoaded() {
+    if (customElements.get('model-viewer')) return Promise.resolve();
+    if (!modelViewerLoadPromise) {
+        modelViewerLoadPromise = new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.type = 'module';
+            s.src = 'https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js';
+            s.crossOrigin = 'anonymous';
+            s.onload = () => resolve();
+            s.onerror = () => reject(new Error('Kon AR viewer niet laden'));
+            document.head.appendChild(s);
+        });
+    }
+    return modelViewerLoadPromise;
+}
+
+async function showArLaunchOverlay({ glbURL, usdzURL, useQuickLook, inIframe }) {
     const existing = document.getElementById('arLaunchOverlay');
     if (existing) existing.remove();
 
     const overlay = document.createElement('div');
     overlay.id = 'arLaunchOverlay';
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;padding:24px;';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.65);display:flex;align-items:center;justify-content:center;padding:16px;';
 
     const card = document.createElement('div');
-    card.style.cssText = 'background:#fff;padding:24px 20px;max-width:320px;width:100%;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,0.25);';
+    card.style.cssText = 'background:#fff;padding:18px 16px;max-width:360px;width:100%;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,0.3);';
 
     const title = document.createElement('div');
-    title.textContent = '3D-model staat klaar';
-    title.style.cssText = 'font-weight:600;font-size:16px;margin-bottom:8px;color:#111;';
+    title.textContent = 'Bekijk in je ruimte (AR)';
+    title.style.cssText = 'font-weight:600;font-size:16px;margin-bottom:6px;color:#111;';
 
     const sub = document.createElement('div');
-    sub.textContent = 'Tik op de knop om de kast op ware grootte in je ruimte te plaatsen.';
-    sub.style.cssText = 'font-size:13px;color:#555;margin-bottom:18px;line-height:1.4;';
+    sub.textContent = 'Tik op de knop hieronder om de kast op ware grootte te plaatsen.';
+    sub.style.cssText = 'font-size:12.5px;color:#555;margin-bottom:12px;line-height:1.4;';
 
-    const link = document.createElement('a');
-    link.href = href;
-    if (isQuickLook && !inIframe) {
-        // Native iOS Safari Quick Look requires rel="ar" with an <img> child and NO target attribute
-        link.setAttribute('rel', 'ar');
-        const img = document.createElement('img');
-        img.src = 'img/logo_tripledesign.svg';
-        img.alt = '';
-        img.style.cssText = 'width:1px;height:1px;opacity:0;position:absolute;pointer-events:none;';
-        link.appendChild(img);
-    } else {
-        // Inside cross-origin iframes (and Android Scene Viewer HTTPS App Link), target="_blank" is never blocked
-        link.setAttribute('target', '_blank');
-        link.setAttribute('rel', 'noopener');
+    card.appendChild(title);
+    card.appendChild(sub);
+
+    if (!useQuickLook && glbURL) {
+        try {
+            await ensureModelViewerLoaded();
+            const mv = document.createElement('model-viewer');
+            mv.setAttribute('src', glbURL);
+            mv.setAttribute('alt', 'TripleDesign System 01');
+            mv.setAttribute('ar', '');
+            mv.setAttribute('ar-modes', 'webxr scene-viewer quick-look');
+            mv.setAttribute('ar-scale', 'fixed');
+            mv.setAttribute('camera-controls', '');
+            mv.setAttribute('shadow-intensity', '0.8');
+            mv.style.cssText = 'width:100%;height:240px;background:#e5e5e5;margin-bottom:12px;display:block;';
+
+            const arBtn = document.createElement('button');
+            arBtn.setAttribute('slot', 'ar-button');
+            arBtn.type = 'button';
+            arBtn.textContent = 'Plaats in je ruimte (AR)';
+            arBtn.style.cssText = 'position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:#111;color:#fff;border:none;padding:11px 20px;font-size:14px;font-weight:500;letter-spacing:0.3px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,0.28);cursor:pointer;';
+            mv.appendChild(arBtn);
+            card.appendChild(mv);
+        } catch (e) {
+            console.warn('model-viewer fallback:', e);
+        }
+
+        // Direct Scene Viewer fallback button (official com.google.android.googlequicksearchbox package)
+        const fallback = encodeURIComponent(typeof window.getConfiguratorHostUrl === 'function' ? window.getConfiguratorHostUrl() : 'https://tripledesign-system01.web.app');
+        const sceneTitle = encodeURIComponent('TripleDesign System 01');
+        const intentHref = `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(glbURL)}&mode=ar_preferred&resizable=false&title=${sceneTitle}#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${fallback};end;`;
+        const directLink = document.createElement('a');
+        directLink.href = intentHref;
+        directLink.textContent = 'Open in Google Scene Viewer';
+        directLink.style.cssText = 'display:block;width:100%;background:#111;color:#fff;text-decoration:none;padding:11px 16px;font-size:13.5px;font-weight:500;margin-bottom:8px;';
+        card.appendChild(directLink);
+    } else if (usdzURL) {
+        const link = document.createElement('a');
+        link.href = `${usdzURL}#allowsContentScaling=0`;
+        if (!inIframe) {
+            link.setAttribute('rel', 'ar');
+            const img = document.createElement('img');
+            img.src = 'img/logo_tripledesign.svg';
+            img.alt = '';
+            img.style.cssText = 'width:1px;height:1px;opacity:0;position:absolute;pointer-events:none;';
+            link.appendChild(img);
+        } else {
+            link.setAttribute('target', '_blank');
+            link.setAttribute('rel', 'noopener');
+        }
+        const label = document.createElement('span');
+        label.textContent = 'Open in Apple AR';
+        link.appendChild(label);
+        link.style.cssText = 'display:inline-block;width:100%;background:#111;color:#fff;text-decoration:none;padding:12px 18px;font-size:14px;font-weight:500;letter-spacing:0.4px;margin-bottom:10px;';
+        card.appendChild(link);
     }
-    const label = document.createElement('span');
-    label.textContent = 'Open in AR';
-    link.appendChild(label);
-    link.style.cssText = 'display:inline-block;width:100%;background:#111;color:#fff;text-decoration:none;padding:12px 18px;font-size:14px;font-weight:500;letter-spacing:0.4px;margin-bottom:10px;';
-    link.addEventListener('click', () => {
-        setTimeout(() => overlay.remove(), 1500);
-    });
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.textContent = 'Sluiten';
     closeBtn.style.cssText = 'background:transparent;border:none;color:#666;font-size:13px;padding:6px 12px;cursor:pointer;';
     closeBtn.addEventListener('click', () => overlay.remove());
-
-    card.appendChild(title);
-    card.appendChild(sub);
-    card.appendChild(link);
     card.appendChild(closeBtn);
+
     overlay.appendChild(card);
     overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
     document.body.appendChild(overlay);
-    return link;
 }
 
 const arButton = document.getElementById('arButton');
@@ -2888,22 +2935,10 @@ if (arButton) {
             const useQuickLook = isIOS || browserName.toLowerCase().includes('safari');
             const inIframe = (() => { try { return window.self !== window.top; } catch { return true; } })();
 
-            let launchHref = '';
-            if (useQuickLook) {
-                if (!usdzURL) throw new Error('USDZ URL ontbreekt.');
-                launchHref = `${usdzURL}#allowsContentScaling=0`;
-            } else {
-                if (!glbURL) throw new Error('GLB URL ontbreekt.');
-                const title = encodeURIComponent('TripleDesign System 01');
-                // Use official HTTPS Scene Viewer App Link (works cleanly inside cross-origin iframes AND standalone on Android)
-                launchHref = `https://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(glbURL)}&mode=ar_preferred&resizable=false&title=${title}`;
-            }
+            if (useQuickLook && !usdzURL) throw new Error('USDZ URL ontbreekt.');
+            if (!useQuickLook && !glbURL) throw new Error('GLB URL ontbreekt.');
 
-            // Show direct user-gesture AR launch button (works reliably inside cross-origin iframes & iOS Safari)
-            const link = showArLaunchOverlay(launchHref, useQuickLook, inIframe);
-            if (!inIframe) {
-                link.click();
-            }
+            await showArLaunchOverlay({ glbURL, usdzURL, useQuickLook, inIframe });
         } catch (error) {
             console.error('Error during AR setup:', error);
             alert(`AR-ervaring kon niet worden gestart: ${error?.message || error}`);
