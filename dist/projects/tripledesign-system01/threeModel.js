@@ -2768,7 +2768,7 @@ function sanitizeSceneForAr(rootGroup, stripTextures = false, flattenMultiMat = 
         const ud = obj.userData || {};
         const mat = obj.material;
         const isInvisibleHit = !Array.isArray(mat) && mat && mat.transparent && mat.opacity === 0;
-        if (ud.isOverlayButton || ud.action === 'select' || ud.action === 'play' || isInvisibleHit || !obj.visible) {
+        if (ud.isOverlayButton || isInvisibleHit || !obj.visible) {
             toRemove.push(obj);
             return;
         }
