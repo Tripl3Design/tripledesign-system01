@@ -137,7 +137,7 @@
                 transform: translateY(10px);
               }
               #mobileOffcanvas {
-                will-change: height;
+                will-change: transform;
                 overscroll-behavior: none;
               }
               #modelviewer,
@@ -269,17 +269,41 @@
                   #swipeMessage {
                     font-size: 0.85rem;
                     letter-spacing: 0.3px;
-                    opacity: 1;
-                    transition: opacity 0.25s ease;
+                    color: #222;
                   }
-
-                  #swipeMessage.hidden {
-                    opacity: 0;
-                    pointer-events: none;
+                  #sheetQuickActions {
+                    display: none;
+                    width: 100%;
+                    padding: 0 20px;
+                    align-items: center;
+                    justify-content: space-between;
+                    font-size: 0.78rem;
+                    letter-spacing: 0.3px;
+                  }
+                  #sheetQuickActions.visible {
+                    display: flex;
+                  }
+                  .sheet-quick-btn {
+                    background: none;
+                    border: none;
+                    padding: 4px 10px;
+                    color: #333;
+                    font-size: 0.78rem;
+                    font-weight: 500;
+                    letter-spacing: 0.3px;
+                    cursor: pointer;
+                    touch-action: manipulation;
+                  }
+                  .sheet-quick-btn:active {
+                    opacity: 0.5;
                   }
                 </style>
                 <div id="swipeMessage" class="w-100 m-0 p-0 text-center">
                     veeg of tik om te configureren
+                </div>
+                <div id="sheetQuickActions" aria-label="Menuweergave">
+                  <button type="button" class="sheet-quick-btn" id="sheetBtnClose">verberg</button>
+                  <button type="button" class="sheet-quick-btn" id="sheetBtnToggleSize">volledig</button>
                 </div>
               </div>
           
@@ -292,18 +316,23 @@
           const offcanvasContent = document.getElementById('offcanvasContent');
           const actionButtons = document.getElementById('mobileActionButtons');
           const swipeMessage = document.getElementById('swipeMessage');
+          const sheetQuickActions = document.getElementById('sheetQuickActions');
+          const sheetBtnClose = document.getElementById('sheetBtnClose');
+          const sheetBtnToggleSize = document.getElementById('sheetBtnToggleSize');
 
           const HANDLE_HEIGHT = 80;
           const TOP_MARGIN = 76;
           const STATES = ['closed', 'half', 'full'];
           let sheetState = 'closed';
-          let isFirstOpen = true;
 
-          // Drag tracking
+          // Drag tracking (GPU transform-only during drag -> zero layout reflow & zero WebGL resize mid-drag)
           let dragging = false;
           let activePointerId = null;
           let startY = 0;
-          let startHeight = HANDLE_HEIGHT;
+          let startVisibleH = HANDLE_HEIGHT;
+          let currentVisibleH = HANDLE_HEIGHT;
+          let pendingVisibleH = HANDLE_HEIGHT;
+          let dragRafId = null;
           let startTime = 0;
           let lastY = 0;
           let lastTime = 0;
@@ -322,9 +351,27 @@
           }
 
           function getViewerHeightForSheet(sheetH, snaps) {
-            // Viewer schaalt mee tot de bovenste helft zodat de 3D-kast mooi kleiner wordt bij half scherm
             const clampedSheet = Math.max(snaps.closed, Math.min(sheetH, snaps.half));
             return Math.max(160, Math.round(snaps.vh - clampedSheet));
+          }
+
+          function setSheetTransform(visibleH, snaps) {
+            currentVisibleH = visibleH;
+            const offsetY = Math.round(snaps.full - visibleH);
+            mobileOffcanvas.style.transform = `translate3d(0, ${offsetY}px, 0)`;
+          }
+
+          function updateHandleLabels(state) {
+            const isOpen = state !== 'closed';
+            if (swipeMessage) {
+              swipeMessage.style.display = isOpen ? 'none' : 'block';
+            }
+            if (sheetQuickActions) {
+              sheetQuickActions.classList.toggle('visible', isOpen);
+            }
+            if (sheetBtnToggleSize) {
+              sheetBtnToggleSize.textContent = state === 'full' ? 'half scherm' : 'volledig';
+            }
           }
 
           function applyState(state, animate) {
@@ -333,22 +380,38 @@
             const targetSheetH = snaps[state];
             const targetViewerH = getViewerHeightForSheet(targetSheetH, snaps);
 
-            const tr = animate ? 'height 0.28s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
-            mobileOffcanvas.style.transition = tr;
-            modelviewer.style.transition = tr;
+            // Fixed full height on sheet so all movement is pure GPU translate3d
+            mobileOffcanvas.style.height = snaps.full + 'px';
+            mobileOffcanvas.style.transition = animate ? 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
+            setSheetTransform(targetSheetH, snaps);
 
-            mobileOffcanvas.style.height = targetSheetH + 'px';
+            // Scale 3D viewer once per snap (not on every drag pixel)
+            modelviewer.style.transition = animate ? 'height 0.24s cubic-bezier(0.22, 1, 0.36, 1)' : 'none';
             modelviewer.style.height = targetViewerH + 'px';
 
             const isOpen = state !== 'closed';
+            offcanvasContent.style.height = Math.max(0, targetSheetH - HANDLE_HEIGHT) + 'px';
             offcanvasContent.style.overflowY = isOpen ? 'auto' : 'hidden';
             if (actionButtons) {
               actionButtons.classList.toggle('sheet-open', isOpen);
             }
-            if (isOpen && isFirstOpen && swipeMessage) {
-              swipeMessage.classList.add('hidden');
-              isFirstOpen = false;
-            }
+            updateHandleLabels(state);
+          }
+
+          // Quick action buttons inside handle (prevent drag capture)
+          if (sheetBtnClose) {
+            sheetBtnClose.addEventListener('pointerdown', (e) => e.stopPropagation());
+            sheetBtnClose.addEventListener('click', (e) => {
+              e.stopPropagation();
+              applyState('closed', true);
+            });
+          }
+          if (sheetBtnToggleSize) {
+            sheetBtnToggleSize.addEventListener('pointerdown', (e) => e.stopPropagation());
+            sheetBtnToggleSize.addEventListener('click', (e) => {
+              e.stopPropagation();
+              applyState(sheetState === 'full' ? 'half' : 'full', true);
+            });
           }
 
           function beginDrag(clientY, pointerId) {
@@ -359,9 +422,9 @@
             startTime = performance.now();
             lastTime = startTime;
             velocityY = 0;
-            startHeight = mobileOffcanvas.getBoundingClientRect().height;
+            startVisibleH = currentVisibleH;
+            pendingVisibleH = currentVisibleH;
             mobileOffcanvas.style.transition = 'none';
-            modelviewer.style.transition = 'none';
           }
 
           function moveDrag(clientY) {
@@ -369,7 +432,6 @@
             const now = performance.now();
             const dt = now - lastTime;
             if (dt > 0) {
-              // Smoothed velocity (positive = omhoog vegen)
               const instVel = (lastY - clientY) / dt;
               velocityY = velocityY * 0.4 + instVel * 0.6;
               lastY = clientY;
@@ -377,24 +439,34 @@
             }
 
             const snaps = getSnapHeights();
-            const rawHeight = startHeight + (startY - clientY);
+            const rawHeight = startVisibleH + (startY - clientY);
             let nextHeight = rawHeight;
 
-            // Zachte rubber-band weerstand buiten de grenzen
             if (rawHeight < snaps.closed) {
               nextHeight = snaps.closed - (snaps.closed - rawHeight) * 0.15;
             } else if (rawHeight > snaps.full) {
               nextHeight = snaps.full + (rawHeight - snaps.full) * 0.15;
             }
 
-            mobileOffcanvas.style.height = Math.round(nextHeight) + 'px';
-            modelviewer.style.height = getViewerHeightForSheet(nextHeight, snaps) + 'px';
+            pendingVisibleH = nextHeight;
+            if (dragRafId === null) {
+              dragRafId = requestAnimationFrame(() => {
+                dragRafId = null;
+                if (dragging) {
+                  setSheetTransform(pendingVisibleH, getSnapHeights());
+                }
+              });
+            }
           }
 
           function endDrag(clientY, wasCancelled) {
             if (!dragging) return;
             dragging = false;
             activePointerId = null;
+            if (dragRafId !== null) {
+              cancelAnimationFrame(dragRafId);
+              dragRafId = null;
+            }
 
             const snaps = getSnapHeights();
             const elapsed = performance.now() - startTime;
@@ -413,7 +485,7 @@
             }
 
             const currentIdx = STATES.indexOf(sheetState);
-            const currentH = mobileOffcanvas.getBoundingClientRect().height;
+            const finalH = pendingVisibleH;
 
             // Snelle flick omhoog/omlaag
             if (velocityY > 0.35 && totalDelta > 18) {
@@ -428,7 +500,7 @@
             }
 
             // Anders: snap naar dichtstbijzijnde stand
-            const distances = STATES.map((s) => ({ state: s, dist: Math.abs(currentH - snaps[s]) }));
+            const distances = STATES.map((s) => ({ state: s, dist: Math.abs(finalH - snaps[s]) }));
             distances.sort((a, b) => a.dist - b.dist);
             applyState(distances[0].state, true);
           }
@@ -436,6 +508,7 @@
           // Pointer events op de handgreep (werkt met vinger, muis en stylus)
           collapseOffcanvas.addEventListener('pointerdown', function (e) {
             if (e.button !== undefined && e.button !== 0) return;
+            if (e.target && e.target.closest && e.target.closest('.sheet-quick-btn')) return;
             e.preventDefault();
             try { collapseOffcanvas.setPointerCapture(e.pointerId); } catch (_) {}
             beginDrag(e.clientY, e.pointerId);
@@ -458,13 +531,16 @@
             endDrag(e.clientY, true);
           });
 
-          // Pull-down vanuit bovenkant van #offcanvasContent wanneer scrollTop === 0
+          // Pull-down vanuit bovenkant van #offcanvasContent: direct vanaf de eerste omlaag-pixel onderscheppen
+          // zodat Chrome Android niet de adresbalk of pull-to-refresh pakt
           let contentTouchStartY = 0;
+          let contentAtTopOnStart = false;
           let contentPullActive = false;
 
           offcanvasContent.addEventListener('touchstart', function (e) {
             if (e.touches.length !== 1) return;
             contentTouchStartY = e.touches[0].clientY;
+            contentAtTopOnStart = offcanvasContent.scrollTop <= 0;
             contentPullActive = false;
           }, { passive: true });
 
@@ -473,17 +549,17 @@
             const y = e.touches[0].clientY;
             const dy = y - contentTouchStartY; // positive = omlaag vegen
             if (!contentPullActive) {
-              if (offcanvasContent.scrollTop <= 0 && dy > 10 && sheetState !== 'closed') {
+              if (contentAtTopOnStart && offcanvasContent.scrollTop <= 0 && dy > 1 && sheetState !== 'closed') {
+                // Direct preventDefault vanaf de allereerste omlaag-pixel!
+                e.preventDefault();
                 contentPullActive = true;
                 beginDrag(y, 'content-touch');
-              } else {
-                return;
+                moveDrag(y);
               }
+              return;
             }
-            if (contentPullActive) {
-              e.preventDefault();
-              moveDrag(y);
-            }
+            e.preventDefault();
+            moveDrag(y);
           }, { passive: false });
 
           offcanvasContent.addEventListener('touchend', function (e) {
@@ -693,7 +769,7 @@
   <script src="js/controlpanel.js?v=20261219a" defer></script>
   <script src="js/colorChanger.js?v=20261215" defer></script>
 
-  <script src="projects/tripledesign-system01/settings.js?v=20261222d" defer></script>
+  <script src="projects/tripledesign-system01/settings.js?v=20261224a" defer></script>
 
   <!-- PDFMake -->
   <script src="https://cdn.jsdelivr.net/npm/pdfmake@0.2.18/build/pdfmake.min.js"></script>
@@ -733,13 +809,24 @@
     window.getDownloadURL = getDownloadURL;
   </script>
 
-  <!-- Voorkomen dat herladen problemen geeft -->
+  <!-- Behoud het actuele kastontwerp bij kantelen (portrait <-> landscape) -->
   <script>
-    window.addEventListener("orientationchange", function () {
-      setTimeout(() => {
-        if (document.readyState === "complete") window.location.reload();
-      }, 500);
-    });
+    (function () {
+      const initialPortrait = windowHeight > windowWidth;
+      window.addEventListener("orientationchange", function () {
+        setTimeout(() => {
+          if (document.readyState !== "complete") return;
+          const nowPortrait = window.innerHeight > window.innerWidth;
+          if (nowPortrait === initialPortrait) return; // alleen herladen bij echte portrait <-> landscape wissel
+          try {
+            if (window.FEATUREDMODEL) {
+              sessionStorage.setItem('system01_orientation_draft', JSON.stringify(window.FEATUREDMODEL));
+            }
+          } catch (_) {}
+          window.location.reload();
+        }, 350);
+      });
+    })();
   </script>
 
 

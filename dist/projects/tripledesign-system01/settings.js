@@ -2022,7 +2022,19 @@ async function handleModelSelection() {
     const modelsPromise = fetch(`projects/${brand}-${product}/models.json`, { cache: 'no-store' }).then((r) => r.json());
     [ALLCOLORS, ALLMODELS] = await Promise.all([colorsPromise, modelsPromise]);
 
-    if (urlParams.has('id')) {
+    // Herstel actief kastontwerp na telefoon kantelen (portrait <-> landscape)
+    let savedDraft = null;
+    try {
+        const rawDraft = sessionStorage.getItem('system01_orientation_draft');
+        if (rawDraft) {
+            sessionStorage.removeItem('system01_orientation_draft');
+            savedDraft = JSON.parse(rawDraft);
+        }
+    } catch (_) { /* ignore */ }
+
+    if (savedDraft && typeof savedDraft === 'object') {
+        showFeaturedModel(savedDraft, null);
+    } else if (urlParams.has('id')) {
         const modelId = urlParams.get('id');
         const idx = ALLMODELS.findIndex((item) => item.id == modelId);
         showFeaturedModel(idx >= 0 ? JSON.parse(JSON.stringify(ALLMODELS[idx])) : getRandomPresetModel(), null);
