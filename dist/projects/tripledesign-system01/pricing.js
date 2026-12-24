@@ -3,6 +3,9 @@ let currentModel = {};
 let currentTotalPrice = "0";
 
 function getSystem01HeightMm(model) {
+    if (window.System01Pricing) {
+        return window.System01Pricing.getHeightMm(model);
+    }
     const baseH = model.floating ? 0 : (model.baseType === 'low' ? 60 : 180);
     const shelfT = Number(model.shelfThickness ?? 19);
     const layers = Array.isArray(model.layers) ? model.layers : [];
@@ -13,47 +16,17 @@ function getSystem01HeightMm(model) {
 }
 
 function pricing(model) {
-    let totalPrice = 0;
+    const colors = typeof ALLCOLORS !== 'undefined' ? ALLCOLORS : window.ALLCOLORS;
+    const calcResult = window.System01Pricing
+        ? window.System01Pricing.calc(model, colors)
+        : { price: 0, discount: 0, remnantPanels: 0, totalPanels: 0 };
 
-    const widthMm = Number(model.width) || 1500;
-    const layers = Array.isArray(model.layers) ? model.layers : [];
-
-    // Onderstel / wandmontage basisprijs (100% CNC uit hetzelfde 19mm framemateriaal)
-    totalPrice += model.floating ? 60 : (model.baseType === 'high' ? 95 : 85);
-
-    // Horizontale schijven: €45 per strekkende meter
-    const shelfCount = layers.length + 1;
-    totalPrice += shelfCount * (widthMm / 1000) * 45;
-
-    // Optioneel slijtvast HPL bovenblad (+€95)
-    if (model.topPanel && model.topPanel.enabled) {
-        totalPrice += 95;
-    }
-
-    // Adaptieve vakken (max 600 mm overspanning) & standaard schuifpanelen (320 / 470 / 620 mm)
-    const heightFactorMap = { 180: 0.8, 270: 1.0, 360: 1.25 };
-    const widthBaseMap = { 320: 85, 470: 105, 620: 125 };
-    const typeSurchargeMap = { open: 0, sliding: 25, door: 45, drawer: 75 };
-
-    for (const layer of layers) {
-        const hFactor = heightFactorMap[Number(layer.height)] ?? 1.0;
-        for (const mod of layer.modules || []) {
-            const wBase = widthBaseMap[Number(mod.width)] ?? Math.round(45 + (Number(mod.width) || 470) * (80 / 620));
-            const tExtra = typeSurchargeMap[mod.type] ?? 0;
-            const extraDrawers =
-                mod.type === 'drawer'
-                    ? (mod.drawerLayout === '3-equal' ? 2 : (mod.drawerLayout === '2-equal' || mod.drawerLayout === '2-asym' ? 1 : 0))
-                    : 0;
-            const specialExtra = mod.type !== 'open' && mod.frontColor?.material === 'special' ? 45 : 0;
-            totalPrice += Math.round(wBase * hFactor + tExtra + extraDrawers * 55 + specialExtra);
-        }
-    }
-
-    // Circulaire restpartij-korting (€15 korting per schuifpaneel uit beschikbare reststukken)
-    const remnantStats = typeof window.getCabinetRemnantStats === 'function'
-        ? window.getCabinetRemnantStats(model)
-        : { remnantPanels: 0, totalPanels: 0, discount: 0 };
-    totalPrice = Math.max(0, totalPrice - remnantStats.discount);
+    let totalPrice = calcResult.price;
+    const remnantStats = {
+        remnantPanels: calcResult.remnantPanels,
+        totalPanels: calcResult.totalPanels,
+        discount: calcResult.discount
+    };
 
     if (isNaN(totalPrice)) {
         console.error("Fout: Prijsberekening resulteerde in NaN.", model);
