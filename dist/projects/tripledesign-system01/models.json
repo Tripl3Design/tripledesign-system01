@@ -322,6 +322,145 @@
     ]
   },
   {
+    "id": 17,
+    "name": "zand & pop-art",
+    "image": "projects/tripledesign-system01/img/thumbnails/preset-17.jpg?v=7",
+    "background": {
+      "original": "d4d4d4"
+    },
+    "width": 1600,
+    "depth": 385,
+    "shelfThickness": 19,
+    "verticalShelves": false,
+    "floating": false,
+    "baseType": "high",
+    "frontMaterial": "fenix",
+    "shelfColor": {
+      "id": "beige-luxor",
+      "name": "zand",
+      "hex": "CFC5B6",
+      "roughness": 0.8
+    },
+    "carcassColor": "F7F7F5",
+    "photoOverlay": {
+      "enabled": true,
+      "dataUrl": "projects/tripledesign-system01/img/presets/preset-17-art.jpg",
+      "naturalWidth": 2000,
+      "naturalHeight": 791,
+      "fileName": "pop-art-print.jpg",
+      "zoom": 1,
+      "offsetX": 0,
+      "offsetY": 0
+    },
+    "layers": [
+      {
+        "height": 270,
+        "modules": [
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 0,
+            "frontColor": {
+              "name": "beige luxor",
+              "hex": "CFC5B6",
+              "material": "fenix"
+            }
+          },
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 1,
+            "frontColor": {
+              "name": "beige luxor",
+              "hex": "CFC5B6",
+              "material": "fenix"
+            }
+          },
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 0,
+            "frontColor": {
+              "name": "beige luxor",
+              "hex": "CFC5B6",
+              "material": "fenix"
+            }
+          }
+        ]
+      },
+      {
+        "height": 270,
+        "modules": [
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 0,
+            "frontColor": {
+              "name": "beige luxor",
+              "hex": "CFC5B6",
+              "material": "fenix"
+            }
+          },
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 1,
+            "frontColor": {
+              "name": "beige luxor",
+              "hex": "CFC5B6",
+              "material": "fenix"
+            }
+          },
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 0,
+            "frontColor": {
+              "name": "beige luxor",
+              "hex": "CFC5B6",
+              "material": "fenix"
+            }
+          }
+        ]
+      },
+      {
+        "height": 270,
+        "modules": [
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 0,
+            "frontColor": {
+              "name": "beige luxor",
+              "hex": "CFC5B6",
+              "material": "fenix"
+            }
+          },
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 1,
+            "frontColor": {
+              "name": "beige luxor",
+              "hex": "CFC5B6",
+              "material": "fenix"
+            }
+          },
+          {
+            "width": 620,
+            "type": "sliding",
+            "rail": 0,
+            "frontColor": {
+              "name": "beige luxor",
+              "hex": "CFC5B6",
+              "material": "fenix"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
     "id": 8,
     "name": "bosgroen & walnoot",
     "image": "projects/tripledesign-system01/img/thumbnails/preset-8.jpg?v=7",
