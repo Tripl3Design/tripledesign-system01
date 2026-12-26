@@ -1443,7 +1443,7 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
         });
         const radioMesh = new THREE.Mesh(new THREE.PlaneGeometry(radioSize, radioSize), radioMat);
         radioMesh.position.set(0, h / 2 - radioMargin, overlayBaseZ + 0.0012);
-        radioMesh.visible = showRadioButtons;
+        radioMesh.visible = showRadioButtons && !photoOverlayCtx;
         radioMesh.userData = { layerIndex, moduleIndex, action: 'select', isOverlayButton: true };
         moduleGroup.add(radioMesh);
         radioButtonsMap.set(key, radioMesh);
@@ -2402,7 +2402,8 @@ function isAnyAnimationActive() {
 }
 
 function applyRadioButtonsVisibility() {
-    const visible = showRadioButtons && !isAnyAnimationActive();
+    const hasPhotoOverlay = Boolean(window.FEATUREDMODEL?.photoOverlay?.enabled);
+    const visible = showRadioButtons && !hasPhotoOverlay && !isAnyAnimationActive();
     radioButtonsMap.forEach((mesh) => {
         mesh.visible = visible;
     });

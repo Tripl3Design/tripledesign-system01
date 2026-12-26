@@ -1447,7 +1447,7 @@ function syncRadioButtonsVisibility() {
 }
 
 function updateFeaturedModel(model) {
-    import('/projects/tripledesign-system01/threeModel.js?v=20261226a')
+    import('/projects/tripledesign-system01/threeModel.js?v=20261226b')
         .then((main) => {
             const viewer = document.getElementById('modelviewer');
             if (!mainModule) {
@@ -2520,7 +2520,7 @@ function initSettings(model) {
 
             modCode = /*html*/ `
                 <div class="pb-3">
-                    <div class="text-muted mb-3" style="font-size: 12px;">selecteer een front door in de 3d op een rondje te klikken</div>
+                    ${photo ? '' : '<div class="text-muted mb-3" style="font-size: 12px;">selecteer een front door in de 3d op een rondje te klikken</div>'}
 
                     <div>
                         <div class="text-muted mb-1" style="font-size: 12px;">breedte</div>
