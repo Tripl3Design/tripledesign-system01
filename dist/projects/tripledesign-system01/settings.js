@@ -679,13 +679,55 @@ function autoLayoutCabinetForWidth(model) {
     ensureValidSelection(model);
 }
 
-// Past de kastbreedte per cm aan met behoud van vaste standaardpanelen (300 / 450 / 600 mm).
+function getWidestFewestPanelWidths(totalWidthMm) {
+    const candidates = getCandidateSymStandardPatterns(totalWidthMm);
+    if (!candidates.length) {
+        return getSalesReadyWidths(totalWidthMm, 0);
+    }
+    candidates.sort((a, b) => {
+        // 1. Zo min mogelijk panelen
+        if (a.n !== b.n) return a.n - b.n;
+        // 2. Zo breed mogelijke panelen (voorkeur voor 620 boven 470/320)
+        const sumA = a.full.reduce((s, w) => s + w, 0);
+        const sumB = b.full.reduce((s, w) => s + w, 0);
+        if (sumA !== sumB) return sumB - sumA;
+        // 3. Zo uniform mogelijk + nette overlap
+        if (a.unique !== b.unique) return a.unique - b.unique;
+        return Math.abs(a.overlap - 45) - Math.abs(b.overlap - 45);
+    });
+    return candidates[0].full;
+}
+
+function applyPhotoPanelLayout(model) {
+    const targetW = Number(model.width) || 1600;
+    const widestWidths = getWidestFewestPanelWidths(targetW);
+    (model.layers || []).forEach((layer) => {
+        const palette = collectLayerColorPalette(layer, model);
+        const fallbackColor = palette[0] || { name: 'bianco kos', hex: 'EFEFED', material: getActiveFrontMaterial(model) };
+        layer.modules = widestWidths.map((w, idx) => ({
+            width: w,
+            type: 'sliding',
+            rail: idx % 2,
+            frontColor: { ...(palette[idx % Math.max(1, palette.length)] || fallbackColor) }
+        }));
+    });
+    enforceCabinetRules(model);
+    ensureValidSelection(model);
+}
+
+// Past de kastbreedte per cm aan met behoud van vaste standaardpanelen (320 / 470 / 620 mm).
 // Zolang de huidige standaardpanelen via overlap nog netjes passen, blijven ze 100% gelijk!
+// Bij een actieve eigen foto kiezen we altijd zo min mogelijk / zo breed mogelijke panelen.
 function resizeCabinetWidth(model, newWidthMm) {
     const clamped = Math.max(MIN_CABINET_WIDTH, Math.min(MAX_CABINET_WIDTH, Math.round(newWidthMm / CABINET_WIDTH_STEP) * CABINET_WIDTH_STEP));
     const oldWidth = Number(model.width) || 1620;
     if (clamped === oldWidth) return false;
     model.width = clamped;
+
+    if (model.photoOverlay?.enabled) {
+        applyPhotoPanelLayout(model);
+        return true;
+    }
 
     const sys = getCabinetSystem(model);
     (model.layers || []).forEach((layer, layerIndex) => {
@@ -1747,6 +1789,9 @@ function bindControlEvents(model) {
                 height: newHeight,
                 modules: generateSalesReadyLayerModules(model.width, newHeight, newLayerIndex, palette, getCabinetSystem(model))
             });
+            if (model.photoOverlay?.enabled) {
+                applyPhotoPanelLayout(model);
+            }
             SELECTED_MODULE = { layerIndex: newLayerIndex, moduleIndex: 0 };
             refreshAll(model, 'lagen');
         });
@@ -2022,17 +2067,6 @@ function bindControlEvents(model) {
                             ctx.drawImage(img, 0, 0, tw, th);
                             const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
 
-                            // Kies automatisch een passende kastbreedte bij de beeldverhouding van de foto (nooit stretchen)
-                            const shelfT = Number(model.shelfThickness ?? 19);
-                            const frontH = (model.layers || []).reduce((s, l) => s + (Number(l.height) || 270), 0)
-                                + Math.max(0, (model.layers?.length || 1) - 1) * shelfT;
-                            const imgAspect = tw / Math.max(1, th);
-                            const idealWidthMm = Math.round((frontH * imgAspect) / 10) * 10;
-                            const bestWidthMm = Math.max(MIN_CABINET_WIDTH, Math.min(MAX_CABINET_WIDTH, idealWidthMm));
-                            if (Math.abs(bestWidthMm - (Number(model.width) || 1600)) >= 10) {
-                                resizeCabinetWidth(model, bestWidthMm);
-                            }
-
                             model.photoOverlay = {
                                 enabled: true,
                                 dataUrl,
@@ -2043,6 +2077,18 @@ function bindControlEvents(model) {
                                 offsetX: 0,
                                 offsetY: 0
                             };
+                            // Kies automatisch een passende kastbreedte bij de beeldverhouding van de foto (nooit stretchen)
+                            const shelfT = Number(model.shelfThickness ?? 19);
+                            const frontH = (model.layers || []).reduce((s, l) => s + (Number(l.height) || 270), 0)
+                                + Math.max(0, (model.layers?.length || 1) - 1) * shelfT;
+                            const imgAspect = tw / Math.max(1, th);
+                            const idealWidthMm = Math.round((frontH * imgAspect) / 10) * 10;
+                            const bestWidthMm = Math.max(MIN_CABINET_WIDTH, Math.min(MAX_CABINET_WIDTH, idealWidthMm));
+                            if (Math.abs(bestWidthMm - (Number(model.width) || 1600)) >= 10) {
+                                resizeCabinetWidth(model, bestWidthMm);
+                            }
+                            // Altijd zo min mogelijk / zo breed mogelijke panelen bij eigen foto
+                            applyPhotoPanelLayout(model);
                             refreshAll(model, 'romp');
                         };
                         img.src = String(reader.result || '');
@@ -2477,7 +2523,7 @@ function initSettings(model) {
             }
 
             const photoSection = /*html*/ `
-                        <div class="mt-3 pt-3 border-top">
+                        <div class="${photo ? '' : 'mt-3 pt-3 border-top'}">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <div class="text-muted" style="font-size: 12px;">eigen foto op panelen</div>
                                 ${photo ? '<button type="button" id="panelPhotoRemoveBtn" class="btn btn-sm btn-outline-danger rounded-0 py-0 px-2" style="font-size: 11px;">verwijder foto</button>' : ''}
@@ -2518,9 +2564,15 @@ function initSettings(model) {
                         </div>
                     `;
 
-            modCode = /*html*/ `
+            modCode = photo
+                ? /*html*/ `
                 <div class="pb-3">
-                    ${photo ? '' : '<div class="text-muted mb-3" style="font-size: 12px;">selecteer een front door in de 3d op een rondje te klikken</div>'}
+                    ${photoSection}
+                </div>
+                `
+                : /*html*/ `
+                <div class="pb-3">
+                    <div class="text-muted mb-3" style="font-size: 12px;">selecteer een front door in de 3d op een rondje te klikken</div>
 
                     <div>
                         <div class="text-muted mb-1" style="font-size: 12px;">breedte</div>
