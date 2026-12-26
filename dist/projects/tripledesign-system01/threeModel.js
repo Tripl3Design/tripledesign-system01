@@ -1085,7 +1085,25 @@ function addRoundedBoxMesh(parent, w, h, d, x, y, z, material, radius = 0.0016, 
     return mesh;
 }
 
-function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex, moduleIndex, carcassMat, hasShelfBelow = true, hasShelfAbove = true, includeOverlays = true, leftNeighborColor = null, rightNeighborColor = null, cabinetWidthM = 1.5, isOverlapMode = false) {
+const photoOverlayImageCache = new Map();
+
+function getPhotoOverlayImage(dataUrl) {
+    if (!dataUrl) return null;
+    const cached = photoOverlayImageCache.get(dataUrl);
+    if (cached) return cached;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+        if (window.FEATUREDMODEL && window.FEATUREDMODEL.photoOverlay?.dataUrl === dataUrl) {
+            loadModelData(window.FEATUREDMODEL);
+        }
+    };
+    img.src = dataUrl;
+    photoOverlayImageCache.set(dataUrl, img);
+    return img;
+}
+
+function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex, moduleIndex, carcassMat, hasShelfBelow = true, hasShelfAbove = true, includeOverlays = true, leftNeighborColor = null, rightNeighborColor = null, cabinetWidthM = 1.5, isOverlapMode = false, photoOverlayCtx = null) {
     const gap = 0.0015; // 1.5mm crisp seam between adjacent modules
     const w = mod.width / 1000 - gap * 2;
     const h = layerHeightMm / 1000;
@@ -1311,7 +1329,41 @@ function buildModule(mod, layerHeightMm, depthMm, xStartM, yBottomM, layerIndex,
             metalness: 0.0,
             envMapIntensity: 0.25
         });
-        const slideMesh = new THREE.Mesh(slideGeo, [frontMat, mdfCoreMat]);
+        let slidingFrontMat = frontMat;
+        if (photoOverlayCtx && photoOverlayCtx.img && photoOverlayCtx.img.complete && photoOverlayCtx.img.naturalWidth > 0) {
+            const pLeft = xCenter + panelOffsetX - panelW / 2;
+            const pRight = xCenter + panelOffsetX + panelW / 2;
+            const pBot = yCenter - panelH / 2;
+            const pTop = yCenter + panelH / 2;
+            const fx0 = (pLeft + photoOverlayCtx.widthM / 2) / photoOverlayCtx.widthM;
+            const fx1 = (pRight + photoOverlayCtx.widthM / 2) / photoOverlayCtx.widthM;
+            const fy0 = (pBot - photoOverlayCtx.frontBottomY) / photoOverlayCtx.frontTotalHM;
+            const fy1 = (pTop - photoOverlayCtx.frontBottomY) / photoOverlayCtx.frontTotalHM;
+
+            const u0 = photoOverlayCtx.uStart + fx0 * photoOverlayCtx.visU;
+            const u1 = photoOverlayCtx.uStart + fx1 * photoOverlayCtx.visU;
+            const v0 = photoOverlayCtx.vStart + fy0 * photoOverlayCtx.visV;
+            const v1 = photoOverlayCtx.vStart + fy1 * photoOverlayCtx.visV;
+
+            const panelPhotoTex = new THREE.Texture(photoOverlayCtx.img);
+            panelPhotoTex.colorSpace = THREE.SRGBColorSpace;
+            panelPhotoTex.wrapS = THREE.ClampToEdgeWrapping;
+            panelPhotoTex.wrapT = THREE.ClampToEdgeWrapping;
+            panelPhotoTex.anisotropy = 8;
+            panelPhotoTex.repeat.set(Math.max(0.0001, u1 - u0), Math.max(0.0001, v1 - v0));
+            panelPhotoTex.offset.set(u0, v0);
+            panelPhotoTex.needsUpdate = true;
+
+            slidingFrontMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                map: panelPhotoTex,
+                roughness: 0.42,
+                metalness: 0.02,
+                envMapIntensity: 0.45
+            });
+        }
+
+        const slideMesh = new THREE.Mesh(slideGeo, [slidingFrontMat, mdfCoreMat]);
         slideMesh.position.set(panelOffsetX, 0, panelZ);
         slideMesh.castShadow = true;
         slideMesh.receiveShadow = true;
@@ -2078,6 +2130,49 @@ function buildCabinet(model, includeHighlight = true) {
 
     const hasDividers = true;
 
+    // Optional continuous custom photo mural across all sliding panels (strict aspect-preserving cover, never stretched)
+    let photoOverlayCtx = null;
+    if (model.photoOverlay && model.photoOverlay.enabled && model.photoOverlay.dataUrl) {
+        const frontTotalHM = Math.max(
+            0.1,
+            layers.reduce((s, l) => s + (Number(l.height) || 270) / 1000, 0) + Math.max(0, layers.length - 1) * shelfTM
+        );
+        const img = getPhotoOverlayImage(model.photoOverlay.dataUrl);
+        const natW = Number(model.photoOverlay.naturalWidth) || (img?.naturalWidth || 1600);
+        const natH = Number(model.photoOverlay.naturalHeight) || (img?.naturalHeight || 1000);
+        const imgAspect = natW / Math.max(1, natH);
+        const cabAspect = widthM / frontTotalHM;
+        const zoom = Math.max(1, Math.min(2.5, Number(model.photoOverlay.zoom) || 1));
+        const offsetX = Math.max(-0.5, Math.min(0.5, Number(model.photoOverlay.offsetX) || 0));
+        const offsetY = Math.max(-0.5, Math.min(0.5, Number(model.photoOverlay.offsetY) || 0));
+
+        let visU, visV;
+        if (imgAspect > cabAspect) {
+            // Photo is wider than cabinet: fit height, crop left/right cleanly
+            visV = 1 / zoom;
+            visU = (cabAspect / imgAspect) / zoom;
+        } else {
+            // Photo is taller than cabinet: fit width, crop top/bottom cleanly
+            visU = 1 / zoom;
+            visV = (imgAspect / cabAspect) / zoom;
+        }
+        visU = Math.min(1, Math.max(0.05, visU));
+        visV = Math.min(1, Math.max(0.05, visV));
+
+        const uCenter = 0.5 + offsetX * (1 - visU);
+        const vCenter = 0.5 + offsetY * (1 - visV);
+        photoOverlayCtx = {
+            img,
+            widthM,
+            frontBottomY: sidePanelsStartY,
+            frontTotalHM,
+            visU,
+            visV,
+            uStart: uCenter - visU / 2,
+            vStart: vCenter - visV / 2
+        };
+    }
+
     layers.forEach((layer, layerIndex) => {
         const layerH = Number(layer.height) || 270;
         const layerHM = layerH / 1000;
@@ -2172,7 +2267,8 @@ function buildCabinet(model, includeHighlight = true) {
                     leftNeighborColor,
                     rightNeighborColor,
                     widthM,
-                    isOverlapMode
+                    isOverlapMode,
+                    photoOverlayCtx
                 );
                 group.add(modGroup);
                 renderedMods.push(mod);

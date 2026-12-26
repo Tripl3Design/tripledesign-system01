@@ -1447,7 +1447,7 @@ function syncRadioButtonsVisibility() {
 }
 
 function updateFeaturedModel(model) {
-    import('/projects/tripledesign-system01/threeModel.js?v=20261222d')
+    import('/projects/tripledesign-system01/threeModel.js?v=20261226a')
         .then((main) => {
             const viewer = document.getElementById('modelviewer');
             if (!mainModule) {
@@ -1992,6 +1992,89 @@ function bindControlEvents(model) {
                     refreshAll(model, 'romp');
                 });
             }
+
+            // Eigen foto op panelen (upload, automatische maatkeuze, zoom & positie zonder vervorming)
+            const photoFileInput = document.getElementById('panelPhotoFileInput');
+            const photoUploadBtn = document.getElementById('panelPhotoUploadBtn');
+            const photoRemoveBtn = document.getElementById('panelPhotoRemoveBtn');
+            const photoZoomSlider = document.getElementById('panelPhotoZoomSlider');
+            const photoZoomVal = document.getElementById('panelPhotoZoomVal');
+            const photoOffsetXSlider = document.getElementById('panelPhotoOffsetXSlider');
+            const photoOffsetYSlider = document.getElementById('panelPhotoOffsetYSlider');
+
+            if (photoUploadBtn && photoFileInput) {
+                photoUploadBtn.addEventListener('click', () => photoFileInput.click());
+                photoFileInput.addEventListener('change', (ev) => {
+                    const file = ev.target?.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        const img = new Image();
+                        img.onload = () => {
+                            const maxDim = 1280;
+                            const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+                            const tw = Math.max(16, Math.round((img.naturalWidth || 1000) * scale));
+                            const th = Math.max(16, Math.round((img.naturalHeight || 1000) * scale));
+                            const canvas = document.createElement('canvas');
+                            canvas.width = tw;
+                            canvas.height = th;
+                            const ctx = canvas.getContext('2d');
+                            ctx.drawImage(img, 0, 0, tw, th);
+                            const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+
+                            // Kies automatisch een passende kastbreedte bij de beeldverhouding van de foto (nooit stretchen)
+                            const shelfT = Number(model.shelfThickness ?? 19);
+                            const frontH = (model.layers || []).reduce((s, l) => s + (Number(l.height) || 270), 0)
+                                + Math.max(0, (model.layers?.length || 1) - 1) * shelfT;
+                            const imgAspect = tw / Math.max(1, th);
+                            const idealWidthMm = Math.round((frontH * imgAspect) / 10) * 10;
+                            const bestWidthMm = Math.max(MIN_CABINET_WIDTH, Math.min(MAX_CABINET_WIDTH, idealWidthMm));
+                            if (Math.abs(bestWidthMm - (Number(model.width) || 1600)) >= 10) {
+                                resizeCabinetWidth(model, bestWidthMm);
+                            }
+
+                            model.photoOverlay = {
+                                enabled: true,
+                                dataUrl,
+                                naturalWidth: tw,
+                                naturalHeight: th,
+                                fileName: file.name || 'eigen-foto.jpg',
+                                zoom: 1.0,
+                                offsetX: 0,
+                                offsetY: 0
+                            };
+                            refreshAll(model, 'romp');
+                        };
+                        img.src = String(reader.result || '');
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            if (photoRemoveBtn) {
+                photoRemoveBtn.addEventListener('click', () => {
+                    delete model.photoOverlay;
+                    refreshAll(model, 'romp');
+                });
+            }
+
+            const bindPhotoSlider = (el, prop, transformFn, onLabel) => {
+                if (!el) return;
+                const applyVal = () => {
+                    if (!model.photoOverlay?.enabled) return;
+                    const v = transformFn(parseFloat(el.value));
+                    model.photoOverlay[prop] = v;
+                    if (onLabel) onLabel(v);
+                    updateFeaturedModel(model);
+                };
+                el.addEventListener('input', applyVal);
+                el.addEventListener('change', applyVal);
+            };
+            bindPhotoSlider(photoZoomSlider, 'zoom', (v) => Math.max(1, Math.min(2.2, v / 100)), (v) => {
+                if (photoZoomVal) photoZoomVal.textContent = `${Math.round(v * 100)}%`;
+            });
+            bindPhotoSlider(photoOffsetXSlider, 'offsetX', (v) => Math.max(-0.5, Math.min(0.5, v / 100)));
+            bindPhotoSlider(photoOffsetYSlider, 'offsetY', (v) => Math.max(-0.5, Math.min(0.5, v / 100)));
         }
     }
 }
@@ -2373,6 +2456,68 @@ function initSettings(model) {
                         </div>
                     `;
 
+            const photo = model.photoOverlay?.enabled ? model.photoOverlay : null;
+            let photoCropHint = '';
+            if (photo) {
+                const shelfT = Number(model.shelfThickness ?? 19);
+                const frontH = (model.layers || []).reduce((s, l) => s + (Number(l.height) || 270), 0)
+                    + Math.max(0, (model.layers?.length || 1) - 1) * shelfT;
+                const cabAspect = (Number(model.width) || 1600) / Math.max(1, frontH);
+                const imgAspect = (Number(photo.naturalWidth) || 1600) / Math.max(1, Number(photo.naturalHeight) || 1000);
+                const ratioDiff = imgAspect / cabAspect;
+                if (Math.abs(ratioDiff - 1) < 0.06 && (photo.zoom || 1) <= 1.02) {
+                    photoCropHint = 'exact passend (geen uitsnede)';
+                } else if (ratioDiff > 1.06) {
+                    photoCropHint = 'zijkanten worden bijgesneden (nooit vervormd)';
+                } else if (ratioDiff < 0.94) {
+                    photoCropHint = 'boven- en onderkant worden bijgesneden (nooit vervormd)';
+                } else {
+                    photoCropHint = 'ingezoomde uitsnede (nooit vervormd)';
+                }
+            }
+
+            const photoSection = /*html*/ `
+                        <div class="mt-3 pt-3 border-top">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <div class="text-muted" style="font-size: 12px;">eigen foto op panelen</div>
+                                ${photo ? '<button type="button" id="panelPhotoRemoveBtn" class="btn btn-sm btn-outline-danger rounded-0 py-0 px-2" style="font-size: 11px;">verwijder foto</button>' : ''}
+                            </div>
+                            <input type="file" id="panelPhotoFileInput" accept="image/*" style="display: none;">
+                            ${photo ? /*html*/ `
+                                <div class="d-flex align-items-center gap-2 mb-2">
+                                    <img src="${photo.dataUrl}" alt="Eigen foto" style="width: 56px; height: 40px; object-fit: cover; border: 1px solid #ccc;">
+                                    <div style="min-width: 0; flex: 1;">
+                                        <div class="text-truncate fw-medium" style="font-size: 12px;">${photo.fileName || 'eigen foto'}</div>
+                                        <div class="text-muted" style="font-size: 11px;">${photoCropHint}</div>
+                                    </div>
+                                    <button type="button" id="panelPhotoUploadBtn" class="btn btn-sm btn-outline-dark rounded-0" style="font-size: 11px;">andere foto</button>
+                                </div>
+                                <div class="mb-2">
+                                    <div class="d-flex justify-content-between" style="font-size: 11px;">
+                                        <span class="text-muted">uitsnede / zoom</span>
+                                        <span id="panelPhotoZoomVal" class="fw-medium">${Math.round((photo.zoom || 1) * 100)}%</span>
+                                    </div>
+                                    <input type="range" id="panelPhotoZoomSlider" min="100" max="220" step="2" value="${Math.round((photo.zoom || 1) * 100)}" class="form-range m-0">
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-6">
+                                        <div class="text-muted" style="font-size: 11px;">links / rechts</div>
+                                        <input type="range" id="panelPhotoOffsetXSlider" min="-50" max="50" step="1" value="${Math.round((photo.offsetX || 0) * 100)}" class="form-range m-0">
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="text-muted" style="font-size: 11px;">omhoog / omlaag</div>
+                                        <input type="range" id="panelPhotoOffsetYSlider" min="-50" max="50" step="1" value="${Math.round((photo.offsetY || 0) * 100)}" class="form-range m-0">
+                                    </div>
+                                </div>
+                            ` : /*html*/ `
+                                <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                                    <div class="text-muted" style="font-size: 11px; max-width: 240px;">Plaats één doorlopende foto over alle schuifpanelen. De kastbreedte wordt automatisch passend gekozen zonder vervorming.</div>
+                                    <button type="button" id="panelPhotoUploadBtn" class="btn btn-sm btn-outline-dark rounded-0">upload eigen foto</button>
+                                </div>
+                            `}
+                        </div>
+                    `;
+
             modCode = /*html*/ `
                 <div class="pb-3">
                     <div class="text-muted mb-3" style="font-size: 12px;">selecteer een front door in de 3d op een rondje te klikken</div>
@@ -2389,6 +2534,7 @@ function initSettings(model) {
                     </div>
 
                     ${colorSection}
+                    ${photoSection}
                 </div>
             `;
         }
