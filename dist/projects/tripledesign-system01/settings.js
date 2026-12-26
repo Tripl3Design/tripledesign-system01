@@ -10,6 +10,7 @@ let mainModule = null;
 let SELECTED_MODULE = { layerIndex: 0, moduleIndex: 0 };
 let ACTIVE_FRONT_TAB = null;
 let LAST_SELECTED_KEY = '';
+let VAKVULLING_MODE = 'colors'; // 'colors' ('paneelkleuren') | 'photo' ('fotoprint')
 
 const LAYER_HEIGHTS = [180, 270, 360];
 const MIN_CABINET_WIDTH = 800;   // 80 cm
@@ -2038,6 +2039,22 @@ function bindControlEvents(model) {
                 });
             }
 
+            // Switch tussen 'paneelkleuren' en 'fotoprint'
+            document.querySelectorAll('.vakvulling-mode-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const nextMode = btn.dataset.mode === 'photo' ? 'photo' : 'colors';
+                    if (nextMode === VAKVULLING_MODE) return;
+                    VAKVULLING_MODE = nextMode;
+                    if (nextMode === 'colors') {
+                        if (model.photoOverlay) model.photoOverlay.enabled = false;
+                    } else if (model.photoOverlay && model.photoOverlay.dataUrl) {
+                        model.photoOverlay.enabled = true;
+                        applyPhotoPanelLayout(model);
+                    }
+                    refreshAll(model, 'romp');
+                });
+            });
+
             // Eigen foto op panelen (upload, automatische maatkeuze, zoom & positie zonder vervorming)
             const photoFileInput = document.getElementById('panelPhotoFileInput');
             const photoUploadBtn = document.getElementById('panelPhotoUploadBtn');
@@ -2067,6 +2084,7 @@ function bindControlEvents(model) {
                             ctx.drawImage(img, 0, 0, tw, th);
                             const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
 
+                            VAKVULLING_MODE = 'photo';
                             model.photoOverlay = {
                                 enabled: true,
                                 dataUrl,
@@ -2100,6 +2118,7 @@ function bindControlEvents(model) {
             if (photoRemoveBtn) {
                 photoRemoveBtn.addEventListener('click', () => {
                     delete model.photoOverlay;
+                    VAKVULLING_MODE = 'colors';
                     refreshAll(model, 'romp');
                 });
             }
@@ -2130,6 +2149,7 @@ function showFeaturedModel(model, initialExpanded = null) {
     SELECTED_MODULE = { layerIndex: 0, moduleIndex: 0 };
     ACTIVE_FRONT_TAB = null;
     LAST_SELECTED_KEY = '';
+    VAKVULLING_MODE = model?.photoOverlay?.enabled ? 'photo' : 'colors';
     ensureValidSelection(model);
     FEATUREDMODEL = model;
     window.FEATUREDMODEL = model;
@@ -2502,7 +2522,8 @@ function initSettings(model) {
                         </div>
                     `;
 
-            const photo = model.photoOverlay?.enabled ? model.photoOverlay : null;
+            const isPhotoMode = VAKVULLING_MODE === 'photo' || Boolean(model.photoOverlay?.enabled);
+            const photo = model.photoOverlay?.dataUrl ? model.photoOverlay : null;
             let photoCropHint = '';
             if (photo) {
                 const shelfT = Number(model.shelfThickness ?? 19);
@@ -2522,21 +2543,29 @@ function initSettings(model) {
                 }
             }
 
+            const modeSwitchHtml = /*html*/ `
+                <div class="mb-3">
+                    <div class="btn-group btn-group-sm w-100" role="group" aria-label="Vakvulling type">
+                        <button type="button" class="btn rounded-0 vakvulling-mode-btn ${!isPhotoMode ? 'btn-dark' : 'btn-outline-dark'}" data-mode="colors">paneelkleuren</button>
+                        <button type="button" class="btn rounded-0 vakvulling-mode-btn ${isPhotoMode ? 'btn-dark' : 'btn-outline-dark'}" data-mode="photo">fotoprint</button>
+                    </div>
+                </div>
+            `;
+
             const photoSection = /*html*/ `
-                        <div class="${photo ? '' : 'mt-3 pt-3 border-top'}">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <div class="text-muted" style="font-size: 12px;">eigen foto op panelen</div>
-                                ${photo ? '<button type="button" id="panelPhotoRemoveBtn" class="btn btn-sm btn-outline-danger rounded-0 py-0 px-2" style="font-size: 11px;">verwijder foto</button>' : ''}
-                            </div>
+                        <div>
                             <input type="file" id="panelPhotoFileInput" accept="image/*" style="display: none;">
                             ${photo ? /*html*/ `
-                                <div class="d-flex align-items-center gap-2 mb-2">
+                                <div class="d-flex align-items-center gap-2 mb-3">
                                     <img src="${photo.dataUrl}" alt="Eigen foto" style="width: 56px; height: 40px; object-fit: cover; border: 1px solid #ccc;">
                                     <div style="min-width: 0; flex: 1;">
                                         <div class="text-truncate fw-medium" style="font-size: 12px;">${photo.fileName || 'eigen foto'}</div>
                                         <div class="text-muted" style="font-size: 11px;">${photoCropHint}</div>
                                     </div>
-                                    <button type="button" id="panelPhotoUploadBtn" class="btn btn-sm btn-outline-dark rounded-0" style="font-size: 11px;">andere foto</button>
+                                    <div class="d-flex gap-1">
+                                        <button type="button" id="panelPhotoUploadBtn" class="btn btn-sm btn-outline-dark rounded-0" style="font-size: 11px;">andere foto</button>
+                                        <button type="button" id="panelPhotoRemoveBtn" class="btn btn-sm btn-outline-danger rounded-0" style="font-size: 11px;">verwijder</button>
+                                    </div>
                                 </div>
                                 <div class="mb-2">
                                     <div class="d-flex justify-content-between" style="font-size: 11px;">
@@ -2556,22 +2585,24 @@ function initSettings(model) {
                                     </div>
                                 </div>
                             ` : /*html*/ `
-                                <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
-                                    <div class="text-muted" style="font-size: 11px; max-width: 240px;">Plaats één doorlopende foto over alle schuifpanelen. De kastbreedte wordt automatisch passend gekozen zonder vervorming.</div>
-                                    <button type="button" id="panelPhotoUploadBtn" class="btn btn-sm btn-outline-dark rounded-0">upload eigen foto</button>
+                                <div class="p-3 border text-center" style="background: #fafafa;">
+                                    <div class="text-muted mb-2" style="font-size: 12px;">Upload je eigen foto als doorlopende fotoprint over alle schuifpanelen. De kast kiest automatisch een passende breedte en zo min mogelijk naden, zonder de foto te vervormen.</div>
+                                    <button type="button" id="panelPhotoUploadBtn" class="btn btn-sm btn-dark rounded-0 px-3">upload eigen foto</button>
                                 </div>
                             `}
                         </div>
                     `;
 
-            modCode = photo
+            modCode = isPhotoMode
                 ? /*html*/ `
                 <div class="pb-3">
+                    ${modeSwitchHtml}
                     ${photoSection}
                 </div>
                 `
                 : /*html*/ `
                 <div class="pb-3">
+                    ${modeSwitchHtml}
                     <div class="text-muted mb-3" style="font-size: 12px;">selecteer een front door in de 3d op een rondje te klikken</div>
 
                     <div>
@@ -2586,7 +2617,6 @@ function initSettings(model) {
                     </div>
 
                     ${colorSection}
-                    ${photoSection}
                 </div>
             `;
         }
